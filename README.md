@@ -1,12 +1,18 @@
 # UNIQUE LAUNCHER
 
-Текущий релиз **1.0.3**: [список изменений](CHANGELOG.md).
+[Скачать для Windows](https://github.com/trembl-gg/Unique_Launcher/releases/latest) · [История версий](CHANGELOG.md)
 
 UNIQUE LAUNCHER — настольный Minecraft-лаунчер для Windows с нативной оболочкой на Rust и WebView2. Он объединяет Microsoft- и офлайн-вход, подготовку локальных сборок, Modrinth, профиль игрока и запуск Minecraft.
 
 Перенос выполняется по слоям: окно, IPC, системная информация, выбор и перетаскивание файлов, аудиометр, режим стримера и значки Minecraft реализованы на Rust. Игровой backend (`main.js`, `lib/`) пока работает в Node.js через stdin/stdout. Интерфейс остаётся HTML/CSS/JavaScript. Это промежуточная версия миграции, не полностью Rust backend. Подробности: [docs/rust-migration.md](docs/rust-migration.md).
 
 Проект ориентирован на контролируемую игровую среду: игрок входит под своим ником, настраивает профиль, выбирает ресурсы для клиента и запускает подготовленную Fabric-сборку без ручной возни с файлами.
+
+## Установка
+
+1. Откройте [последний релиз](https://github.com/trembl-gg/Unique_Launcher/releases/latest) и скачайте `UNIQUE-Launcher-Setup-<версия>.exe` из списка Assets.
+2. Запустите установщик. Для работы лаунчера нужен Microsoft Edge WebView2 Runtime. Если его нет, установите [Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+3. Для запуска Minecraft через Horizon войдите в Microsoft-аккаунт с Minecraft: Java Edition.
 
 ## Возможности
 
@@ -28,28 +34,29 @@ UNIQUE LAUNCHER — настольный Minecraft-лаунчер для Windows
 
 ## Структура ядра
 
-- `main.js` — локальный Node backend: настройки, сессии, запуск клиента и системные интеграции.
-- `webview2/` — WinForms-хост WebView2, локальный IPC-мост и сценарий упаковки.
-- `renderer/webview2-bridge.js` — безопасный мост между интерфейсом и локальным backend.
-- `renderer/` - интерфейс лаунчера.
-- `package.json` - зависимости, скрипты и конфигурация сборки.
-- `build/installer.nsh` - минимальная настройка uninstall-поведения Windows-установщика.
+- `rust/` — активная оболочка на Rust: окно, IPC и системные интеграции.
+- `main.js`, `lib/` — Node.js backend: настройки, аккаунты, сборки и запуск Minecraft.
+- `renderer/` — интерфейс HTML/CSS/JavaScript и мост WebView2.
+- `native/` — экспериментальные реализации компонентов backend на Rust. Они не заменяют основной backend при обычном запуске.
+- `webview2/` — мост Node.js и прежняя C#-оболочка; её можно запустить отдельно командой `npm run start:legacy` с .NET 8 SDK.
+
+Общий обзор: [архитектура](docs/architecture.md), [миграция на Rust](docs/rust-migration.md) и [сборка установщика](docs/installer.md).
 
 ## Разработка
 
+Для запуска из исходников нужны Windows x64, Node.js/npm, Rust stable, WebView2 Runtime и инструменты сборки MSVC с Windows SDK либо MinGW-w64. Для установщика дополнительно понадобится NSIS 3.
+
 ```powershell
-npm install
+npm ci
 npm start
 ```
 
-Проверка JavaScript:
+Проверки перед изменением:
 
 ```powershell
-npm run check
+npm run check       # синтаксис JavaScript
+npm test            # регрессионные проверки JavaScript
+npm run check:rust  # тесты Rust-оболочки
 ```
 
-Сборка автономного Windows-лаунчера:
-
-```powershell
-npm run dist
-```
+Сборка установщика: `npm run dist`. Команды проверки не заменяют ручной запуск игры и проверку входа Microsoft на Windows.

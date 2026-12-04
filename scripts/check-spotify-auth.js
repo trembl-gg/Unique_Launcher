@@ -17,6 +17,8 @@ async function check() {
   const tokens = [];
   let pendingUser;
   let holdUser = false;
+  let resolveExchangeStarted;
+  const exchangeStarted = new Promise(resolve => { resolveExchangeStarted = resolve; });
   const context = vm.createContext({
     http, crypto, URL, Buffer, setTimeout, clearTimeout, Date,
     sendAuthCallback: require('../lib/auth-callback').sendAuthCallback,
@@ -31,7 +33,10 @@ async function check() {
       tokens.push({ params, options });
       return { access_token: 'test-access', refresh_token: 'test-refresh', expires_in: 3600 };
     },
-    getSpotifyUser: async () => holdUser ? new Promise(resolve => { pendingUser = resolve; }) : { display_name: 'Test listener' }
+    getSpotifyUser: async () => holdUser ? new Promise(resolve => {
+      pendingUser = resolve;
+      resolveExchangeStarted();
+    }) : { display_name: 'Test listener' }
   });
   vm.runInContext(source.slice(source.indexOf('function base64Url('), source.indexOf('function isSpotifyCredentialError(')) +
     source.slice(source.indexOf('function finishSpotifyAuth('), source.indexOf('async function getServerTps(')), context);
@@ -39,7 +44,8 @@ async function check() {
     const url = new URL(redirect);
     url.searchParams.set('state', new URL(flow.authorizationUrl).searchParams.get('state'));
     for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-    const response = await fetch(url);
+    // Several short-lived callback servers reuse this port; do not reuse their sockets.
+    const response = await fetch(url, { headers: { Connection: 'close' }, signal: AbortSignal.timeout(5000) });
     await response.text();
     return response.status;
   };
@@ -77,7 +83,9 @@ async function check() {
     holdUser = true;
     const cancelled = await context.connectSpotify('CancelledPlayer');
     const lateCallback = callback(cancelled, { code: 'late-code' });
-    while (!pendingUser) await new Promise(resolve => setImmediate(resolve));
+    await Promise.race([exchangeStarted, lateCallback.then(status => {
+      throw new Error(`Spotify callback finished with HTTP ${status} before token exchange completed`);
+    })]);
     context.cancelSpotifyAuth('CancelledPlayer', cancelled.flowId);
     pendingUser({ display_name: 'Too late' });
     assert.equal(await lateCallback, 410);
