@@ -31,7 +31,8 @@ const { WallpaperMedia } = require('./lib/wallpaper-media');
 const { downloadFile: transferFile } = require('./lib/download-file');
 const http = require('http');
 const https = require('https');
-const Store = require('electron-store');
+const core = require('./lib/launcher-core.node');
+const { LauncherStore } = require('./lib/launcher-store');
 const AdmZip = require('adm-zip');
 let launcher;
 function getMinecraftLauncher() {
@@ -80,7 +81,7 @@ function readEnvValueOrFile(value) {
   }
 }
 
-const store = new Store({ name: 'launcher-data' });
+const store = new LauncherStore(path.join(app.getPath('userData'), 'launcher-data.json'));
 const gameStorage = new GameStorage({ store, launcherRoot: __dirname, legacyRoot: path.join(app.getPath('userData'), 'minecraft'), onMigration: active => console.log(active ? 'UNIQUE_STORAGE_COPY_START' : 'UNIQUE_STORAGE_COPY_END') });
 const instancePaths = new InstancePaths({ store, base: () => gameStorage.root });
 
@@ -300,41 +301,8 @@ function beginImportedInstance() {
   if (context && !context.newInstance) { context.instanceId = createBuildInstanceId(); context.newInstance = true; }
 }
 
-function sha256File(filePath) {
-  const hash = crypto.createHash('sha256');
-  const fd = fs.openSync(filePath, 'r');
-  const buffer = Buffer.allocUnsafe(1024 * 1024);
-  try {
-    let bytesRead = 0;
-    do {
-      bytesRead = fs.readSync(fd, buffer, 0, buffer.length, null);
-      if (bytesRead > 0) {
-        hash.update(buffer.subarray(0, bytesRead));
-      }
-    } while (bytesRead > 0);
-  } finally {
-    fs.closeSync(fd);
-  }
-  return hash.digest('hex');
-}
-
-function hashFile(filePath, algorithm = 'sha256') {
-  const hash = crypto.createHash(algorithm);
-  const fd = fs.openSync(filePath, 'r');
-  const buffer = Buffer.allocUnsafe(1024 * 1024);
-  try {
-    let bytesRead = 0;
-    do {
-      bytesRead = fs.readSync(fd, buffer, 0, buffer.length, null);
-      if (bytesRead > 0) {
-        hash.update(buffer.subarray(0, bytesRead));
-      }
-    } while (bytesRead > 0);
-  } finally {
-    fs.closeSync(fd);
-  }
-  return hash.digest('hex');
-}
+function sha256File(filePath) { return core.hashFile(filePath, 'sha256'); }
+function hashFile(filePath, algorithm = 'sha256') { return core.hashFile(filePath, algorithm); }
 
 function sanitizeDownloadFileName(fileName, fallback = 'download.bin') {
   const name = path.basename(String(fileName || fallback))
@@ -619,12 +587,11 @@ async function repairGameRoot(nickname = '') {
   const serversPath = path.join(root, 'servers.dat');
   if (fs.existsSync(serversPath)) {
     const backupPath = `${serversPath}.broken-${Date.now()}.bak`;
-    fs.copyFileSync(serversPath, backupPath);
-    fs.rmSync(serversPath, { force: true });
+    fs.copyFileSync(serversPath, backupPath, fs.constants.COPYFILE_EXCL);
     repaired.backedUpServerList = true;
   }
 
-  writeServersDat(root, await getRegisteredServers(settings.projectId || 'unique'), { preserveExisting: true });
+  core.writeServers(root, await getRegisteredServers(settings.projectId || 'unique'), PROJECT_SERVER.name, true);
   repaired.rewroteServers = true;
 
   const versionProfile = await getVersionProfile(settings.minecraftVersion || '1.20.1');
@@ -972,58 +939,20 @@ function getPackFormat(minecraftVersion) {
   return 6;
 }
 
-function getJson(url) {
-  return new Promise((resolve, reject) => {
-    const https = require('https');
-    https.get(url, (response) => {
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        reject(new Error(`HTTP ${response.statusCode}: ${url}`));
-        response.resume();
-        return;
-      }
+function getJson(url) { return requestJson('GET', url); }
 
-      let body = '';
-      response.setEncoding('utf8');
-      response.on('data', (chunk) => { body += chunk; });
-      response.on('end', () => {
-        try {
-          resolve(JSON.parse(body));
-        } catch (err) {
-          reject(err);
-        }
-      });
-    }).on('error', reject);
-  });
+async function getText(url, timeoutMs = 10000) {
+  const { status, body } = await core.httpRequest('GET', url, {}, null, timeoutMs);
+  if (status < 200 || status >= 300) throw new Error(`HTTP ${status}: ${url}`);
+  return body;
 }
 
-function getText(url, timeoutMs = 10000) {
-  return new Promise((resolve, reject) => {
-    const protocol = url.startsWith('https:') ? require('https') : require('http');
-    const request = protocol.get(url, (response) => {
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        reject(new Error(`HTTP ${response.statusCode}: ${url}`));
-        response.resume();
-        return;
-      }
-
-      let body = '';
-      response.setEncoding('utf8');
-      response.on('data', (chunk) => { body += chunk; });
-      response.on('end', () => resolve(body));
-    });
-    request.setTimeout(timeoutMs, () => {
-      request.destroy(new Error('Request timed out'));
-    });
-    request.on('error', reject);
-  });
-}
-
-async function downloadFile(url, targetPath, onProgress = null) {
+async function downloadFile(url, targetPath, onProgress = null, integrity) {
   const id = crypto.randomUUID();
   const send = data => BrowserWindow.getAllWindows().forEach(window => window.webContents.send('download-progress', { id, name: path.basename(targetPath), ...data }));
   send({ state: 'active', received: 0, total: 0 });
   try {
-    const result = await transferFile(url, targetPath, progress => { onProgress?.(progress); send({ state: 'active', ...progress }); });
+    const result = await transferFile(url, targetPath, progress => { onProgress?.(progress); send({ state: 'active', ...progress }); }, integrity);
     send({ state: 'done' }); return result;
   } catch (error) { send({ state: 'error' }); throw error; }
 }
@@ -1107,11 +1036,49 @@ function isConfiguredApiUrl(rawUrl) {
   }
 }
 
-function requestJsonOnce(method, candidate, options = {}) {
+function parseHttpJson(status, data, parsed) {
+  if (status === 204) {
+    return null;
+  }
+
+  let parsedBody = null;
+  if (data) {
+    try {
+      parsedBody = JSON.parse(data);
+    } catch (err) {
+      throw new Error(`Invalid JSON from ${parsed.hostname}`);
+    }
+  }
+
+  if (status < 200 || status >= 300) {
+    const errorMessage = typeof parsedBody?.error === 'string'
+      ? parsedBody.error
+      : parsedBody?.error?.message;
+    const err = new Error(parsedBody?.error_description || errorMessage || parsedBody?.message || `HTTP ${status} from ${parsed.hostname}${parsed.pathname}`);
+    err.statusCode = status;
+    err.responseBody = parsedBody;
+    if (typeof parsedBody?.error === 'string') {
+      err.code = parsedBody.error;
+    } else if (parsedBody?.error?.code) {
+      err.code = parsedBody.error.code;
+    }
+    throw err;
+  }
+
+  return parsedBody;
+}
+
+async function requestJsonOnce(method, candidate, options = {}) {
+  const parsed = new URL(candidate.url);
+  const body = options.body || null;
+  const timeoutMs = Number(options.timeoutMs || 8000);
+  const headers = options.headers || {};
+  if (!candidate.servername && !(UNIQUE_API_FORCE_IPV4 && isConfiguredApiUrl(candidate.url))) {
+    const result = await core.httpRequest(method, candidate.url, headers, body, timeoutMs);
+    return parseHttpJson(result.status, result.body, parsed);
+  }
+  // The legacy deployment can require a custom TLS server name or an IPv4-only endpoint.
   return new Promise((resolve, reject) => {
-    const parsed = new URL(candidate.url);
-    const body = options.body || null;
-    const timeoutMs = Number(options.timeoutMs || 8000);
     const transport = parsed.protocol === 'http:' ? http : https;
     const request = transport.request({
       method,
@@ -1127,41 +1094,11 @@ function requestJsonOnce(method, candidate, options = {}) {
       }
     }, (response) => {
       let data = '';
+      response.on('error', reject);
       response.setEncoding('utf8');
       response.on('data', (chunk) => { data += chunk; });
       response.on('end', () => {
-        if (response.statusCode === 204) {
-          resolve(null);
-          return;
-        }
-
-        let parsedBody = null;
-        if (data) {
-          try {
-            parsedBody = JSON.parse(data);
-          } catch (err) {
-            reject(new Error(`Invalid JSON from ${parsed.hostname}`));
-            return;
-          }
-        }
-
-        if (response.statusCode < 200 || response.statusCode >= 300) {
-          const errorMessage = typeof parsedBody?.error === 'string'
-            ? parsedBody.error
-            : parsedBody?.error?.message;
-          const err = new Error(parsedBody?.error_description || errorMessage || parsedBody?.message || `HTTP ${response.statusCode} from ${parsed.hostname}${parsed.pathname}`);
-          err.statusCode = response.statusCode;
-          err.responseBody = parsedBody;
-          if (typeof parsedBody?.error === 'string') {
-            err.code = parsedBody.error;
-          } else if (parsedBody?.error?.code) {
-            err.code = parsedBody.error.code;
-          }
-          reject(err);
-          return;
-        }
-
-        resolve(parsedBody);
+        try { resolve(parseHttpJson(response.statusCode, data, parsed)); } catch (error) { reject(error); }
       });
     });
 
@@ -1204,16 +1141,10 @@ function getModrinthHeaders() {
 function normalizeModrinthProjectType(type, fallback = 'mod') {
   const normalized = String(type || '').trim().toLowerCase().replace(/[_\s-]+/g, '');
   if (normalized === 'resourcepacks' || normalized === 'resourcepack') return 'resourcepack';
-  if (normalized === 'shaderpacks' || normalized === 'shader') return 'shader';
+  if (normalized === 'shaderpack' || normalized === 'shaderpacks' || normalized === 'shader') return 'shader';
   if (normalized === 'modpacks' || normalized === 'modpack') return 'modpack';
   if (normalized === 'mods' || normalized === 'mod') return 'mod';
   return MODRINTH_PROJECT_TYPES.includes(fallback) ? fallback : '';
-}
-
-function getModrinthProjectUrl(type, slug) {
-  const projectType = normalizeModrinthProjectType(type);
-  const projectSlug = String(slug || '').trim();
-  return projectSlug ? `https://modrinth.com/${projectType}/${projectSlug}` : '';
 }
 
 function parseModrinthProjectRef(value = '') {
@@ -1223,7 +1154,7 @@ function parseModrinthProjectRef(value = '') {
   try {
     const url = new URL(raw.includes('://') ? raw : `https://${raw}`);
     const host = url.hostname.toLowerCase();
-    if (host.endsWith('modrinth.com')) {
+    if (host === 'modrinth.com' || host.endsWith('.modrinth.com')) {
       const parts = url.pathname.split('/').map((part) => part.trim()).filter(Boolean);
       const typeIndex = parts.findIndex((part) => MODRINTH_PROJECT_TYPES.includes(normalizeModrinthProjectType(part, '')));
       if (typeIndex >= 0 && parts[typeIndex + 1]) {
@@ -1256,74 +1187,7 @@ async function modrinthRequest(endpoint, params = {}) {
   }));
 }
 
-function normalizeModrinthProject(hit = {}) {
-  const type = normalizeModrinthProjectType(hit.project_type || hit.type, 'mod');
-  const slug = String(hit.slug || '').trim();
-  return {
-    id: String(hit.project_id || hit.id || '').trim(),
-    slug,
-    title: String(hit.title || hit.slug || 'Modrinth project').trim(),
-    description: String(hit.description || hit.summary || '').trim(),
-    type,
-    author: String(hit.author || '').trim(),
-    iconUrl: String(hit.icon_url || '').trim(),
-    downloads: Number(hit.downloads || 0),
-    follows: Number(hit.follows || 0),
-    dateCreated: String(hit.date_created || '').trim(),
-    dateModified: String(hit.date_modified || '').trim(),
-    clientSide: String(hit.client_side || '').trim(),
-    serverSide: String(hit.server_side || '').trim(),
-    license: typeof hit.license === 'string'
-      ? hit.license
-      : String(hit.license?.id || hit.license?.name || '').trim(),
-    sourceUrl: String(hit.source_url || '').trim(),
-    issuesUrl: String(hit.issues_url || '').trim(),
-    wikiUrl: String(hit.wiki_url || '').trim(),
-    discordUrl: String(hit.discord_url || '').trim(),
-    projectUrl: getModrinthProjectUrl(type, slug),
-    latestVersion: String(hit.latest_version || '').trim(),
-    versions: Array.isArray(hit.versions) ? hit.versions.map(String) : [],
-    categories: Array.isArray(hit.display_categories || hit.categories)
-      ? (hit.display_categories || hit.categories).map(String)
-      : [],
-    loaders: Array.isArray(hit.loaders) ? hit.loaders.map(String) : [],
-    gameVersions: Array.isArray(hit.game_versions) ? hit.game_versions.map(String) : []
-  };
-}
-
-function normalizeModrinthVersion(version = {}) {
-  return {
-    id: String(version.id || '').trim(),
-    projectId: String(version.project_id || '').trim(),
-    authorId: String(version.author_id || '').trim(),
-    name: String(version.name || version.version_number || 'Version').trim(),
-    versionNumber: String(version.version_number || '').trim(),
-    versionType: String(version.version_type || '').trim(),
-    datePublished: String(version.date_published || '').trim(),
-    downloads: Number(version.downloads || 0),
-    featured: Boolean(version.featured),
-    gameVersions: Array.isArray(version.game_versions) ? version.game_versions.map(String) : [],
-    loaders: Array.isArray(version.loaders) ? version.loaders.map(String) : [],
-    files: Array.isArray(version.files)
-      ? version.files.map((file) => ({
-        filename: String(file.filename || '').trim(),
-        url: String(file.url || '').trim(),
-        primary: Boolean(file.primary),
-        size: Number(file.size || 0),
-        fileType: String(file.file_type || '').trim(),
-        hashes: file.hashes || {}
-      }))
-      : [],
-    dependencies: Array.isArray(version.dependencies)
-      ? version.dependencies.map((dependency) => ({
-        projectId: String(dependency.project_id || '').trim(),
-        versionId: String(dependency.version_id || '').trim(),
-        fileName: String(dependency.file_name || '').trim(),
-        dependencyType: String(dependency.dependency_type || '').trim()
-      }))
-      : []
-  };
-}
+const { normalizeModrinthProject, normalizeModrinthVersion } = core;
 
 function normalizeModrinthCategory(category = {}) {
   return {
@@ -1408,67 +1272,17 @@ async function checkModrinthInstalledUpdates(payload = {}) {
   return { updates, hashes: files.map((file) => file.sha1) };
 }
 
-function getCompatibleMinecraftVersionCandidates(versionId) {
-  const parsed = parseMinecraftReleaseId(versionId);
-  const current = String(versionId || '').trim();
-  if (!parsed) return current ? [current] : [];
-
-  const candidates = [current];
-  for (let patch = parsed.patch - 1; patch >= 0; patch -= 1) {
-    candidates.push(`${parsed.major}.${parsed.minor}${patch > 0 ? `.${patch}` : ''}`);
-  }
-  candidates.push(`${parsed.major}.${parsed.minor}`);
-  return uniqueVersionIds(candidates);
-}
-
 function getModrinthLoaderFilter(loader) {
   const normalized = normalizeModLoader(loader);
   return MODRINTH_SEARCH_LOADERS.includes(normalized) ? normalized : '';
 }
 
 async function searchModrinthProjects(payload = {}) {
-  const query = String(payload.query || '').trim();
   const projectType = normalizeModrinthProjectType(payload.type || payload.projectType, 'mod');
-  const minecraftVersion = String(payload.minecraftVersion || '').trim();
   const loader = getModrinthLoaderFilter(payload.loader || payload.modLoader || 'fabric');
-  const limit = Math.max(1, Math.min(24, Number(payload.limit || 12)));
-  const offset = Math.max(0, Number(payload.offset || 0));
-  const index = ['relevance', 'downloads', 'follows', 'newest', 'updated'].includes(String(payload.index || ''))
-    ? String(payload.index)
-    : (query ? 'relevance' : 'downloads');
-  const facets = [[`project_type:${projectType}`]];
-  const extraFacets = Array.isArray(payload.facets) ? payload.facets : [];
-
-  if (minecraftVersion) {
-    facets.push(getCompatibleMinecraftVersionCandidates(minecraftVersion).map((version) => `versions:${version}`));
-  }
-  if (['mod', 'modpack'].includes(projectType) && loader) {
-    facets.push([`categories:${loader}`]);
-  } else if (projectType === 'mod') {
-    return { projects: [], totalHits: 0 };
-  }
-  if (projectType === 'mod') {
-    facets.push(['client_side:required', 'client_side:optional']);
-  }
-  if (payload.versionType && ['release', 'beta', 'alpha'].includes(String(payload.versionType))) {
-    facets.push([`version_type:${payload.versionType}`]);
-  }
-  if (payload.license) {
-    facets.push([`license:${String(payload.license)}`]);
-  }
-  for (const facet of extraFacets) {
-    if (Array.isArray(facet) && facet.length) {
-      facets.push(facet.map(String).filter(Boolean));
-    }
-  }
-
-  const result = await modrinthRequest('/search', {
-    query,
-    facets: JSON.stringify(facets),
-    index,
-    limit,
-    offset
-  });
+  const query = core.catalogueQuery(payload, projectType, loader);
+  if (!query) return { projects: [], totalHits: 0 };
+  const result = await modrinthRequest('/search', query);
 
   return {
     projects: Array.isArray(result?.hits) ? result.hits.map(normalizeModrinthProject).filter((item) => item.id) : [],
@@ -1495,19 +1309,7 @@ async function getModrinthProjectVersions(projectId, options = {}) {
 }
 
 function selectModrinthVersionFile(version, extension) {
-  const files = Array.isArray(version?.files) ? version.files : [];
-  const wantedExtensions = (Array.isArray(extension) ? extension : [extension])
-    .map((item) => String(item || '').toLowerCase())
-    .filter(Boolean);
-  const matches = files.filter((file) => {
-    const fileName = String(file?.filename || '').toLowerCase();
-    if (wantedExtensions.length && !wantedExtensions.some((wantedExtension) => fileName.endsWith(wantedExtension))) {
-      return false;
-    }
-    return !['sources-jar', 'dev-jar', 'javadoc-jar', 'signature'].includes(String(file.file_type || ''));
-  });
-
-  return matches.find((file) => file.primary) || matches[0] || null;
+  return core.selectVersionFile(version || {}, Array.isArray(extension) ? extension : extension ? [extension] : []);
 }
 
 async function selectModrinthProjectVersion(projectId, options = {}) {
@@ -1519,7 +1321,7 @@ async function selectModrinthProjectVersion(projectId, options = {}) {
     return version;
   }
 
-  const versionCandidates = getCompatibleMinecraftVersionCandidates(options.minecraftVersion);
+  const versionCandidates = core.compatibleVersions(String(options.minecraftVersion || ''));
   let versions = [];
   for (const minecraftVersion of versionCandidates.length ? versionCandidates : [options.minecraftVersion]) {
     versions = await getModrinthProjectVersions(projectId, {
@@ -1557,16 +1359,7 @@ function verifyExpectedHashes(filePath, hashes = {}) {
     ['sha256', hashes.sha256]
   ].filter(([, expected]) => expected);
 
-  if (!checks.length) return true;
-
-  for (const [algorithm, expected] of checks) {
-    const actual = hashFile(filePath, algorithm).toLowerCase();
-    if (actual === String(expected).trim().toLowerCase()) {
-      return true;
-    }
-  }
-
-  return false;
+  return checks.every(([algorithm, expected]) => hashFile(filePath, algorithm).toLowerCase() === String(expected).trim().toLowerCase());
 }
 
 async function downloadVerifiedFile(file, targetPath) {
@@ -1577,12 +1370,7 @@ async function downloadVerifiedFile(file, targetPath) {
     && verifyExpectedHashes(targetPath, hashes);
 
   if (!existingValid) {
-    await downloadFile(file.url || file.downloadUrl, targetPath);
-  }
-
-  if (!verifyExpectedHashes(targetPath, hashes)) {
-    fs.rmSync(targetPath, { force: true });
-    throw new Error(`Hash mismatch for ${path.basename(targetPath)}`);
+    await downloadFile(file.url || file.downloadUrl, targetPath, null, { size: expectedSize, hashes });
   }
 
   return {
@@ -3215,220 +3003,6 @@ function removeProjectManagedMods(root, versionProfile) {
   return removed;
 }
 
-function writeOptionsResourcePacks(root, packNames) {
-  const optionsPath = path.join(root, 'options.txt');
-  const enabledPacks = ['vanilla', ...packNames.filter(Boolean).map((packName) => `file/${packName}`)];
-  const wanted = {
-    resourcePacks: `resourcePacks:${JSON.stringify(enabledPacks)}`,
-    incompatibleResourcePacks: `incompatibleResourcePacks:${JSON.stringify(enabledPacks.filter((pack) => pack !== 'vanilla'))}`
-  };
-
-  if (!fs.existsSync(optionsPath)) {
-    fs.writeFileSync(optionsPath, `${wanted.resourcePacks}\n${wanted.incompatibleResourcePacks}\n`, 'utf8');
-    return;
-  }
-
-  const lines = fs.readFileSync(optionsPath, 'utf8').split(/\r?\n/);
-  for (const [key, value] of Object.entries(wanted)) {
-    const index = lines.findIndex((line) => line.startsWith(`${key}:`));
-    if (index >= 0) {
-      lines[index] = value;
-    } else {
-      lines.push(value);
-    }
-  }
-
-  fs.writeFileSync(optionsPath, lines.join('\n'), 'utf8');
-}
-
-function writePerformanceOptions(root, maxFps) {
-  const optionsPath = path.join(root, 'options.txt');
-  const wanted = {
-    enableVsync: 'enableVsync:true',
-    maxFps: `maxFps:${maxFps}`,
-    renderDistance: 'renderDistance:8',
-    simulationDistance: 'simulationDistance:6',
-    entityDistanceScaling: 'entityDistanceScaling:1.0'
-  };
-
-  const lines = fs.existsSync(optionsPath)
-    ? fs.readFileSync(optionsPath, 'utf8').split(/\r?\n/)
-    : [];
-
-  for (const [key, value] of Object.entries(wanted)) {
-    const index = lines.findIndex((line) => line.startsWith(`${key}:`));
-    if (index >= 0) {
-      lines[index] = value;
-    } else {
-      lines.push(value);
-    }
-  }
-
-  fs.writeFileSync(optionsPath, lines.join('\n'), 'utf8');
-}
-
-function nbtString(name, value) {
-  const nameBuffer = Buffer.from(name, 'utf8');
-  const valueBuffer = Buffer.from(String(value), 'utf8');
-  const header = Buffer.alloc(1 + 2 + nameBuffer.length + 2);
-  let offset = 0;
-  header.writeUInt8(8, offset); offset += 1;
-  header.writeUInt16BE(nameBuffer.length, offset); offset += 2;
-  nameBuffer.copy(header, offset); offset += nameBuffer.length;
-  header.writeUInt16BE(valueBuffer.length, offset);
-  return Buffer.concat([header, valueBuffer]);
-}
-
-function nbtByte(name, value) {
-  const nameBuffer = Buffer.from(name, 'utf8');
-  const buffer = Buffer.alloc(1 + 2 + nameBuffer.length + 1);
-  let offset = 0;
-  buffer.writeUInt8(1, offset); offset += 1;
-  buffer.writeUInt16BE(nameBuffer.length, offset); offset += 2;
-  nameBuffer.copy(buffer, offset); offset += nameBuffer.length;
-  buffer.writeUInt8(value ? 1 : 0, offset);
-  return buffer;
-}
-
-function readNbtString(buffer, offset) {
-  const length = buffer.readUInt16BE(offset);
-  const start = offset + 2;
-  return {
-    value: buffer.subarray(start, start + length).toString('utf8'),
-    offset: start + length
-  };
-}
-
-function readNbtPayload(buffer, offset, type) {
-  if (type === 1) return { value: buffer.readInt8(offset), offset: offset + 1 };
-  if (type === 2) return { value: buffer.readInt16BE(offset), offset: offset + 2 };
-  if (type === 3) return { value: buffer.readInt32BE(offset), offset: offset + 4 };
-  if (type === 4) return { value: Number(buffer.readBigInt64BE(offset)), offset: offset + 8 };
-  if (type === 5) return { value: buffer.readFloatBE(offset), offset: offset + 4 };
-  if (type === 6) return { value: buffer.readDoubleBE(offset), offset: offset + 8 };
-  if (type === 7) {
-    const length = buffer.readInt32BE(offset);
-    return { value: buffer.subarray(offset + 4, offset + 4 + length), offset: offset + 4 + length };
-  }
-  if (type === 8) return readNbtString(buffer, offset);
-  if (type === 9) {
-    const childType = buffer.readUInt8(offset);
-    const length = buffer.readInt32BE(offset + 1);
-    let current = offset + 5;
-    const value = [];
-    for (let index = 0; index < length; index += 1) {
-      const child = readNbtPayload(buffer, current, childType);
-      value.push(child.value);
-      current = child.offset;
-    }
-    return { value, offset: current };
-  }
-  if (type === 10) {
-    const value = {};
-    let current = offset;
-    while (current < buffer.length) {
-      const childType = buffer.readUInt8(current);
-      current += 1;
-      if (childType === 0) break;
-      const name = readNbtString(buffer, current);
-      current = name.offset;
-      const child = readNbtPayload(buffer, current, childType);
-      value[name.value] = child.value;
-      current = child.offset;
-    }
-    return { value, offset: current };
-  }
-  if (type === 11) {
-    const length = buffer.readInt32BE(offset);
-    return { value: [], offset: offset + 4 + (length * 4) };
-  }
-  if (type === 12) {
-    const length = buffer.readInt32BE(offset);
-    return { value: [], offset: offset + 4 + (length * 8) };
-  }
-  throw new Error(`Unsupported NBT tag: ${type}`);
-}
-
-function readServersDat(root) {
-  const serversPath = path.join(root, 'servers.dat');
-  if (!fs.existsSync(serversPath)) return [];
-  try {
-    const buffer = fs.readFileSync(serversPath);
-    if (buffer.length < 4 || buffer.readUInt8(0) !== 10) return [];
-    const rootName = readNbtString(buffer, 1);
-    const rootPayload = readNbtPayload(buffer, rootName.offset, 10).value;
-    const servers = Array.isArray(rootPayload.servers) ? rootPayload.servers : [];
-    return servers
-      .map((server) => ({
-        name: String(server.name || '').trim(),
-        ip: String(server.ip || '').trim(),
-        acceptTextures: server.acceptTextures === undefined ? 1 : Number(server.acceptTextures),
-        uniqueManaged: Boolean(server.uniqueManaged)
-      }))
-      .filter((server) => server.ip);
-  } catch (err) {
-    return [];
-  }
-}
-
-function serverAddress(server) {
-  return `${server.host}${Number(server.port || 25565) === 25565 ? '' : `:${Number(server.port)}`}`;
-}
-
-function normalizeServerForDat(server, managed = false) {
-  const ip = server.ip || serverAddress(server);
-  return {
-    name: server.name || PROJECT_SERVER.name,
-    ip,
-    acceptTextures: server.acceptTextures === undefined ? 1 : Number(server.acceptTextures),
-    uniqueManaged: managed || Boolean(server.uniqueManaged)
-  };
-}
-
-function writeServersDat(root, servers, options = {}) {
-  const managedServers = servers
-    .filter((server) => server?.host)
-    .sort((a, b) => Number(b.priority || 0) - Number(a.priority || 0))
-    .map((server) => normalizeServerForDat(server, true));
-  const existingUserServers = options.preserveExisting === false
-    ? []
-    : readServersDat(root).filter((server) => !server.uniqueManaged);
-  const seen = new Set();
-  const normalized = [];
-  for (const server of [...managedServers, ...existingUserServers]) {
-    const key = String(server.ip || '').trim().toLowerCase();
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    normalized.push(server);
-  }
-
-  const serversPath = path.join(root, 'servers.dat');
-  if (fs.existsSync(serversPath) && !fs.existsSync(`${serversPath}.unique-backup`)) {
-    fs.copyFileSync(serversPath, `${serversPath}.unique-backup`);
-  }
-
-  const rootName = Buffer.alloc(2);
-  const listName = Buffer.from('servers', 'utf8');
-  const listHeader = Buffer.alloc(1 + 2 + listName.length + 1 + 4);
-  let offset = 0;
-  listHeader.writeUInt8(9, offset); offset += 1;
-  listHeader.writeUInt16BE(listName.length, offset); offset += 2;
-  listName.copy(listHeader, offset); offset += listName.length;
-  listHeader.writeUInt8(10, offset); offset += 1;
-  listHeader.writeInt32BE(normalized.length, offset);
-
-  const compounds = normalized.map((server) => Buffer.concat([
-    nbtString('name', server.name),
-    nbtString('ip', server.ip),
-    nbtByte('acceptTextures', server.acceptTextures === 0 ? 0 : 1),
-    nbtByte('uniqueManaged', server.uniqueManaged ? 1 : 0),
-    Buffer.from([0])
-  ]));
-
-  const nbtRoot = Buffer.concat([Buffer.from([10]), rootName, listHeader, ...compounds, Buffer.from([0])]);
-  fs.writeFileSync(serversPath, nbtRoot);
-}
-
 function removeEmptyAssetObjects(root) {
   const objectsDir = path.join(root, 'assets', 'objects');
   if (!fs.existsSync(objectsDir)) {
@@ -3595,7 +3169,6 @@ async function ensureSelectedLoaderVersion(root, settings) {
       fs,
       path,
       os,
-      AdmZip,
       launcher: getMinecraftLauncher(),
       getJson,
       getText,
@@ -3603,7 +3176,6 @@ async function ensureSelectedLoaderVersion(root, settings) {
       ensureDir,
       hashFile,
       normalizeModLoader,
-      parseMinecraftReleaseId,
       FABRIC_META_URL,
       QUILT_META_URL,
       FORGE_MAVEN_URL,
@@ -3648,27 +3220,6 @@ function formEncode(values = {}) {
     }
   }
   return params.toString();
-}
-
-async function microsoftPostJson(url, body) {
-  try {
-    return await requestJson('POST', url, {
-      timeoutMs: 15000,
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(body)
-    });
-  } catch (err) {
-    const response = err?.responseBody || {};
-    const endpoint = new URL(url);
-    const detail = response.Message || response.message || response.error_description || response.error?.message || err?.message || 'request failed';
-    const xerr = response.XErr || response.xerr || '';
-    if (endpoint.hostname === 'api.minecraftservices.com'
-      && endpoint.pathname === '/authentication/login_with_xbox'
-      && err?.statusCode === 403) {
-      throw new Error('Minecraft Services отклонил регистрацию приложения (HTTP 403). Client ID должен быть разрешён Minecraft/Xbox для этого API; настройка callback или лицензия игрока это не исправит. Подробнее: https://aka.ms/AppRegInfo');
-    }
-    throw new Error(`Microsoft/Xbox request to ${endpoint.hostname} failed: ${detail}${xerr ? ` (Xbox XErr ${xerr})` : ''}`);
-  }
 }
 
 function createMicrosoftPkcePair() {
@@ -3835,71 +3386,8 @@ async function refreshMicrosoftToken(refreshToken) {
   });
 }
 
-async function exchangeMicrosoftForMinecraft(microsoftToken) {
-  const xbl = await microsoftPostJson('https://user.auth.xboxlive.com/user/authenticate', {
-    Properties: {
-      AuthMethod: 'RPS',
-      SiteName: 'user.auth.xboxlive.com',
-      RpsTicket: `d=${microsoftToken.access_token}`
-    },
-    RelyingParty: 'http://auth.xboxlive.com',
-    TokenType: 'JWT'
-  });
-
-  const xsts = await microsoftPostJson('https://xsts.auth.xboxlive.com/xsts/authorize', {
-    Properties: {
-      SandboxId: 'RETAIL',
-      UserTokens: [xbl.Token]
-    },
-    RelyingParty: 'rp://api.minecraftservices.com/',
-    TokenType: 'JWT'
-  });
-
-  const userHash = xsts.DisplayClaims?.xui?.[0]?.uhs;
-  if (!userHash || !xsts.Token) {
-    throw new Error('Xbox Live authentication did not return XSTS token.');
-  }
-
-  const minecraftLogin = await microsoftPostJson('https://api.minecraftservices.com/authentication/login_with_xbox', {
-    identityToken: `XBL3.0 x=${userHash};${xsts.Token}`
-  });
-  const minecraftAccessToken = minecraftLogin.access_token;
-  if (!minecraftAccessToken) {
-    throw new Error('Minecraft Services did not return access token.');
-  }
-
-  const entitlements = await requestJson('GET', 'https://api.minecraftservices.com/entitlements/mcstore', {
-    timeoutMs: 12000,
-    headers: { Authorization: `Bearer ${minecraftAccessToken}`, Accept: 'application/json' }
-  });
-  const ownsMinecraft = Array.isArray(entitlements?.items)
-    && entitlements.items.some((item) => ['game_minecraft', 'product_minecraft'].includes(String(item.name || '').toLowerCase()));
-  if (!ownsMinecraft) {
-    throw new Error('This Microsoft account has no Minecraft Java license.');
-  }
-
-  const profile = await requestJson('GET', 'https://api.minecraftservices.com/minecraft/profile', {
-    timeoutMs: 12000,
-    headers: { Authorization: `Bearer ${minecraftAccessToken}`, Accept: 'application/json' }
-  });
-  if (!profile?.id || !profile?.name) {
-    throw new Error('Minecraft Java profile was not found on this Microsoft account.');
-  }
-
-  return {
-    profile,
-    minecraftAccessToken,
-    auth: {
-      access_token: minecraftAccessToken,
-      client_token: crypto.randomBytes(16).toString('hex'),
-      uuid: String(profile.id),
-      name: String(profile.name),
-      selected_profile: { id: String(profile.id), name: String(profile.name) },
-      user_properties: JSON.stringify({})
-    },
-    refreshToken: microsoftToken.refresh_token || '',
-    expiresAt: Date.now() + Math.max(60, Number(microsoftToken.expires_in || 3600) - 60) * 1000
-  };
+function exchangeMicrosoftForMinecraft(token) {
+  return core.minecraftLogin(token, crypto.randomBytes(16).toString('hex')).then(JSON.parse);
 }
 
 async function createRemoteLicenseSession(minecraft) {
@@ -3983,6 +3471,7 @@ async function getSessionMinecraftAuth(sessionToken, fallbackNickname) {
         minecraftAuth: session.minecraftAuth,
         refreshToken: session.refreshToken
       });
+      saveAccountSession(store.get(SESSION_KEY));
     }
   }
 
@@ -4031,10 +3520,13 @@ function syncRemoteProfile(nickname, data = {}) {
 
 function saveAccountSession(session) {
   if (!session?.nickname || !session?.sessionToken) return;
-  const accounts = Array.isArray(store.get(ACCOUNTS_KEY, [])) ? store.get(ACCOUNTS_KEY, []) : [];
+  const accounts = listSavedAccounts();
   store.set(ACCOUNTS_KEY, [{ ...session, savedAt: Date.now() }, ...accounts.filter((item) => item.nickname !== session.nickname)].slice(0, 8));
 }
-function listSavedAccounts() { return (Array.isArray(store.get(ACCOUNTS_KEY, [])) ? store.get(ACCOUNTS_KEY, []) : []).filter((item) => item?.nickname && item?.sessionToken); }
+function listSavedAccounts() {
+  const accounts = store.get(ACCOUNTS_KEY, []);
+  return Array.isArray(accounts) ? accounts.filter(item => item?.nickname && item?.sessionToken) : [];
+}
 function getStoredSession() {
   const session = store.get(SESSION_KEY, null);
   if (!session?.nickname || !session?.sessionToken) {
@@ -4048,9 +3540,8 @@ function getStoredSession() {
     store.set(SESSION_KEY, session);
   }
   if (!session.guest && !session.microsoft) return null;
-  saveAccountSession(session);
-
   if (!activeSessions.has(session.sessionToken)) {
+    saveAccountSession(session);
     activeSessions.set(session.sessionToken, {
       nickname: session.nickname,
       createdAt: session.createdAt || Date.now(),
@@ -4135,6 +3626,7 @@ ipcMain.handle('auth-account-switch', async (event, payload = {}) => {
   const account = listSavedAccounts().find((item) => item.sessionToken === payload.sessionToken);
   if (!account) return { success: false, error: 'Account was not found.' };
   store.set(SESSION_KEY, account);
+  saveAccountSession(account);
   activeSessions.set(account.sessionToken, { ...account, createdAt: account.createdAt || Date.now() });
   if (!getDiscordService().rpcContext?.memoryMax) setLauncherDiscordRpc(account.nickname);
   return { success: true, user: getStoredSession() };
@@ -5498,11 +4990,11 @@ ipcMain.handle('launch-minecraft', async (event, payload) => {
       });
       if (updated !== original) fs.writeFileSync(optionsPath, updated, 'utf8');
     }
-    writePerformanceOptions(root, maxFps);
+    core.writePerformanceOptions(root, maxFps);
     const registeredServers = uniqueServicesAllowed ? await getRegisteredServers(settings.projectId || 'unique') : [];
     const launchServer = registeredServers[0] || settings.server || PROJECT_SERVER;
     launchState.setStage('loader');
-    writeServersDat(root, registeredServers, { preserveExisting: true });
+    core.writeServers(root, registeredServers, PROJECT_SERVER.name, false);
     event.sender.send('launch-progress', {
       stage: 'loader',
       name: `Preparing ${settings.modLoader === 'vanilla' ? 'Vanilla' : formatLoaderNameForLog(settings.modLoader)}`

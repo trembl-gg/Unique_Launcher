@@ -77,7 +77,9 @@ async function check() {
     holdUser = true;
     const cancelled = await context.connectSpotify('CancelledPlayer');
     const lateCallback = callback(cancelled, { code: 'late-code' });
-    while (!pendingUser) await new Promise(resolve => setImmediate(resolve));
+    const deadline = Date.now() + 5000;
+    while (!pendingUser && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.ok(pendingUser, 'callback did not reach the pending profile lookup');
     context.cancelSpotifyAuth('CancelledPlayer', cancelled.flowId);
     pendingUser({ display_name: 'Too late' });
     assert.equal(await lateCallback, 410);

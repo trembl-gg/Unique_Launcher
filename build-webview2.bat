@@ -23,6 +23,9 @@ if exist "%OUT%" (
   powershell -NoProfile -ExecutionPolicy Bypass -Command "Remove-Item -LiteralPath '%OUT%' -Recurse -Force"
 )
 
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%scripts\build-core.ps1"
+if errorlevel 1 exit /b 1
+
 dotnet publish "%PROJECT%" -c Release -r win-x64 --self-contained true -o "%OUT%"
 if errorlevel 1 exit /b 1
 

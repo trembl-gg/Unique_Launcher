@@ -65,6 +65,11 @@ async function run() {
   assert.equal(settings.saveSettings({ ...restored, experiments: { ...restored.experiments, streamerMode: true } }, 'Player').experiments.streamerMode, true);
   assert.equal(settings.saveSettings({ memory: { max: Infinity } }).memory.max, Math.min(4096, memoryBudget()));
 
+  settings.saveSettings({ ...restored, activeInstanceId: 'test', hideLauncherDuringGame: false }, 'Partial');
+  const partial = settings.saveSettings({ appearance: { sidebarCollapsed: true } }, 'Partial');
+  assert.equal(partial.activeInstanceId, 'test'); assert.equal(partial.hideLauncherDuringGame, false);
+  assert.equal(partial.appearance.theme, 'deep'); assert.equal(partial.experiments.spotifyTheme, true);
+
   const activity = new DiscordActivity('UNIQUE LAUNCHER');
   assert.match(activity.create({ nickname: 'Player', memoryMax: 6144, microsoft: true }).state, /Microsoft/);
   assert.match(activity.create({ nickname: 'Player', remote: true }).state, /Офлайн/);
@@ -118,15 +123,11 @@ async function run() {
   console.log('PASS: 20 concurrent metadata reads = 1 request; cache limits, expiry, retry; Java probe reuse');
   const { LoaderService } = require('../lib/loader-service');
   const loader = new LoaderService({ normalizeModLoader: value => value, path: require('node:path'), os: require('node:os') });
-  assert.deepEqual(loader.parseMavenVersions('<versions><version>1.0</version><version>2.0</version></versions>'), ['1.0', '2.0']);
-  assert.equal(loader.rulesAllow([]), true);
-  assert.equal(loader.rulesAllow([{ action: 'disallow' }]), false);
-  assert.match(loader.mavenPathFromName('org.example:test:1.0'), /org\/example\/test\/1.0\/test-1.0.jar/);
-  for (const [type, method] of [['vanilla', 'ensureVanillaVersion'], ['fabric', 'ensureFabricVersion'], ['forge', 'ensureForgeVersion'], ['neoforge', 'ensureNeoForgeVersion'], ['quilt', 'ensureQuiltVersion']]) {
-    loader[method] = async () => ({ id: type });
-    const result = await loader.ensureSelectedLoaderVersion('test', { minecraftVersion: '1.20.1', modLoader: type });
-    assert.equal(result.name.toLowerCase(), type);
-  }
+  const core = require('../lib/launcher-core.node');
+  assert.deepEqual(core.parseMavenVersions('<versions><version>1.0</version><version>2.0</version></versions>'), ['1.0', '2.0']);
+  assert.equal(core.loaderRulesAllow([], {}), true);
+  assert.equal(core.loaderRulesAllow([{ action: 'disallow' }], {}), false);
+  assert.equal(core.mavenPath('org.example:test:1.0', true), 'org/example/test/1.0/test-1.0.jar');
   await assert.rejects(loader.ensureSelectedLoaderVersion('test', { modLoader: 'unknown' }));
   const fs = require('node:fs');
   const vm = require('node:vm');

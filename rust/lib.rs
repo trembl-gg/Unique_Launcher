@@ -26,6 +26,7 @@ enum HostEvent {
     Message(Value),
     Drop(Vec<std::path::PathBuf>, (i32, i32)),
     BackendStopped,
+    SplashLoaded,
 }
 
 fn dispatch(webview: &WebView, message: Value) {
@@ -77,8 +78,14 @@ fn run() -> Result<(), String> {
     let asset_root = root.clone();
     let ipc_proxy = proxy.clone();
     let drop_proxy = proxy.clone();
+    let load_proxy = proxy.clone();
     let builder = WebViewBuilder::new_with_web_context(&mut context)
         .with_html("<html style='background:#090611;color:white;font:18px system-ui'><body>UNIQUE LAUNCHER…</body></html>")
+        .with_on_page_load_handler(move |event, url| {
+            if matches!(event, wry::PageLoadEvent::Finished) && url == "about:blank" {
+                let _ = load_proxy.send_event(HostEvent::SplashLoaded);
+            }
+        })
         .with_background_color((9, 6, 17, 255))
         .with_devtools(cfg!(debug_assertions))
         .with_custom_protocol("unique".into(), move |_, request| assets::respond(&asset_root, request))
@@ -105,6 +112,7 @@ fn run() -> Result<(), String> {
     let mut pending = HashMap::new();
     let mut dropped_paths = Vec::new();
     let mut ready = false;
+    let mut splash_loaded = false;
     let mut renderer_visible = true;
     let mut low_memory = false;
     let mut stopped = false;
@@ -189,8 +197,10 @@ fn run() -> Result<(), String> {
                 };
                 if let Some(result) = result { dispatch(&webview, protocol::reply(id, result)); }
             }
+            Event::UserEvent(HostEvent::SplashLoaded) => splash_loaded = true,
             Event::MainEventsCleared if !ready && !stopped => {
-                if backend.ready.load(Ordering::Acquire) {
+                // Navigate only after the asynchronous splash navigation has finished.
+                if splash_loaded && backend.ready.load(Ordering::Acquire) {
                     match webview.load_url(index_url) {
                         Ok(()) => ready = true,
                         Err(error) => { error_dialog(&error.to_string()); *control = ControlFlow::Exit; }

@@ -96,3 +96,4 @@ TestResults/
 *.rs.bk
 docs/release-1.0.2.md
 
+/lib/launcher-core.node

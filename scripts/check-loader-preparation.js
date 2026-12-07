@@ -83,14 +83,14 @@ const { createLoaderService } = require('../lib/loader-service');
       ['1.20.1', '1.20.1-47.1.106'], ['1.20.4', '20.4.253'], ['1.21', '21.0.167'],
       ['1.21.1', '21.1.265'], ['26.1', '26.1.0.10'], ['26.1.2', '26.1.2.125'],
       ['26.3', '26.3.0.101'], ['26.3.1', '26.3.1.5']
-    ]) assert.equal((await loader.resolveNeoForgeArtifact(game)).version, expected);
+    ]) assert.equal((await loader.forgeArtifact('neoforge', game, 'latest')).version, expected);
     for (const game of ['26.9', '26.3-snapshot-1', 'bad-version']) {
-      await assert.rejects(loader.resolveNeoForgeArtifact(game), /NeoForge was not found/);
+      await assert.rejects(loader.forgeArtifact('neoforge', game, 'latest'), /NeoForge was not found/);
     }
-    assert.equal((await loader.resolveNeoForgeArtifact('26.3', '26.3.0.84')).version, '26.3.0.84');
-    assert.equal((await loader.resolveNeoForgeArtifact('1.20.1', '47.1.106')).version, '1.20.1-47.1.106');
+    assert.equal((await loader.forgeArtifact('neoforge', '26.3', '26.3.0.84')).version, '26.3.0.84');
+    assert.equal((await loader.forgeArtifact('neoforge', '1.20.1', '47.1.106')).version, '1.20.1-47.1.106');
     loader.dependencies.getText = async () => '<version>26.3.0.102-beta</version>';
-    assert.equal((await loader.resolveNeoForgeArtifact('26.3')).version, '26.3.0.102-beta');
+    assert.equal((await loader.forgeArtifact('neoforge', '26.3', 'latest')).version, '26.3.0.102-beta');
     console.log('PASS: cold and cached preparation for Vanilla/Fabric/Forge/NeoForge/Quilt; legacy and 26.x NeoForge matching, pinned versions, unavailable versions and beta fallback');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

@@ -1,4 +1,5 @@
 . (Join-Path $PSScriptRoot 'rust-env.ps1')
+& (Join-Path $PSScriptRoot 'build-core.ps1')
 Push-Location $root
 try {
     & cargo run --release

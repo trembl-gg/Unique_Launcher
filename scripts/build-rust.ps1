@@ -1,5 +1,7 @@
-param([string]$OutputDirectory = '')
+﻿param([string]$OutputDirectory = '')
 . (Join-Path $PSScriptRoot 'rust-env.ps1')
+Import-Module (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Utility/Microsoft.PowerShell.Utility.psd1') -ErrorAction Stop
+& (Join-Path $PSScriptRoot 'build-core.ps1')
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $root 'dist/rust' }
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 if (!$output.StartsWith($root + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
@@ -31,6 +33,8 @@ try {
     }
     Copy-Item -LiteralPath (Join-Path $root 'unique иконка.ico') -Destination (Join-Path $output 'launcher.ico') -Force
     Copy-Item -LiteralPath $node -Destination (Join-Path $output 'node/node.exe') -Force
+    & (Join-Path $output 'node/node.exe') -e "require(process.argv[1])" (Join-Path $output 'lib/launcher-core.node')
+    if ($LASTEXITCODE -ne 0) { throw 'Packaged Node.js cannot load the Rust backend module.' }
     & $node (Join-Path $root 'scripts/export-spotify-config.js') $output
     if ($LASTEXITCODE -ne 0) { throw 'Cannot export public Spotify configuration.' }
     & $node (Join-Path $root 'scripts/package-horizon.js') $output

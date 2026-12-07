@@ -66,7 +66,7 @@ const { chromium } = require(process.env.UNIQUE_PLAYWRIGHT_MODULE);
       if (page) break;
       await new Promise(resolve => setTimeout(resolve, 100));
     }
-    assert(page, 'Original renderer did not load');
+    assert(page, `Original renderer did not load; open pages: ${browser.contexts()[0].pages().map(p => p.url()).join(', ')}`);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.setViewportSize({ width: 1280, height: 800 });

@@ -1,9 +1,7 @@
 # Launcher services
 
 The default native host is now Rust (`rust/main.rs`, Tao/Wry). It owns the window,
-system integrations and IPC. The game backend below is still JavaScript in a
-Node.js child process; this is an incremental migration, not a complete Rust
-rewrite. Rust mode uses private stdin/stdout instead of the legacy loopback HTTP
+system integrations and IPC. The game backend runs in a Node.js child process and loads the Rust Node-API module in `core/`. Node owns IPC and lifecycle; Rust owns persistence, transfers, loader planning, game configuration and Microsoft-to-Minecraft token exchange. Rust mode uses private stdin/stdout instead of the legacy loopback HTTP
 transport. See `rust-migration.md` for the exact boundary and build commands.
 
 `main.js` still wires IPC and legacy subsystems. The refactoring is incremental;
