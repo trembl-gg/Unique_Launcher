@@ -209,6 +209,17 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round
 .log-levels label:has(input:checked) { border-color: var(--border); color: var(--muted); background: var(--bg); }
 .log-levels input { appearance: none; -webkit-appearance: none; width: 4px; min-width: 4px; height: 4px; min-height: 4px; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--faint); }
 .log-levels input:checked { background: var(--accent); }
+.log-levels [data-log-level="error"]:checked { background: var(--red); }
+.log-levels [data-log-level="warn"]:checked { background: var(--amber); }
+.log-levels label:hover { color: var(--text); border-color: var(--border-strong); }
+.log-levels label[data-count]:not([data-count="0"])::after {
+  content: attr(data-count);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.log-panel button:disabled { opacity: .5; cursor: default; }
+#launch-log { overflow-wrap: anywhere; }
 #launch-log { min-height: 120px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--muted); font-family: Consolas, monospace; font-size: 12px; line-height: 1.75; user-select: text; }
 .log-panel .section-head .tiny-button { font-size: 11px; padding-inline: 8px; }
 .launch-actions { left: var(--ref-sidebar); padding: 16px 32px; border-top: 1px solid var(--border); background: var(--bg); }
@@ -423,7 +434,7 @@ body.sidebar-collapsed .rail-toggle svg { transform: rotate(180deg); }
 .log-panel .section-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .log-panel .section-head h3 { flex: 0 0 auto; margin: 0; }
 .log-panel .log-levels { flex: 1 1 auto; width: auto; min-width: 0; margin: 0; gap: 4px; }
-.log-panel .log-levels label { padding: 4px; }
+.log-panel .log-levels label { padding: 4px 6px; gap: 6px; }
 .log-levels label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .transparency-setting { display: grid; grid-column: 1 / -1; grid-template-columns: 1fr auto; gap: 8px; }
 .transparency-setting input, .transparency-setting small { grid-column: 1 / -1; width: 100%; }

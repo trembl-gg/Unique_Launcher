@@ -134,7 +134,7 @@ const { packageHorizon } = require('./package-horizon');
       ipcMain:{handle:(_,callback)=>{handler=callback;}}, activeLaunches:active, activeSessions:sessions,
       getSettings:()=>({horizonExecutable:executable,horizonResources:temporary, experiments:{rustMinecraft:true}}),
       findBuildInstance:()=>({id:'test_instance'}), instancePaths:{root:()=>temporary}, syncHorizonInstance:()=>({skippedJavaMods:2}),
-      gameStorage:{root:temporary}, path, crypto:require('node:crypto'),
+      gameStorage:{root:temporary}, launcherLogs:temporary, path, crypto:require('node:crypto'),
       app:{getPath:()=>temporary}, BrowserWindow:{fromWebContents:()=>null}, LaunchSession,
       GameLogs:class { constructor(){this.secrets=[];} lifecycle(){} redact(value){return value;} write(_,value){return value;} async collect(){} },
       getSessionMinecraftAuth:async()=>options.auth,

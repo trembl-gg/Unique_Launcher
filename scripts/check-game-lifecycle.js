@@ -10,6 +10,11 @@ const { EventEmitter } = require('node:events');
 async function test() {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'unique-lifecycle-'));
   try {
+    const blocked = path.join(temp, 'not-a-folder');
+    fs.writeFileSync(blocked, '');
+    assert.equal(GameLogs.chooseDirectory(temp, temp, temp), path.join(temp, 'logs'));
+    assert.equal(GameLogs.chooseDirectory(blocked, temp, temp), path.join(temp, 'launcher-logs'));
+    assert.equal(GameLogs.chooseDirectory(blocked, blocked, temp), path.join(temp, 'logs'));
     const gameRoot = path.join(temp, 'instance');
     fs.mkdirSync(path.join(gameRoot, 'logs'), { recursive: true });
     fs.mkdirSync(path.join(gameRoot, 'crash-reports'));
@@ -17,6 +22,18 @@ async function test() {
     fs.utimesSync(path.join(gameRoot, 'crash-reports', 'crash-old.txt'), new Date(0), new Date(0));
     const events = [];
     const logs = new GameLogs({ root: gameRoot, directory: path.join(temp, 'output'), secrets: ['session-secret'], emit: (channel, data) => events.push(data) });
+    const engine = new EventEmitter();
+    const external = () => {};
+    engine.on('debug', external);
+    for (let i = 0; i < 100; i++) {
+      const detach = logs.listenToLauncher(engine);
+      if (!i) engine.emit('debug', '{"refresh_token":"hidden-value","password":"hidden phrase"} Authorization: Bearer hidden-key -Dproject.auth.hwid=hidden-id');
+      detach();
+      assert.deepEqual(engine.eventNames(), ['debug']);
+      assert.deepEqual(engine.listeners('debug'), [external]);
+    }
+    assert.doesNotMatch(events[0], /hidden/);
+    assert.match(events[0], /REDACTED/);
     logs.write('stderr', 'session-secret --accessToken minecraft-secret -Dproject.auth.token=private');
     fs.writeFileSync(path.join(gameRoot, 'logs', 'latest.log'), 'new log');
     fs.writeFileSync(path.join(gameRoot, 'crash-reports', 'crash-new.txt'), 'Exception: test crash');
@@ -24,7 +41,7 @@ async function test() {
     await logs.collect(1);
     const text = fs.readFileSync(logs.file, 'utf8');
     assert.match(text, /test crash/); assert.match(text, /JVM fatal error/);
-    assert.doesNotMatch(text, /session-secret|minecraft-secret|=private|DO NOT COLLECT/);
+    assert.doesNotMatch(text, /session-secret|minecraft-secret|=private|hidden|DO NOT COLLECT/);
     assert(events.some(text => text.includes('test crash')));
     const cleanEvents = [];
     const stopped = new GameLogs({ root: gameRoot, directory: path.join(temp, 'output2'), emit: (_, value) => cleanEvents.push(value) });

@@ -31,6 +31,7 @@ const assert = require('node:assert/strict');
   try {
     await Promise.race([started, new Promise((_, reject) => setTimeout(() => reject(Error('Backend startup timed out')), 15000).unref())]);
     browser = await chromium.launch({ executablePath: process.env.UNIQUE_BROWSER || 'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe', headless: true });
+    await require('./check-microsoft-auth').checkMicrosoft(browser);
     page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.on('pageerror', error => errors.push(error.message));
     await page.exposeFunction('nativeInvoke', async text => {
@@ -86,6 +87,28 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('.instance-rail-name').first().textContent(), 'Лесной мир');
     await page.locator('[data-section="main"]:visible').first().click();
     await capture('home');
+    await page.evaluate(() => {
+      document.getElementById('clear-log').click();
+      appendLog('First line');
+      appendLog({ level: 'debug', message: 'Hidden line' });
+      appendLog({ level: 'warn', message: 'Warning line' });
+    });
+    await page.waitForSelector('#launch-log .log-warn');
+    const firstLine = await page.locator('#launch-log .log-info').first().elementHandle();
+    await page.evaluate(() => appendLog('Last line'));
+    await page.waitForFunction(() => launchLog.textContent.includes('Last line'));
+    assert(await firstLine.evaluate(node => node === launchLog.firstChild));
+    assert.equal(await page.locator('#launch-log .log-debug').count(), 0);
+    await page.check('[data-log-level="debug"]');
+    assert.equal(await page.locator('#launch-log .log-debug').count(), 1);
+    await page.uncheck('[data-log-level="debug"]');
+    assert.equal(await page.locator('#launch-log .log-debug').count(), 0);
+    await capture('log');
+    await page.evaluate(() => { for (let i = 0; i < 500; i++) appendLog('Line ' + i); });
+    await page.waitForFunction(() => launchLog.childElementCount === 400);
+    assert.equal(await page.locator('#launch-log span').first().textContent(), '[INFO] Line 100\n');
+    await page.click('#clear-log');
+    assert(await page.isDisabled('#copy-launch-log'));
     const instanceMotion = await page.evaluate(async () => {
       const original = getActiveBuildInstance();
       const created = await window.api.createBuildInstance({ nickname: activeUser.nickname, name: 'Тест анимации', minecraftVersion: original.minecraftVersion, loader: original.loader, source: 'custom' });

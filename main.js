@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const childProcess = require('child_process');
 const { LaunchSession } = require('./lib/launch-session');
 const { prepareHorizonLaunch, startHorizon } = require('./lib/horizon-client');
-const { sendAuthCallback } = require('./lib/auth-callback');
+const { sendAuthCallback, sendMicrosoftStart } = require('./lib/auth-callback');
 const { ensureHorizonResources } = require('./lib/horizon-resources');
 const { syncHorizonInstance } = require('./lib/horizon-instance');
 const { GameLogs } = require('./lib/game-logs');
@@ -38,6 +38,8 @@ let launcher;
 function getMinecraftLauncher() {
   if (!launcher) {
     launcher = require('minecraft-launcher-core');
+    // MCLC forwards stderr as EventEmitter errors, even during late pipe teardown.
+    launcher.event?.on('error', () => {});
     require('./lib/legacy-download-progress').observeLegacyDownloads(require('request'), data => {
       BrowserWindow.getAllWindows().forEach(window => window.webContents.send('download-progress', data));
     });
@@ -83,6 +85,7 @@ function readEnvValueOrFile(value) {
 
 const store = new LauncherStore(path.join(app.getPath('userData'), 'launcher-data.json'));
 const gameStorage = new GameStorage({ store, launcherRoot: __dirname, legacyRoot: path.join(app.getPath('userData'), 'minecraft'), onMigration: active => console.log(active ? 'UNIQUE_STORAGE_COPY_START' : 'UNIQUE_STORAGE_COPY_END') });
+const launcherLogs = GameLogs.chooseDirectory(__dirname, gameStorage.root, app.getPath('userData'));
 const instancePaths = new InstancePaths({ store, base: () => gameStorage.root });
 
 const USERS_KEY = 'users';
@@ -191,7 +194,7 @@ const activeSessions = new Map();
 const activeLaunches = new Map();
 const pendingUserModDeletes = new Map();
 const microsoftAuthFlows = new Map();
-let microsoftAuthServer = null;
+const microsoftAuthServers = new Set();
 let modManifestCache = null;
 let modManifestFetchedAt = 0;
 let spotifyAuthFlow = null;
@@ -473,7 +476,7 @@ function collectDiagnostics() {
     },
     javaCandidates,
     mods,
-    logs: [...getRecentFiles(path.join(root, 'logs')), ...getRecentFiles(path.join(app.getPath('userData'), 'logs'), 20).filter(file => /^(minecraft-|native-host)/.test(file.name))],
+    logs: [...getRecentFiles(path.join(root, 'logs')), ...getRecentFiles(launcherLogs, 20).filter(file => /^(minecraft-|native-host)/.test(file.name))],
     crashReports: getRecentFiles(path.join(root, 'crash-reports'))
   };
 }
@@ -526,7 +529,7 @@ function analyzeMinecraftCrash() {
   const hsErrors = getRecentFiles(__dirname, 3).filter((file) => /^hs_err_pid/i.test(file.name));
   const sources = [
     { name: 'latest.log', text: readTail(latestLog) },
-    ...getRecentFiles(path.join(app.getPath('userData'), 'logs'), 20).filter(file => /^minecraft-/.test(file.name)).slice(0, 1).map(file => ({ name: file.name, text: readTail(file.path) })),
+    ...getRecentFiles(launcherLogs, 20).filter(file => /^minecraft-/.test(file.name)).slice(0, 1).map(file => ({ name: file.name, text: readTail(file.path) })),
     ...crashReports.map((file) => ({ name: file.name, text: readTail(file.path) })),
     ...hsErrors.map((file) => ({ name: file.name, text: readTail(file.path) }))
   ].filter((source) => source.text);
@@ -3229,10 +3232,8 @@ function createMicrosoftPkcePair() {
 }
 
 function closeMicrosoftAuthServer() {
-  if (microsoftAuthServer) {
-    microsoftAuthServer.close();
-    microsoftAuthServer = null;
-  }
+  for (const server of microsoftAuthServers) server.close();
+  microsoftAuthServers.clear();
 }
 
 function finishMicrosoftAuthFlow(flowId, result) {
@@ -3242,6 +3243,9 @@ function finishMicrosoftAuthFlow(flowId, result) {
   clearTimeout(flow.timer);
   closeMicrosoftAuthServer();
   flow.resolve(result);
+  // The renderer may have failed to open the browser and never started polling.
+  const cleanup = setTimeout(() => microsoftAuthFlows.delete(flowId), 60000);
+  cleanup.unref();
 }
 
 async function startMicrosoftDeviceFlow() {
@@ -3288,9 +3292,17 @@ async function startMicrosoftDeviceFlow() {
     finishMicrosoftAuthFlow(flowId, { error: new Error('Microsoft login timed out. Please try again.') });
   }, 5 * 60 * 1000);
 
-  microsoftAuthServer = http.createServer(async (request, response) => {
+  const startPath = '/start/' + crypto.randomBytes(24).toString('hex');
+  const browserUrl = new URL(startPath, redirectUrl).href;
+  const handleCallback = async (request, response) => {
     const reply = (status, code) => sendAuthCallback(response, { provider: 'Microsoft', status, code, language: getSettings().language });
-    const requestUrl = new URL(request.url, MICROSOFT_REDIRECT_URI);
+    if (request.method !== 'GET' || request.headers.host !== redirectUrl.host || !URL.canParse(request.url, redirectUrl)) return reply('invalid', 400);
+    const requestUrl = new URL(request.url, redirectUrl);
+    if (requestUrl.origin !== redirectUrl.origin) return reply('invalid', 400);
+    if (flow.finished) return reply('expired', 410);
+    if (requestUrl.pathname === startPath) {
+      return sendMicrosoftStart(response, authUrl.href, getSettings().language);
+    }
     if (requestUrl.pathname !== redirectUrl.pathname) {
       reply('notfound', 404);
       return;
@@ -3301,6 +3313,8 @@ async function startMicrosoftDeviceFlow() {
       return;
     }
 
+    if (flow.exchanging) return reply('handled', 409);
+    flow.exchanging = true;
     const oauthError = requestUrl.searchParams.get('error');
     if (oauthError) {
       reply('denied', 400);
@@ -3317,7 +3331,7 @@ async function startMicrosoftDeviceFlow() {
 
     try {
       const token = await requestJson('POST', MICROSOFT_TOKEN_URL, {
-        timeoutMs: 12000,
+        timeoutMs: 30000,
         headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
         body: formEncode({
           grant_type: 'authorization_code',
@@ -3328,30 +3342,44 @@ async function startMicrosoftDeviceFlow() {
           code_verifier: pkce.verifier
         })
       });
+      if (flow.finished) return reply('expired', 410);
+      const minecraft = await exchangeMicrosoftForMinecraft(token);
+      if (flow.finished) return reply('expired', 410);
       reply('success', 200);
-      finishMicrosoftAuthFlow(flowId, { token });
+      finishMicrosoftAuthFlow(flowId, { token, minecraft });
     } catch (err) {
       reply('failed', 500);
       finishMicrosoftAuthFlow(flowId, { error: err });
     }
-  });
+  };
 
-  microsoftAuthServer.once('error', (err) => {
-    finishMicrosoftAuthFlow(flowId, { error: new Error(`Cannot listen on ${MICROSOFT_REDIRECT_URI}: ${err.message || err}`) });
-  });
-  await new Promise((resolve, reject) => {
-    microsoftAuthServer.once('listening', resolve);
-    microsoftAuthServer.once('error', reject);
-    // Do not pin this to one localhost address: browsers may choose either IPv4 or IPv6.
-    microsoftAuthServer.listen(Number(redirectUrl.port || 53682));
-  });
+  // localhost may resolve to either family. Never expose a callback to the LAN.
+  try {
+    for (const host of ['127.0.0.1', '::1']) {
+      const server = http.createServer(handleCallback);
+      try {
+        await new Promise((resolve, reject) => {
+          server.once('error', reject);
+          server.listen(Number(redirectUrl.port), host, resolve);
+        });
+      } catch (error) {
+        if (host === '::1' && ['EAFNOSUPPORT', 'EADDRNOTAVAIL'].includes(error.code)) continue;
+        throw error;
+      }
+      if (flow.finished) { server.close(); throw new Error('Microsoft login was restarted.'); }
+      microsoftAuthServers.add(server);
+    }
+    if (process.env.UNIQUE_BACKEND_TRANSPORT !== 'stdio') await shell.openExternal(browserUrl);
+  } catch (error) {
+    finishMicrosoftAuthFlow(flowId, { error });
+    microsoftAuthFlows.delete(flowId);
+    throw error;
+  }
   const browserOpened = process.env.UNIQUE_BACKEND_TRANSPORT !== 'stdio';
-  if (browserOpened) await shell.openExternal(authUrl.toString());
-
   return {
     flowId,
     browserOpened,
-    authorizationUrl: authUrl.toString(),
+    authorizationUrl: browserUrl,
     redirectUri: MICROSOFT_REDIRECT_URI,
     message: browserOpened ? 'Browser opened. Finish Microsoft sign-in there; the launcher will continue automatically.' : 'Open authorizationUrl in the default browser to continue Microsoft sign-in.'
   };
@@ -3367,7 +3395,7 @@ async function pollMicrosoftDeviceToken(flowId) {
   microsoftAuthFlows.delete(String(flowId || ''));
   if (result?.error) throw result.error;
   if (!result?.token) throw new Error('Microsoft login did not return a token.');
-  return result.token;
+  return result;
 }
 async function refreshMicrosoftToken(refreshToken) {
   if (!MICROSOFT_CLIENT_ID || !refreshToken) {
@@ -3375,7 +3403,7 @@ async function refreshMicrosoftToken(refreshToken) {
   }
 
   return requestJson('POST', MICROSOFT_TOKEN_URL, {
-    timeoutMs: 12000,
+    timeoutMs: 30000,
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
     body: formEncode({
       grant_type: 'refresh_token',
@@ -3417,8 +3445,7 @@ async function createRemoteLicenseSession(minecraft) {
 }
 
 async function completeMicrosoftLogin(flowId) {
-  const microsoftToken = await pollMicrosoftDeviceToken(flowId);
-  const minecraft = await exchangeMicrosoftForMinecraft(microsoftToken);
+  const { token: microsoftToken, minecraft } = await pollMicrosoftDeviceToken(flowId);
   const nickname = minecraft.profile.name;
   const remote = await createRemoteLicenseSession(minecraft);
   const sessionToken = remote?.sessionToken || remote?.token || createSession(nickname, false);
@@ -3647,11 +3674,21 @@ ipcMain.handle('auth-current-session', async () => {
   };
 });
 
+function microsoftLoginError(stage, err) {
+  const message = err.message || String(err);
+  // Record only diagnostic codes, never an OAuth response, URL query or token.
+  const details = message.match(/AADSTS\d+|Xbox XErr \d+|HTTP \d{3}|EADDRINUSE|TLS|Network error|license|profile|access_denied|[\w.-]+\.(?:com|net)\b/gi) || [];
+  try {
+    fs.appendFileSync(path.join(launcherLogs, 'microsoft.log'), `${new Date().toISOString()} ${stage} ${details.join(' ')}\n`);
+  } catch { /* Logging must not hide the sign-in error. */ }
+  return { success: false, error: message };
+}
+
 ipcMain.handle('auth-microsoft-device-start', async () => {
   try {
     return { success: true, ...(await startMicrosoftDeviceFlow()) };
   } catch (err) {
-    return { success: false, error: err.message || String(err) };
+    return microsoftLoginError('start', err);
   }
 });
 
@@ -3659,7 +3696,7 @@ ipcMain.handle('auth-microsoft-device-complete', async (event, payload = {}) => 
   try {
     return await completeMicrosoftLogin(payload.flowId);
   } catch (err) {
-    return { success: false, error: err.message || String(err) };
+    return microsoftLoginError('complete', err);
   }
 });
 
@@ -3686,7 +3723,7 @@ ipcMain.handle('log-launch', async (event, payload = {}) => {
     const instanceId = String(payload.instanceId || '');
     const loader = String(payload.loader || '');
     const version = String(payload.version || '');
-    const logsDir = path.join(app.getPath('userData'), 'logs');
+    const logsDir = launcherLogs;
     ensureDir(logsDir);
     const logPath = path.join(logsDir, 'launches.log');
     const line = `${new Date().toISOString()}\t${nickname}\t${instanceId}\t${loader}\t${version}\n`;
@@ -4596,7 +4633,7 @@ ipcMain.handle('repair-game', async (event, payload = {}) => {
 });
 
 ipcMain.handle('open-logs-folder', async () => {
-  const logsDir = path.join(app.getPath('userData'), 'logs');
+  const logsDir = launcherLogs;
   ensureDir(logsDir);
   const error = await shell.openPath(logsDir);
   return error ? { success: false, error } : { success: true, folder: logsDir };
@@ -4815,7 +4852,7 @@ ipcMain.handle('launch-horizon', async (event, payload = {}) => {
   if (!instance) return { success: false, error: 'Сначала выберите сборку для Rust-запуска.' };
   const source = instancePaths.root(session.nickname, instance.id);
   const root = path.join(gameStorage.root, 'horizon', crypto.createHash('sha256').update(session.nickname).digest('hex').slice(0, 24), instance.id);
-  const logs = new GameLogs({ root, directory: path.join(app.getPath('userData'), 'logs'), language: settings.language, secrets: [key], emit: (channel, data) => event.sender.send(channel, data) });
+  const logs = new GameLogs({ root, directory: launcherLogs, language: settings.language, secrets: [key], emit: (channel, data) => event.sender.send(channel, data) });
   const state = new LaunchSession({
     engine: 'horizon',
     record: entry => logs.lifecycle(entry),
@@ -4862,15 +4899,21 @@ ipcMain.handle('launch-horizon', async (event, payload = {}) => {
   }
 });
 
-ipcMain.handle('launch-minecraft', async (event, payload) => {
-  const launchKey = payload.user?.sessionToken;
+ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
+  const sessionToken = payload?.user?.sessionToken;
+  const session = activeSessions.get(sessionToken);
+  if (!session?.nickname || session.nickname !== payload.user.nickname) {
+    return { success: false, error: 'Launcher session expired. Log in again.' };
+  }
+  const nickname = session.nickname;
+  const isGuest = Boolean(session.guest);
+  const user = { nickname, sessionToken, guest: isGuest, microsoft: session.microsoft, remote: session.remote, license: session.license };
   if (activeLaunches.size) {
     return { success: false, error: 'Minecraft is already launching or running.' };
   }
 
   const detectedHz = Number(payload._displayRefreshRate);
   const maxFps = detectedHz > 1 && detectedHz <= 1000 ? Math.round(detectedHz) : getRefreshRateForSender(event.sender);
-  const nickname = String(payload.user?.nickname || '').trim();
   const savedSettings = saveSettings({
     ...getSettings(nickname),
     ...(payload.settings || {}),
@@ -4879,14 +4922,6 @@ ipcMain.handle('launch-minecraft', async (event, payload) => {
   }, nickname);
   const settings = applySelectedInstanceToSettings(nickname, savedSettings);
   const root = getGameRoot();
-  const user = payload.user || {};
-  const launchWindow = BrowserWindow.fromWebContents(event.sender);
-  const sessionState = activeSessions.get(user.sessionToken);
-  const isGuest = Boolean(user.guest || sessionState?.guest);
-
-  if (!user.nickname || !sessionState) {
-    return { success: false, error: 'Launcher session expired. Log in again.' };
-  }
 
   const selectedInstance = findBuildInstance(nickname, settings.activeInstanceId);
   if (!selectedInstance) {
@@ -4912,12 +4947,14 @@ ipcMain.handle('launch-minecraft', async (event, payload) => {
 
   // Local launcher sessions are never invalidated by a removed external service.
 
-  const gameLogs = new GameLogs({ root, directory: path.join(app.getPath('userData'), 'logs'), language: settings.language, secrets: [user.sessionToken], emit: (channel, data) => event.sender.send(channel, data) });
+  const gameLogs = new GameLogs({ root, directory: launcherLogs, language: settings.language, secrets: [user.sessionToken], emit: (channel, data) => event.sender.send(channel, data) });
+  let detachLauncher;
   const launchState = new LaunchSession({
     record: entry => gameLogs.lifecycle(entry),
-    window: launchWindow,
+    window: BrowserWindow.fromWebContents(event.sender),
     hideLauncherDuringGame: Boolean(settings.hideLauncherDuringGame),
     onFinish: code => {
+      detachLauncher?.();
       activeLaunches.delete(user.sessionToken);
       stopPlayingDiscordRpc();
       event.sender.send('launch-closed', code);
@@ -4929,7 +4966,7 @@ ipcMain.handle('launch-minecraft', async (event, payload) => {
 
   let _launchDebugPath = null;
   try {
-    const launchLogsDir = path.join(app.getPath('userData'), 'logs');
+    const launchLogsDir = launcherLogs;
     ensureDir(launchLogsDir);
     _launchDebugPath = path.join(launchLogsDir, 'launch-debug.log');
     fs.appendFileSync(_launchDebugPath, `${new Date().toISOString()}\tLAUNCH-START\t${String(settings.minecraftVersion||'')}\t${String(settings.modLoader||'')}\n`, { encoding: 'utf8' });
@@ -5011,19 +5048,7 @@ ipcMain.handle('launch-minecraft', async (event, payload) => {
     launchState.checkpoint();
 
     const launcher = getMinecraftLauncher();
-    launcher.event.removeAllListeners('debug');
-    launcher.event.removeAllListeners('data');
-    launcher.event.removeAllListeners('download-status');
-    launcher.event.removeAllListeners('close');
-    launcher.event.removeAllListeners('error');
-
-    launcher.event.on('debug', (data) => event.sender.send('launch-debug', gameLogs.write('debug', data)));
-    launcher.event.on('data', (data) => event.sender.send('launch-log', gameLogs.write('stdout', data)));
-    launcher.event.on('download-status', (data) => event.sender.send('launch-progress', { name: data.name }));
-    launcher.event.on('close', (code) => {
-      launchState.finish(code, launchState.process?.signalCode);
-    });
-    launcher.event.on('error', (data) => event.sender.send('launch-error', gameLogs.write('stderr', data)));
+    detachLauncher = gameLogs.listenToLauncher(launcher.event);
 
     const options = {
       authorization: auth,
@@ -5099,7 +5124,7 @@ ipcMain.handle('launch-minecraft', async (event, payload) => {
     }
 
     try {
-      const p = _launchDebugPath || path.join(app.getPath('userData'), 'logs', 'launch-debug.log');
+      const p = _launchDebugPath || path.join(launcherLogs, 'launch-debug.log');
       fs.appendFileSync(p, `${new Date().toISOString()}\tLAUNCH-SUCCESS\tpid:${launchState.process?.pid||''}\n`, { encoding: 'utf8' });
     } catch (e) {
       try { console.error('Failed to write launch success log:', e && (e.stack || e.message || e)); } catch (__) {}
@@ -5121,7 +5146,7 @@ ipcMain.handle('launch-minecraft', async (event, payload) => {
     };
   } catch (err) {
     try {
-      const p = _launchDebugPath || path.join(app.getPath('userData'), 'logs', 'launch-debug.log');
+      const p = _launchDebugPath || path.join(launcherLogs, 'launch-debug.log');
       fs.appendFileSync(p, `${new Date().toISOString()}\tLAUNCH-ERROR\t${gameLogs.write('error', err.stack || err.message || err)}\n`, { encoding: 'utf8' });
     } catch (e) {
       try { console.error('Failed to write launch error log:', e && (e.stack || e.message || e)); } catch (__) {}
@@ -5129,7 +5154,7 @@ ipcMain.handle('launch-minecraft', async (event, payload) => {
     launchState.finish(err.code === 'LAUNCH_CANCELLED' ? 0 : 1, null, err);
     return {
       success: false,
-      error: err.message || String(err),
+      error: gameLogs.redact(err.message || String(err)),
       code: err.code || '',
       javaInstallUrl: err.code === 'JAVA_REQUIRED' ? `https://adoptium.net/temurin/releases/?version=${Math.max(21, err.minimumJava || 21)}` : '',
       minimumJava: err.minimumJava || null

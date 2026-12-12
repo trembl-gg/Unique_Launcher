@@ -61,9 +61,13 @@ pub struct Backend {
 
 impl Backend {
     pub fn start(root: &Path, proxy: EventLoopProxy<HostEvent>) -> Result<Self, String> {
-        let log_dir = crate::native::data_dir().join("logs");
-        fs::create_dir_all(&log_dir).map_err(|e| e.to_string())?;
-        let log = fs::File::create(log_dir.join("rust-backend.log")).map_err(|e| e.to_string())?;
+        // Diagnostics must not prevent startup on a read-only installation.
+        let log = [root.join("logs"), crate::native::data_dir().join("logs")]
+            .into_iter()
+            .find_map(|dir| {
+                fs::create_dir_all(&dir).ok()?;
+                fs::File::create(dir.join("rust-backend.log")).ok()
+            });
         let mut command = Command::new(node(root)?);
         command
             .arg("--optimize-for-size")
@@ -71,6 +75,7 @@ impl Backend {
             .current_dir(root)
             .env("UNIQUE_WEBVIEW2_ROOT", root)
             .env("UNIQUE_BACKEND_TRANSPORT", "stdio")
+            .env("NODE_USE_SYSTEM_CA", "1")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -111,7 +116,9 @@ impl Backend {
         thread::spawn(move || {
             let mut log = log;
             for line in BufReader::new(stderr).lines().map_while(Result::ok) {
-                let _ = writeln!(log, "{line}");
+                if let Some(file) = &mut log {
+                    let _ = writeln!(file, "{line}");
+                }
             }
         });
         thread::spawn(move || {

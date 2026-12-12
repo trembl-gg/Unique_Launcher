@@ -60,6 +60,8 @@ async function check() {
       assert.equal(notes.release.version, require('../package.json').version);
       assert.equal(notes.release.notes, require('../lib/release-notes.json')[language]);
     }
+    const logs = await invoke('open-logs-folder');
+    assert.equal(logs.folder, path.join(root, 'logs'));
     const accounts = await invoke('auth-accounts-list');
     assert.equal(accounts.success, true);
     assert.deepEqual(accounts.accounts, []);

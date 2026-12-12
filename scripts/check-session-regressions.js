@@ -17,6 +17,19 @@ for (let i = 0; i < 3; i++) {
 disk.set('lastSession', { nickname: 'Licensed', sessionToken: 'licensed-session', refreshToken: 'fake-test-token', minecraftAuth: { uuid: 'test-id' } });
 assert.equal(restart().getStoredSession().microsoft, true);
 assert.equal(restart().listSavedAccounts().length, 2);
+// Rejected launches must exit before accessing the profile or its settings.
+let launch;
+const sessions = new Map([['valid', { nickname: 'TestUser' }]]);
+vm.runInNewContext(source.slice(source.indexOf("ipcMain.handle('launch-minecraft'"), source.indexOf('\n});', source.indexOf("ipcMain.handle('launch-minecraft'")) + 4), {
+  ipcMain: { handle: (_, handler) => { launch = handler; } }, activeSessions: sessions, activeLaunches: new Map()
+});
+async function checkLaunchIdentity() {
+  for (const user of [undefined, { nickname: 'TestUser', sessionToken: 'expired' }, { nickname: 'Other', sessionToken: 'valid' }]) {
+    const result = await launch({}, { user });
+    assert.equal(result.success, false);
+    assert.match(result.error, /session expired/);
+  }
+}
 const renderer = fs.readFileSync('renderer/renderer.js', 'utf8');
 const init = renderer.slice(renderer.indexOf('async function init() {'), renderer.indexOf('\nconst experiments ='));
 let entered = false;
@@ -28,4 +41,4 @@ const context = vm.createContext({
   enterLauncher: async () => { entered = true; }
 });
 vm.runInContext(init, context);
-context.init().then(() => { assert.equal(entered, true); console.log('PASS: restart persistence, legacy migration, account list, startup despite content failure'); });
+Promise.all([context.init(), checkLaunchIdentity()]).then(() => { assert.equal(entered, true); console.log('PASS: restart persistence, legacy migration, account list, startup despite content failure'); });

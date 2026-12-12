@@ -158,7 +158,7 @@ fn run() -> Result<(), String> {
             Event::UserEvent(HostEvent::BackendStopped) => {
                 stopped = true;
                 for (id, _) in pending.drain() { dispatch(&webview, protocol::reply(id, Err("Launcher backend stopped. Restart the launcher.".into()))); }
-                if !ready { error_dialog("Launcher backend stopped during startup. See %LOCALAPPDATA%/UNIQUE LAUNCHER/logs/rust-backend.log"); *control = ControlFlow::Exit; }
+                if !ready { error_dialog("Launcher backend stopped during startup. See logs/rust-backend.log next to the launcher or in %LOCALAPPDATA%/UNIQUE LAUNCHER."); *control = ControlFlow::Exit; }
                 else { dispatch(&webview, protocol::event("backend-stopped", json!(true))); }
             }
             Event::UserEvent(HostEvent::Invoke(body)) => {

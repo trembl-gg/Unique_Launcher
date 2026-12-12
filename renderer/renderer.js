@@ -563,6 +563,7 @@ function setLauncherSection(section = 'main') {
   const changed = launcherScreen.dataset.activeSection !== activeSection;
   closeCustomSelects();
   launcherScreen.dataset.activeSection = activeSection;
+  if (changed && activeSection === 'main') queueLaunchLogRender();
   if (activeSection === 'library' || activeSection === 'create') {
     document.getElementById(activeSection === 'create' ? 'create-status-slot' : 'library-status-slot').append(buildLibraryStatus);
   }
@@ -1429,22 +1430,39 @@ async function loadTitlebarIcon() {
 const launchLogEntries = [];
 let launchLogRenderPending = false;
 function queueLaunchLogRender() {
-  if (launchLogRenderPending || launcherHidden()) return;
+  if (launchLogRenderPending || launcherHidden() || launcherScreen.dataset.activeSection !== 'main') return;
   launchLogRenderPending = true;
   requestAnimationFrame(() => { launchLogRenderPending = false; if (!launcherHidden()) renderLaunchLog(); });
 }
 const visibleLogLevels = new Set(['info', 'warn', 'error']);
-function renderLaunchLog() {
+const logFilters = [...document.querySelectorAll('[data-log-level]')];
+function renderLaunchLog(reset = false) {
   const follow = launchLog.scrollTop + launchLog.clientHeight >= launchLog.scrollHeight - 32;
+  const counts = { info: 0, warn: 0, error: 0, debug: 0 };
   const fragment = document.createDocumentFragment();
+  // New messages only append, and eviction only removes a prefix. Preserve the
+  // remaining nodes (including text selections) unless the filter changed.
+  if (reset) launchLog.replaceChildren();
+  let firstVisible;
   for (const entry of launchLogEntries) {
+    counts[entry.level]++;
     if (!visibleLogLevels.has(entry.level)) continue;
-    const row = document.createElement('span');
-    row.className = `launch-log-entry log-${entry.level}`;
-    row.textContent = `[${entry.level.toUpperCase()}] ${entry.message}\n`;
-    fragment.appendChild(row);
+    firstVisible ??= entry;
+    if (!entry.row) {
+      entry.row = document.createElement('span');
+      entry.row.className = 'launch-log-entry log-' + entry.level;
+      entry.row.textContent = '[' + entry.level.toUpperCase() + '] ' + entry.message + '\n';
+    }
+    if (!entry.row.parentNode) fragment.appendChild(entry.row);
   }
-  launchLog.replaceChildren(fragment);
+  while (launchLog.firstChild && launchLog.firstChild !== firstVisible?.row) launchLog.firstChild.remove();
+  if (fragment.childNodes.length) launchLog.appendChild(fragment);
+  for (const input of logFilters) {
+    const count = String(counts[input.dataset.logLevel]);
+    if (input.parentNode.dataset.count !== count) input.parentNode.dataset.count = count;
+  }
+  document.getElementById('copy-launch-log').disabled = !firstVisible;
+  document.getElementById('clear-log').disabled = !launchLogEntries.length;
   if (follow) launchLog.scrollTop = launchLog.scrollHeight;
 }
 function appendLog(value, fallbackLevel = 'info') {
@@ -4601,10 +4619,10 @@ document.getElementById('account-switch')?.addEventListener('change', async (eve
 document.getElementById('add-account')?.addEventListener('click', () => { launcherScreen.classList.add('hidden'); authScreen.classList.remove('hidden'); setAuthMode('login'); });
 launchButton.addEventListener('click', launchMinecraft);
 document.getElementById('clear-log').addEventListener('click', () => { launchLogEntries.length = 0; renderLaunchLog(); });
-document.querySelectorAll('[data-log-level]').forEach(input => input.addEventListener('change', () => {
+logFilters.forEach(input => input.addEventListener('change', () => {
   if (input.checked) visibleLogLevels.add(input.dataset.logLevel);
   else visibleLogLevels.delete(input.dataset.logLevel);
-  renderLaunchLog();
+  renderLaunchLog(true);
 }));
 
 fields.memoryMax.addEventListener('input', updateMemoryLabels);

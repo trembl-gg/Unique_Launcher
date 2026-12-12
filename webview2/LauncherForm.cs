@@ -140,6 +140,7 @@ public sealed class LauncherForm : Form
 
         startInfo.Environment["UNIQUE_WEBVIEW2_BACKEND"] = "1";
         startInfo.Environment["UNIQUE_WEBVIEW2_BACKEND_PORT"] = port.ToString();
+        startInfo.Environment["NODE_USE_SYSTEM_CA"] = "1";
         startInfo.Environment["UNIQUE_WEBVIEW2_ROOT"] = root;
 
         backendProcess = Process.Start(startInfo)

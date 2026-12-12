@@ -35,6 +35,8 @@ try {
     Copy-Item -LiteralPath $node -Destination (Join-Path $output 'node/node.exe') -Force
     & (Join-Path $output 'node/node.exe') -e "require(process.argv[1])" (Join-Path $output 'lib/launcher-core.node')
     if ($LASTEXITCODE -ne 0) { throw 'Packaged Node.js cannot load the Rust backend module.' }
+    & (Join-Path $output 'node/node.exe') -e "if (!process.allowedNodeEnvironmentFlags.has('--use-system-ca') || !require('node:tls').getCACertificates) process.exit(1)"
+    if ($LASTEXITCODE -ne 0) { throw 'Packaged Node.js must support the system CA store.' }
     & $node (Join-Path $root 'scripts/export-spotify-config.js') $output
     if ($LASTEXITCODE -ne 0) { throw 'Cannot export public Spotify configuration.' }
     & $node (Join-Path $root 'scripts/package-horizon.js') $output

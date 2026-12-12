@@ -26,14 +26,15 @@ fn call(url: &str, body: Option<Value>, bearer: Option<&str>) -> Result<Value> {
         url,
         headers,
         body.map(|v| v.to_string()),
-        if bearer.is_some() { 12000 } else { 15000 },
+        30000,
     )
-    .compute()?;
+    .compute()
+    .map_err(|error| Error::from_reason(format!("{url}: {}", error.reason)))?;
     if url == LOGIN && status == 403 {
         return Err(Error::from_reason("Minecraft Services отклонил регистрацию приложения (HTTP 403). Client ID должен быть разрешён Minecraft/Xbox для этого API; настройка callback или лицензия игрока это не исправит. Подробнее: https://aka.ms/AppRegInfo"));
     }
     let value: Value = serde_json::from_str(&response)
-        .map_err(|_| Error::from_reason(format!("Invalid service JSON (HTTP {status})")))?;
+        .map_err(|_| Error::from_reason(format!("Invalid service JSON from {url} (HTTP {status})")))?;
     if !(200..300).contains(&status) {
         let code = value
             .get("XErr")

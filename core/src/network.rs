@@ -44,6 +44,17 @@ fn response(r: std::result::Result<ureq::Response, ureq::Error>) -> Result<ureq:
     match r {
         Ok(r) | Err(ureq::Error::Status(_, r)) => Ok(r),
         Err(ureq::Error::Transport(e)) => {
+            // Keep request URLs and credentials out of transport diagnostics.
+            let mut cause = std::error::Error::source(&e);
+            while let Some(err) = cause {
+                let detail = err.to_string().to_ascii_lowercase();
+                if detail.contains("certificate") || detail.contains("0x800b0109")
+                    || detail.contains("0x80090325") || detail.contains("сертификат")
+                {
+                    return Err(Error::from_reason("TLS: certificate verification failed. Check the system clock and trusted Windows certificates with your network administrator."));
+                }
+                cause = err.source();
+            }
             Err(Error::from_reason(format!("Network error: {}", e.kind())))
         }
     }

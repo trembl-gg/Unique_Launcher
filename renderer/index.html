@@ -713,10 +713,10 @@
               <label><input type="checkbox" data-log-level="warn" checked />Предупреждения</label>
               <label><input type="checkbox" data-log-level="debug" />Отладка</label>
             </fieldset>
-            <button class="tiny-button" id="copy-launch-log" type="button">Копировать логи</button>
-            <button class="tiny-button" id="clear-log" type="button">Очистить</button>
+            <button class="tiny-button" id="copy-launch-log" disabled type="button">Копировать логи</button>
+            <button class="tiny-button" id="clear-log" disabled type="button">Очистить</button>
           </div>
-          <pre id="launch-log" aria-label="Журнал запуска"></pre>
+          <pre id="launch-log" tabindex="0" aria-label="Журнал запуска"></pre>
         </section>
       </div>
 
