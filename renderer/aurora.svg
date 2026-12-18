@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 208" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="veil" x2="0" y2="1">
+      <stop stop-color="#685afc" stop-opacity="0"/>
+      <stop offset=".62" stop-color="#48d6e5" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#70ffce"/>
+    </linearGradient>
+    <filter id="soft" x="-10%" y="-30%" width="120%" height="160%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+    <pattern id="stars" width="157" height="103" patternUnits="userSpaceOnUse">
+      <path fill="#d4faff" d="M22 18h2v2h-2zM80 89h2v2h-2zM119 47h3v3h-3zM49 61h1v1h-1zM136 8h1v1h-1z"/>
+    </pattern>
+  </defs>
+  <g filter="url(#soft)">
+    <path fill="url(#veil)" d="M0 -90H810V36C620 170 637 -35 472 63S280 173 0 90Z"/>
+    <path fill="url(#veil)" opacity=".75" d="M0 -50H810V78C668 186 586 12 455 97S240 192 0 105Z"/>
+    <path fill="none" stroke="#ad73ff" stroke-width="14" opacity=".55" d="M0 64Q280 232 452 119T810 105"/>
+  </g>
+  <path fill="url(#stars)" opacity=".7" d="M0 0H800V208H0Z"/>
+</svg>

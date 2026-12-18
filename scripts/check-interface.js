@@ -11,6 +11,8 @@ const assert = require('node:assert/strict');
   const output = path.join(root, '.tools/interface-qa');
   fs.mkdirSync(output, { recursive: true });
   fs.mkdirSync(path.join(profile, 'roaming/minecraft-launcher/minecraft'), { recursive: true });
+  fs.writeFileSync(path.join(profile, 'roaming/minecraft-launcher/launcher-data.json'),
+    JSON.stringify({ gameStorageRoot: path.join(profile, 'roaming/minecraft-launcher/minecraft') }));
   const backend = spawn(process.execPath, ['webview2/node-backend.js'], {
     cwd: root, windowsHide: true, env: {
       ...process.env, UNIQUE_BACKEND_TRANSPORT: 'stdio', UNIQUE_WEBVIEW2_ROOT: root,
@@ -50,7 +52,7 @@ const assert = require('node:assert/strict');
       const relative = decodeURIComponent(url.pathname).slice(1);
       const file = path.resolve(root, relative);
       if (!file.startsWith(root + path.sep) || (!relative.startsWith('renderer/') && relative !== 'unique.png')) return route.abort();
-      const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf' }[path.extname(file)];
+      const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf' }[path.extname(file)];
       return route.fulfill({ path: file, contentType: mime });
     });
     await page.goto('http://unique.localhost/renderer/index.html');
@@ -87,6 +89,75 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('.instance-rail-name').first().textContent(), 'Лесной мир');
     await page.locator('[data-section="main"]:visible').first().click();
     await capture('home');
+    const changeSeason = async value => {
+      await page.click('[data-section="settings"]:visible');
+      await page.click('[data-settings-tab="game"]');
+      await page.click('[data-select-id="season-theme"] .custom-select-button');
+      await page.click(`[data-select-id="season-theme"] [data-value="${value}"]`);
+      await page.waitForFunction(theme => document.body.dataset.theme === theme, value === 'winter' ? 'winter' : 'cosmic');
+      const saved = await page.evaluate(() => window.api.getSettings({ nickname: activeUser.nickname }));
+      assert.equal(saved.appearance.newYear, value === 'winter');
+      if (value === 'winter') {
+        await page.locator('#snow-speed').press('ArrowRight');
+        await page.waitForFunction(() => document.body.dataset.snowSpeed === '125');
+        assert.equal((await page.evaluate(() => window.api.getSettings({ nickname: activeUser.nickname }))).appearance.snowSpeed, 125);
+        await page.locator('#snow-speed').press('ArrowLeft');
+        await page.waitForFunction(() => document.body.dataset.snowSpeed === '100');
+      }
+      await page.locator('[data-section="main"]:visible').first().click();
+    };
+    await changeSeason('winter');
+    const logo = () => page.locator('.titlebar-icon-wrap img:visible').evaluate(img => getComputedStyle(img).content);
+    assert.match(await logo(), /unique-winter\.svg/);
+    await page.waitForTimeout(1250);
+    await capture('home-winter');
+    await page.evaluate(() => renderDownloadProgress({ id: 'preview', name: 'Temurin-21.zip', received: 25, total: 100 }));
+    const banner = await page.locator('#download-banner').boundingBox();
+    const title = await page.locator('.window-titlebar').boundingBox();
+    assert(banner.y >= title.y && banner.y + banner.height <= title.y + title.height);
+    assert.equal(await page.locator('#download-meter').getAttribute('value'), '25');
+    await capture('title-progress');
+    await page.evaluate(() => renderDownloadProgress({ id: 'preview', state: 'done' }));
+    await page.locator('#download-banner').waitFor({ state: 'hidden' });
+    const snow = page.locator('#winter-snow');
+    const aurora = () => page.locator('.wallpaper-preview').evaluate(el => getComputedStyle(el, '::after').animationName);
+    const pixels = () => snow.evaluate(canvas => canvas.toDataURL());
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForTimeout(150);
+    assert.equal(await aurora(), 'none');
+    const still = await pixels();
+    await page.waitForTimeout(180);
+    assert((await pixels()) === still, 'snow stays still with reduced motion');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    assert.equal(await aurora(), 'northern-lights');
+    await page.waitForTimeout(150);
+    assert((await pixels()) !== still, 'snow resumes');
+    const hero = await page.locator('.wallpaper-preview').boundingBox();
+    const depth = () => snow.evaluate((canvas, { x, y, width }) => {
+      const scale = canvas.width / innerWidth;
+      const row = canvas.getContext('2d').getImageData(x * scale, (y - 1) * scale, width * scale, 1).data;
+      return row.filter((v, i) => i % 4 === 3 && v > 150).length;
+    }, hero);
+    const beforeBrush = await depth();
+    assert(beforeBrush > 40, 'snow on top of the card');
+    await page.mouse.move(hero.x, hero.y);
+    await page.mouse.move(hero.x + hero.width, hero.y, { steps: 30 });
+    await page.waitForTimeout(70);
+    assert(await depth() < beforeBrush / 2, 'cursor removes snow');
+    await page.click('#sidebar-toggle');
+    await page.waitForFunction(() => currentSettings.appearance.sidebarCollapsed === true);
+    await page.waitForTimeout(320);
+    await capture('sidebar-snow');
+    await page.click('#sidebar-toggle');
+    await page.waitForFunction(() => currentSettings.appearance.sidebarCollapsed === false);
+    await page.click('#rail-open-library');
+    await page.locator('[data-section="main"]:visible').first().click();
+    await page.waitForTimeout(300);
+    assert(await depth() < beforeBrush / 2, 'returning to a section starts with a clear card');
+    await changeSeason('normal');
+    assert.equal(await logo(), 'normal');
+    assert.equal(await aurora(), 'none');
+    assert.equal(await snow.evaluate(canvas => canvas.width), 0);
     await page.evaluate(() => {
       document.getElementById('clear-log').click();
       appendLog('First line');

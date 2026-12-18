@@ -10,6 +10,8 @@ async function check() {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'unique-rust-ipc-'));
   const root = path.resolve(process.argv[2] || '.');
   fs.mkdirSync(path.join(profile, 'roaming/minecraft-launcher/minecraft'), { recursive: true });
+  fs.writeFileSync(path.join(profile, 'roaming/minecraft-launcher/launcher-data.json'),
+    JSON.stringify({ gameStorageRoot: path.join(profile, 'roaming/minecraft-launcher/minecraft') }));
   const child = spawn(process.execPath, [path.join(root, 'webview2/node-backend.js')], {
     cwd: root, windowsHide: true,
     env: { ...process.env, APPDATA: path.join(profile, 'roaming'), LOCALAPPDATA: path.join(profile, 'local'),

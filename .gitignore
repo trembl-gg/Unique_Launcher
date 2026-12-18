@@ -76,6 +76,7 @@ build-fabric-mod.bat
 
 # OS/editor noise
 game-data/
+/runtime/
 .DS_Store
 Thumbs.db
 desktop.ini

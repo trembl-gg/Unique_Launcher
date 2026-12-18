@@ -27,6 +27,8 @@ const { chromium } = require(process.env.UNIQUE_PLAYWRIGHT_MODULE);
   const profile = fs.mkdtempSync(path.join(root, '.tools/rust-ui-qa-'));
   const roaming = path.join(profile, 'roaming');
   fs.mkdirSync(path.join(roaming, 'minecraft-launcher/minecraft'), { recursive: true });
+  fs.writeFileSync(path.join(profile, 'roaming/minecraft-launcher/launcher-data.json'),
+    JSON.stringify({ gameStorageRoot: path.join(profile, 'roaming/minecraft-launcher/minecraft') }));
   const listener = net.createServer();
   await new Promise(resolve => listener.listen(0, '127.0.0.1', resolve));
   const port = listener.address().port;

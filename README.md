@@ -1,6 +1,6 @@
 # UNIQUE LAUNCHER
 
-Текущий релиз **1.0.5**: [список изменений](CHANGELOG.md).
+Текущий релиз **1.0.6**: [список изменений](CHANGELOG.md).
 
 UNIQUE LAUNCHER — настольный Minecraft-лаунчер для Windows с нативной оболочкой на Rust и WebView2. Он объединяет Microsoft- и офлайн-вход, подготовку локальных сборок, Modrinth, профиль игрока и запуск Minecraft.
 

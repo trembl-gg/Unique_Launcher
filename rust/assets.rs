@@ -37,6 +37,7 @@ pub fn respond(root: &Path, request: Request<Vec<u8>>) -> Response<Cow<'static, 
             Some("html") => "text/html; charset=utf-8",
             Some("js") => "text/javascript; charset=utf-8",
             Some("css") => "text/css; charset=utf-8",
+            Some("svg") => "image/svg+xml",
             Some("png") => "image/png",
             Some("ttf") => "font/ttf",
             _ => return None,
@@ -87,6 +88,7 @@ mod tests {
             "renderer/index.html",
             "renderer/renderer.js",
             "renderer/style.css",
+            "renderer/unique-winter.svg",
             "unique.png",
         ] {
             let request = Request::builder()

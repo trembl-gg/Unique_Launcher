@@ -4673,11 +4673,12 @@ input[type="checkbox"]:disabled {
 }
 
 .download-banner {
-  position:fixed;
-  z-index:190;
-  top:var(--chrome-height);
-  left:72px;
-  right:0;
+  flex: 1;
+  min-width: 0;
+  max-width: 560px;
+  margin-inline: auto;
+  padding-inline: 12px;
+  pointer-events: none;
 }
 
 .download-banner[hidden] {

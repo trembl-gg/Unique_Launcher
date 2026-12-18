@@ -10,7 +10,6 @@
 </head>
 <body>
   <canvas class="space-canvas" id="space-canvas" width="0" height="0" aria-hidden="true"></canvas>
-  <div id="download-banner" class="download-banner" hidden><div class="download-caption"><span id="download-name"></span><span id="download-amount" data-i18n-ignore></span></div><progress id="download-meter" max="100" aria-label="Прогресс загрузки"></progress></div>
   <header class="window-titlebar">
     <div class="window-drag-region">
       <span class="titlebar-icon-wrap">
@@ -18,6 +17,7 @@
         <img class="brand-mark titlebar-mark" id="titlebar-icon-fallback" src="../unique.png" alt="UNIQUE Launcher" style="width: 32px; height: 32px; object-fit: contain; border-radius: 8px;" />
       </span>
       <strong>UNIQUE LAUNCHER</strong>
+      <div id="download-banner" class="download-banner" hidden><div class="download-caption"><span id="download-name"></span><span id="download-amount" data-i18n-ignore></span></div><progress id="download-meter" max="100" aria-label="Прогресс загрузки"></progress></div>
     </div>
     <div class="nav-actions titlebar-account-actions">
       <button class="tiny-button hidden" id="update-notification" type="button" aria-controls="release-panel" aria-expanded="false">Обновление</button>
@@ -502,6 +502,15 @@
                 <select id="project-id"></select>
                 <input id="fabric-loader-version" placeholder="latest" />
               </div>
+              <div class="inline-field choose-bar">
+                <select id="java-runtime" aria-label="Java">
+                  <option value="17">Temurin 17</option>
+                  <option value="21" selected>Temurin 21</option>
+                  <option value="25">Temurin 25</option>
+                </select>
+                <button class="tiny-button" id="install-java" type="button">Установить Java</button>
+              </div>
+              <p id="java-install-status" class="hint" role="status"></p>
               <label>
                 Java
                 <div class="inline-field choose-bar">
@@ -555,6 +564,13 @@
               </div>
               <div class="appearance-grid">
                 <label>
+                  Сезонная тема
+                  <select id="season-theme">
+                    <option value="normal">Обычная</option>
+                    <option value="winter">Новогодняя</option>
+                  </select>
+                </label>
+                <label>
                   Тема
                   <select id="appearance-theme">
                     <option value="cosmic">Графит</option>
@@ -577,6 +593,9 @@
                   <input id="accent-color" type="color" value="#80ce86" />
                 </label>
                 <small class="hint">Изменения сохраняются автоматически</small>
+                <label class="transparency-setting snow-setting">Скорость снега <output id="snow-speed-value" for="snow-speed">100%</output>
+                  <input id="snow-speed" type="range" min="25" max="300" step="25" value="100" />
+                </label>
                 <label class="transparency-setting">Прозрачность панелей <output id="interface-transparency-value" for="interface-transparency">0%</output><input id="interface-transparency" type="range" min="0" max="70" step="5" value="0" /><small class="hint">Фон виден сквозь панели</small></label>
                 <label class="check-row setting-check">
                   <input id="star-background" type="checkbox" />
@@ -758,6 +777,8 @@
   <canvas id="music-visualizer-canvas" class="hidden" width="480" height="64" aria-label="Громкость системного звука"></canvas>
   <script src="experiments.js"></script>
   <script src="ambient-background.js"></script>
+  <canvas id="winter-snow" width="0" height="0" aria-hidden="true"></canvas>
+  <script src="winter-snow.js"></script>
   <script src="localizer.js"></script>
   <script src="translations.js"></script>
   <script src="file-drop.js"></script>

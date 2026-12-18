@@ -79,7 +79,7 @@ pub fn prepare_settings(v: Value, loader: String, budget: u32) -> Value {
         || (accent.len() == 7
             && accent.starts_with('#')
             && accent[1..].bytes().all(|b| b.is_ascii_hexdigit()));
-    out["appearance"] = json!({"theme":match text(a,"theme"){s @ ("light"|"deep"|"contrast"|"oled")=>s,_=>"cosmic"},"accent":if valid_accent{&accent}else{"emerald"},"transparency":number(&a["transparency"]).unwrap_or(0.).clamp(0.,70.),"reduceMotion":a["reduceMotion"]==true,"starBackground":a["starBackground"]==true,"sidebarCollapsed":a["sidebarCollapsed"]==true});
+    out["appearance"] = json!({"theme":match text(a,"theme"){s @ ("light"|"deep"|"contrast"|"oled")=>s,_=>"cosmic"},"accent":if valid_accent{&accent}else{"emerald"},"transparency":number(&a["transparency"]).unwrap_or(0.).clamp(0.,70.),"reduceMotion":a["reduceMotion"]==true,"snowSpeed":number(&a["snowSpeed"]).unwrap_or(100.).clamp(25.,300.),"newYear":a["newYear"]==true,"starBackground":a["starBackground"]==true,"sidebarCollapsed":a["sidebarCollapsed"]==true});
     out["experiments"] = json!({"rustMinecraft":e["rustMinecraft"]==true,"visualizer":e["visualizer"]==true,"spotifyTheme":e["spotifyTheme"]==true,"streamerMode":e["streamerMode"]==true});
     out["maxFps"] = json!(number(&v["maxFps"])
         .filter(|n| *n != 0.)

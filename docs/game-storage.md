@@ -3,7 +3,15 @@
 New profiles with no existing game directory use `game-data` beside `main.js`
 (beside the launcher executable in the installed distribution). The launcher
 must have write permission there. Accounts and settings remain in user AppData.
-Existing installations keep their previous Minecraft folder until changed.
+An existing custom folder takes priority. On first upgrade, a nonempty legacy
+AppData Minecraft directory is copied to an empty game-data folder and verified.
+If copying fails or the destination is occupied, the old folder remains active.
+Close Minecraft before upgrading and allow enough space for a second copy.
+
+The Java settings offer Temurin 17, 21 and 25 for Windows x64. The launcher
+downloads the JRE from Adoptium, verifies its size and SHA-256, probes java.exe,
+and installs it under runtime/temurin-<major> beside the launcher. It does not
+change PATH or JAVA_HOME.
 
 Settings → Game → Game folder offers a directory picker and a shortcut to the
 default folder beside the launcher. Select an **empty** folder. Changing this

@@ -137,7 +137,7 @@ const UNIQUE_CRASH_REPORT_URL = process.env.UNIQUE_CRASH_REPORT_URL
 const UNIQUE_MANIFEST_PUBLIC_KEY = readEnvValueOrFile(process.env.UNIQUE_MANIFEST_PUBLIC_KEY || '');
 const UNIQUE_LAUNCHER_BUILD_ID = process.env.UNIQUE_LAUNCHER_BUILD_ID || app.getVersion();
 const UNIQUE_LAUNCHER_AUTH_SECRET = process.env.UNIQUE_LAUNCHER_AUTH_SECRET || 'unique-launcher-dev-secret-change-me';
-const JAVA_DOWNLOAD_URL = process.env.JAVA_DOWNLOAD_URL || 'https://adoptium.net/temurin/releases/?version=21';
+const { ManagedJava } = require('./lib/managed-java');
 const REQUIRED_MODS_MANIFEST_TTL_MS = 5 * 60 * 1000;
 const MAX_REMOTE_ASSET_BYTES = Math.max(8, Number(process.env.UNIQUE_MAX_ASSET_MB || 32)) * 1024 * 1024;
 const APP_USER_MODEL_ID = 'com.unique.launcher';
@@ -380,16 +380,18 @@ function verifyDetachedSignature(payload, signature, publicKeyPem = UNIQUE_MANIF
   }
 }
 
+const managedJava = new ManagedJava({
+  root: path.join(__dirname, 'runtime'), getText, downloadFile, probe: getJavaMajorVersion
+});
 let javaService;
 function getJavaService() {
-  return javaService ||= new JavaService({ shell, downloadUrl: JAVA_DOWNLOAD_URL });
+  return javaService ||= new JavaService({ managed: managedJava });
 }
 function normalizeJavaCandidate(...args) { return getJavaService().normalizeJavaCandidate(...args); }
 function getJavaMajorVersion(...args) { return getJavaService().getJavaMajorVersion(...args); }
 function parseJavaMajorVersion(...args) { return getJavaService().parseJavaMajorVersion(...args); }
 function collectJavaCandidates(...args) { return getJavaService().collectJavaCandidates(...args); }
 function resolveJava17(...args) { return getJavaService().resolveJava17(...args); }
-function installRecommendedJava(...args) { return getJavaService().installRecommendedJava(...args); }
 
 function getRecentFiles(dir, limit = 10) {
   if (!fs.existsSync(dir)) {
@@ -4564,12 +4566,13 @@ ipcMain.handle('open-user-mods-folder', async (event, payload = {}) => {
   return error ? { success: false, error } : { success: true, folder };
 });
 
-ipcMain.handle('install-java', async () => {
-  installRecommendedJava();
-  return {
-    success: true,
-    candidates: collectJavaCandidates().map((candidate) => ({ path: candidate, major: getJavaMajorVersion(candidate) }))
-  };
+ipcMain.handle('install-java', async (_, payload) => {
+  try {
+    const major = payload?.major ?? 21;
+    return { success: true, major, path: await managedJava.install(major) };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
 });
 
 ipcMain.handle('java-rescan', async () => ({

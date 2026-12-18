@@ -45,7 +45,7 @@ contextBridge.exposeInMainWorld('api', {
   listGameContent: (payload) => ipcRenderer.invoke('game-content-list', payload),
   setGameContentEnabled: (payload) => ipcRenderer.invoke('game-content-set-enabled', payload),
   deleteGameContent: (payload) => ipcRenderer.invoke('game-content-delete', payload),
-  installJava: () => ipcRenderer.invoke('install-java'),
+  installJava: major => ipcRenderer.invoke('install-java', { major }),
   rescanJava: () => ipcRenderer.invoke('java-rescan'),
   checkForUpdates: () => ipcRenderer.invoke('updates-check'),
   getCurrentRelease: (payload) => ipcRenderer.invoke('updates-current-release', payload),

@@ -11,6 +11,8 @@ const currentVersion = require('../package.json').version;
   const root = process.cwd();
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'unique-browser-auth-'));
   fs.mkdirSync(path.join(profile, 'roaming/minecraft-launcher/minecraft'), { recursive: true });
+  fs.writeFileSync(path.join(profile, 'roaming/minecraft-launcher/launcher-data.json'),
+    JSON.stringify({ gameStorageRoot: path.join(profile, 'roaming/minecraft-launcher/minecraft') }));
   const backend = spawn(process.execPath, ['webview2/node-backend.js'], { cwd: root, windowsHide: true, env: {
     ...process.env, UNIQUE_BACKEND_TRANSPORT: 'stdio', UNIQUE_WEBVIEW2_ROOT: root,
     APPDATA: path.join(profile, 'roaming'), LOCALAPPDATA: path.join(profile, 'local')

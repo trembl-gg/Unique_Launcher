@@ -165,8 +165,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round
 .instance-rail-add { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 36px; height: auto; margin: 8px 0 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); background: transparent; font-size: 12px; font-weight: 500; line-height: 1.5; }
 .instance-rail-add:hover, .instance-rail-add.active { color: var(--text); background: var(--panel-2); border-color: var(--border-strong); }
 .instance-rail-empty { display: none; }
-.download-banner { left: var(--ref-sidebar); background: var(--panel); border-bottom: 1px solid var(--border); }
-.download-caption { padding: 8px 24px; font-size: 12px; }
+.window-drag-region { min-width: 0; }
+.window-drag-region strong { white-space: nowrap; }
+.download-caption { padding: 0 0 3px; gap: 8px; font-size: 11px; white-space: nowrap; }
+#download-amount { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+body:not([data-theme="winter"]) .snow-setting { display: none; }
+#java-install-status { overflow-wrap: anywhere; }
+#java-install-status:empty { display: none; }
 #download-amount { color: var(--muted); font-variant-numeric: tabular-nums; }
 #download-meter { background: var(--panel-2); }
 #download-meter::-webkit-progress-bar { background: var(--panel-2); }
@@ -452,7 +457,7 @@ body { --surface-opacity: 1; --surface: color-mix(in srgb, var(--panel) calc(var
 .settings-indicator { position: absolute; left: 0; top: 0; transform-origin: top left; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--raised-surface); pointer-events: none; }
 .app-rail { transition: width 240ms var(--ease), padding 240ms var(--ease), background-color 140ms var(--ease); }
 .launcher-screen { transition: padding-left 240ms var(--ease); }
-.launch-actions, .download-banner { transition: left 240ms var(--ease); }
+.launch-actions { transition: left 240ms var(--ease); }
 .rail-label, .instance-rail-name { max-width: 180px; white-space: nowrap; overflow: hidden; transition: opacity 160ms var(--ease), max-width 240ms var(--ease); }
 .rail-button, .instance-rail-button, .instance-rail-add, .rail-toggle { transition: width 240ms var(--ease), padding 240ms var(--ease), gap 240ms var(--ease), background-color 140ms var(--ease); }
 .rail-toggle svg { transition: transform 240ms var(--ease); }
@@ -488,4 +493,47 @@ body { --surface-opacity: 1; --surface: color-mix(in srgb, var(--panel) calc(var
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* Полярная ночь */
+body[data-theme="winter"] {
+  --bg: #141124;
+  --bg-2: #1b1730;
+  --panel: #211d39;
+  --panel-2: #31294e;
+  --text: #f5f4ff;
+  --muted: #c8c4df;
+  --faint: #aaa5c9;
+  --border: #c9c4ff24;
+  --border-strong: #c9c4ff45;
+}
+body[data-theme="winter"] :is(.titlebar-icon-wrap img, .nav-brand img, img[src="../unique.png"]) {
+  content: url("./unique-winter.svg");
+}
+body[data-theme="winter"] .window-titlebar {
+  background-image: radial-gradient(ellipse at 60% -30%, #53ebd341, transparent 48%),
+                    radial-gradient(ellipse at 40% 115%, #8866ff45, transparent 50%);
+}
+body[data-theme="winter"] .wallpaper-preview:not(.has-wallpaper)::after {
+  background: linear-gradient(90deg, #211d39 0%, #211d39e6 22%, transparent 78%),
+              url("./aurora.svg") center / 110% 100% no-repeat,
+              linear-gradient(170deg, #171535, #383172 65%, #251d48);
+  animation: northern-lights 16s ease-in-out infinite alternate;
+}
+body[data-theme="winter"] #launch-button:not(.danger) {
+  background: #88f4d9;
+  color: #10152a;
+  box-shadow: 0 0 22px #64fcd328;
+}
+#winter-snow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 170;
+  pointer-events: none;
+}
+@keyframes northern-lights {
+  from { background-position: center, left center, center; }
+  to { background-position: center, right center, center; }
 }

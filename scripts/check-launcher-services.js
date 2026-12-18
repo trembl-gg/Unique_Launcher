@@ -41,12 +41,16 @@ async function run() {
   });
   const settings = makeSettings();
   assert.equal(settings.getDefaultSettings().appearance.starBackground, false);
+  settings.saveSettings({ appearance: { newYear: true, theme: 'light' } }, 'Winter');
+  assert.equal(makeSettings().getSettings('Winter').appearance.newYear, true);
+  settings.saveSettings({ appearance: { newYear: false } }, 'Winter');
+  assert.equal(makeSettings().getSettings('Winter').appearance.theme, 'light');
   settings.saveSettings({ appearance: { starBackground: true } }, 'Stars');
   assert.equal(makeSettings().getSettings('Stars').appearance.starBackground, true);
   settings.saveSettings({ appearance: { starBackground: 'true' } }, 'Stars');
   assert.equal(makeSettings().getSettings('Stars').appearance.starBackground, false);
   settings.saveSettings({ appearance: { theme: 'oled', transparency: 50, sidebarCollapsed: true } }, 'OLED');
-  assert.deepEqual(makeSettings().getSettings('OLED').appearance, { theme: 'oled', accent: 'emerald', reduceMotion: false, starBackground: false, transparency: 50, sidebarCollapsed: true });
+  assert.deepEqual(makeSettings().getSettings('OLED').appearance, { theme: 'oled', accent: 'emerald', reduceMotion: false, newYear: false, snowSpeed: 100, starBackground: false, transparency: 50, sidebarCollapsed: true });
   for (const [input, expected] of [[-5, 0], [500, 70], ['invalid', 0], [Infinity, 70]]) {
     settings.saveSettings({ appearance: { transparency: input } }, 'Bounds');
     assert.equal(makeSettings().getSettings('Bounds').appearance.transparency, expected);
@@ -120,6 +124,37 @@ async function run() {
   assert.equal(java.getJavaMajorVersion(__filename), 21);
   assert.equal(probes, 1);
   assert.equal(java.parseJavaMajorVersion('java version "1.8.0_100"'), 8);
+  {
+    const { ManagedJava } = require('../lib/managed-java');
+    const AdmZip = require('adm-zip');
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'unique-java-'));
+    try {
+      let downloads = 0;
+      const pkg = { link: 'https://github.com/adoptium/temurin21-binaries/releases/download/test/java.zip',
+        size: 123, checksum: 'a'.repeat(64) };
+      const managed = new ManagedJava({
+        root, getText: async () => JSON.stringify([{ binary: { package: pkg } }]),
+        downloadFile: async (url, file, progress, integrity) => {
+          downloads++;
+          assert.equal(url, pkg.link);
+          assert.deepEqual(integrity, { size: 123, hashes: { sha256: pkg.checksum } });
+          const zip = new AdmZip();
+          zip.addFile('jdk-21+1-jre/bin/java.exe', Buffer.from('mock'));
+          zip.writeZip(file);
+        },
+        probe: file => fs.readFileSync(file, 'utf8') === 'mock' ? 21 : 0
+      });
+      await assert.rejects(managed.install(99));
+      const [first, second] = await Promise.all([managed.install(21), managed.install(21)]);
+      assert.equal(first, second);
+      assert.equal(await managed.install(21), first);
+      assert.deepEqual(managed.candidates(), [first]);
+      assert.equal(downloads, 1);
+      assert.deepEqual(fs.readdirSync(root), ['temurin-21']);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  }
   console.log('PASS: 20 concurrent metadata reads = 1 request; cache limits, expiry, retry; Java probe reuse');
   const { LoaderService } = require('../lib/loader-service');
   const loader = new LoaderService({ normalizeModLoader: value => value, path: require('node:path'), os: require('node:os') });

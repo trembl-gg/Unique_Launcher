@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -22 260 260" fill="none">
+  <title>UNIQUE LAUNCHER — Полярная ночь</title>
+  <path fill="#c026f5" d="M31 5Q79 15 65 70C51 125 189 125 175 70Q161 15 209 5Q188 38 203 80C216 144 144 117 133 156C154 142 175 156 196 127Q195 178 165 195Q138 210 120 228Q102 210 75 195Q45 178 44 127C65 156 86 142 107 156C96 117 24 144 37 80Q52 38 31 5Z"/>
+  <path fill="#eb2441" d="M159 21Q188 -38 233 -12Q252 -1 245 40L217 14L210 49Z"/>
+  <path fill="#b51436" d="M175 32Q212 17 217 3L217 14L210 49Z"/>
+  <path fill="#ff6774" d="M170 14Q190 -15 214 -11Q194 -6 184 18Z"/>
+  <rect x="155" y="12" width="72" height="25" rx="11" fill="#d0edff" transform="rotate(23 155 12)"/>
+  <rect x="155" y="10" width="72" height="19" rx="9" fill="#fff" transform="rotate(23 155 10)"/>
+  <circle cx="241" cy="39" r="16" fill="#fff"/>
+  <path fill="#c9faff" d="M32 4H44V8H52V16H60V28H52V22H44V16H38V12H32Z"/>
+  <path fill="#eaffff" d="M103 35h8v13h6v6h12v8h-12v6h-6v13h-8V68h-6v-6H85v-8h12v-6h6Z"/>
+</svg>

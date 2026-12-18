@@ -155,6 +155,8 @@ const fields = {
   useUniqueMods: document.getElementById('use-unique-mods'),
   profileYoutube: document.getElementById('profile-youtube'),
   profileTwitch: document.getElementById('profile-twitch'),
+  snowSpeed: document.getElementById('snow-speed'),
+  seasonTheme: document.getElementById('season-theme'),
   appearanceTheme: document.getElementById('appearance-theme'),
   language: document.getElementById('language-select'),
   accentColor: document.getElementById('accent-color'),
@@ -2253,6 +2255,8 @@ async function setWallpaperPreview(filePath) {
 
 function getAppearanceFromFields() {
   return {
+    snowSpeed: Number(fields.snowSpeed.value),
+    newYear: fields.seasonTheme.value === 'winter',
     theme: fields.appearanceTheme?.value || currentSettings?.appearance?.theme || 'cosmic',
     accent: fields.accentColor?.value || currentSettings?.appearance?.accent || 'emerald',
     reduceMotion: Boolean(fields.reduceMotion?.checked),
@@ -2277,7 +2281,9 @@ function applyAppearance(appearanceOverride = null) {
     .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
   const luminance = channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
   document.body.style.setProperty('--accent-text', luminance > .179 ? '#000000' : '#ffffff');
-  document.body.dataset.theme = theme;
+  document.body.dataset.theme = appearance.newYear ? 'winter' : theme;
+  document.body.dataset.snowSpeed = String(appearance.snowSpeed ?? 100);
+  document.getElementById('snow-speed-value').textContent = document.body.dataset.snowSpeed + '%';
   document.body.dataset.starBackground = String(appearance.starBackground === true);
   const transparency = Math.max(0, Math.min(70, Number(appearance.transparency) || 0));
   document.body.style.setProperty('--surface-opacity', String(1 - transparency / 100));
@@ -2326,6 +2332,8 @@ function applySettingsToUi() {
   fields.javaPath.value = currentSettings.javaPath || '';
   if (fields.showSnapshots) fields.showSnapshots.checked = currentSettings.showSnapshots === true;
   fields.skinModel.value = currentSettings.skinModel || 'auto';
+  fields.snowSpeed.value = currentSettings.appearance?.snowSpeed ?? 100;
+  fields.seasonTheme.value = currentSettings.appearance?.newYear ? 'winter' : 'normal';
   if (fields.appearanceTheme) fields.appearanceTheme.value = currentSettings.appearance?.theme || 'cosmic';
   if (fields.language) fields.language.value = currentSettings.language || 'ru';
   applyLanguage(currentSettings.language || 'ru');
@@ -3983,15 +3991,10 @@ async function launchMinecraft() {
       setLauncherSection('library');
     }
     if (result.code === 'JAVA_REQUIRED') {
-      const major = Math.max(21, result.minimumJava || 21);
-      const lang = currentSettings?.language || 'ru';
-      const prompts = { ru: `Открыть установку Java ${major}?`, en: `Open Java ${major} installation?`, es: `¿Abrir la instalación de Java ${major}?` };
-      const install = await showActionDialog({ title: prompts[lang] || prompts.ru, message: result.error, confirmText: 'Установить' });
-      if (install) {
-        if (major > 21) await window.api.openExternal(result.javaInstallUrl);
-        else await window.api.installJava();
-        launchStatus.textContent = `Открыта установка Java ${major}. После установки запусти Minecraft еще раз.`;
-      }
+      const major = [17, 21, 25].find(version => version >= result.minimumJava);
+      const install = await showActionDialog({ title: 'Java ' + (major || result.minimumJava), message: result.error, confirmText: 'Установить' });
+      if (install && major) await installJava(major, launchStatus);
+      else if (install) await window.api.openExternal(result.javaInstallUrl);
     }
     setLaunchActive(false);
     return;
@@ -4525,6 +4528,29 @@ document.getElementById('select-skin').addEventListener('click', selectSkin);
 document.getElementById('select-cape').addEventListener('click', selectCape);
 document.getElementById('download-skin-by-nick')?.addEventListener('click', downloadSkinByNickname);
 document.getElementById('choose-wallpaper').addEventListener('click', selectWallpaper);
+const javaInstallButton = document.getElementById('install-java');
+async function installJava(major, status) {
+  if (javaInstallButton.disabled) return;
+  const owner = activeUser?.nickname;
+  javaInstallButton.disabled = true;
+  status.textContent = 'Установка Java…';
+  try {
+    const result = await window.api.installJava(major);
+    if (!result.success) throw new Error(result.error);
+    if (owner !== activeUser?.nickname) return;
+    fields.javaPath.value = result.path;
+    await saveSettings();
+    await rescanJava();
+    status.textContent = 'Java установлена. Можно запускать игру.';
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    javaInstallButton.disabled = false;
+  }
+}
+javaInstallButton.addEventListener('click', () => installJava(
+  Number(document.getElementById('java-runtime').value), document.getElementById('java-install-status')
+));
 document.getElementById('select-java').addEventListener('click', selectJava);
 document.getElementById('save-profile-links').addEventListener('click', saveProfileLinks);
 document.getElementById('connect-spotify').addEventListener('click', connectSpotify);
@@ -4631,6 +4657,9 @@ fields.memoryMax.addEventListener('change', () => saveSettings());
 fields.hideLauncherDuringGame.addEventListener('change', () => saveSettings());
 fields.showSnapshots?.addEventListener('change', () => saveSettings());
 fields.useUniqueMods?.addEventListener('change', () => saveSettings());
+fields.snowSpeed.addEventListener('input', () => applyAppearance(getAppearanceFromFields()));
+fields.snowSpeed.addEventListener('change', () => saveSettings());
+fields.seasonTheme.addEventListener('change', () => saveSettings());
 fields.appearanceTheme?.addEventListener('change', () => saveSettings());
 fields.accentColor?.addEventListener('input', () => applyAppearance(getAppearanceFromFields()));
 fields.accentColor?.addEventListener('change', () => saveSettings());

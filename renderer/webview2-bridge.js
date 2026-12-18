@@ -165,7 +165,7 @@
     installBuildProfile: (payload) => invoke('install-build-profile', payload),
     getRegisteredServers: (payload) => invoke('registered-servers', payload),
     openUserModsFolder: (payload) => openFolder('open-user-mods-folder', payload),
-    installJava: () => invoke('install-java'),
+    installJava: major => invoke('install-java', { major }),
     rescanJava: () => invoke('java-rescan'),
     checkForUpdates: () => invoke('updates-check'),
     getCurrentRelease: (payload) => invoke('updates-current-release', payload),
