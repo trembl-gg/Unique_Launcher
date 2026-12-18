@@ -233,7 +233,6 @@ body:not([data-theme="winter"]) .snow-setting { display: none; }
 .game-launch-buttons { gap: 8px; }
 .game-launch-buttons .play-button { min-width: 144px; padding: 12px 24px; }
 #launch-button:not(.danger) { background: var(--accent); color: var(--accent-text); }
-#launch-horizon { border: 1px solid var(--border-strong); color: var(--text); background: var(--panel-2); }
 
 /* Library, content and forms share density and hierarchy. */
 .launcher-screen:is([data-active-section="library"], [data-active-section="create"], [data-active-section="mods"]) { padding-right: 0; padding-bottom: 0; }
@@ -537,3 +536,9 @@ body[data-theme="winter"] #launch-button:not(.danger) {
   from { background-position: center, left center, center; }
   to { background-position: center, right center, center; }
 }
+
+.engine-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.engine-options button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+#refresh-versions { margin-inline-start: auto; }
+#instance-create-form.rust-instance > label:nth-child(3) { display: none; }
+#instance-create-form.rust-instance { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }

@@ -25,7 +25,7 @@ async function run() {
     let selected = 'inst_a';
     const routing = vm.createContext({
       ipcMain: { handle: (name, handler) => handlers.set(name, handler) },
-      instanceContext: new AsyncLocalStorage(), instancePaths: paths,
+      findBuildInstance: () => ({ engine: 'java' }), instanceContext: new AsyncLocalStorage(), instancePaths: paths,
       getStoredSession: () => ({ nickname: 'owner' }), getSettings: () => ({ activeInstanceId: selected }),
       store, fs, path, gameStorage: { root: temp }, app: { getPath: () => temp }, createBuildInstanceId: () => 'inst_import'
     });

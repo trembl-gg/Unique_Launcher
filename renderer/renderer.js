@@ -310,7 +310,7 @@ function installSvgIcons() {
     const button = document.getElementById(id);
     if (button) setButtonIconText(button, icon, button.textContent.trim());
   }
-  setButtonIconText(launchButton, 'play', launchButton?.textContent || 'Запустить Fabric');
+  setButtonIconText(launchButton, 'play', launchButton?.textContent || 'Играть');
   prependTileIcon(document.getElementById('select-skin'), 'skin');
   prependTileIcon(document.getElementById('select-cape'), 'cape');
 }
@@ -930,6 +930,10 @@ function renderBuildCatalog() {
   return;
 }
 
+function instanceEngineLabel(instance) {
+  return instance.engine === 'horizon' ? 'Rust · Horizon' : 'Java · ' + formatLoaderName(instance.loader);
+}
+
 function getActiveBuildInstance() {
   const id = fields.activeInstance?.value || currentSettings?.activeInstanceId || '';
   return buildInstances.find((instance) => instance.id === id) || null;
@@ -1001,7 +1005,7 @@ function renderActiveInstanceSelect() {
   for (const instance of buildInstances) {
     const option = document.createElement('option');
     option.value = instance.id;
-    option.textContent = `${instance.name} · ${instance.minecraftVersion} · ${formatLoaderName(instance.loader)}`;
+    option.textContent = `${instance.name} · ${instance.minecraftVersion} · ${instanceEngineLabel(instance)}`;
     fields.activeInstance.appendChild(option);
   }
 
@@ -1029,7 +1033,7 @@ function renderSelectedInstanceHeader() {
   if (serverInfo) {
     serverInfo.replaceChildren();
     if (instance) {
-      for (const label of [formatLoaderName(instance.loader), `Minecraft ${instance.minecraftVersion}`]) {
+      for (const label of [instanceEngineLabel(instance), `Minecraft ${instance.minecraftVersion}`]) {
         const tag = document.createElement('span');
         tag.className = 'instance-version-tag'; tag.textContent = label;
         serverInfo.appendChild(tag);
@@ -1040,6 +1044,7 @@ function renderSelectedInstanceHeader() {
 }
 function renderInstanceRail() {
   renderSelectedInstanceHeader();
+  renderLaunchButton();
   if (!instanceRail) return;
 
   const activeId = currentSettings?.activeInstanceId || fields.activeInstance?.value || '';
@@ -1051,7 +1056,7 @@ function renderInstanceRail() {
   instanceRail.innerHTML = buildInstances.map((instance) => {
     const active = instance.id === activeId;
     const label = String(instance.name || 'U').trim().slice(0, 2).toUpperCase();
-    const title = `${instance.name} — ${instance.minecraftVersion} ${formatLoaderName(instance.loader)}`;
+    const title = `${instance.name} — ${instance.minecraftVersion} ${instanceEngineLabel(instance)}`;
     return `
       <button class="instance-rail-button ${active ? 'active' : ''}" type="button" data-instance-id="${escapeHtml(instance.id)}" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">
         ${instance.icon ? `<img src="${escapeHtml(instance.icon)}" alt="" />` : `<span>${escapeHtml(label)}</span>`}
@@ -1071,7 +1076,9 @@ function renderInstanceList() {
   const activeId = currentSettings?.activeInstanceId || fields.activeInstance?.value || '';
   const query = document.getElementById('instance-search').value.trim().toLowerCase();
   const sort = document.getElementById('instance-sort').value;
-  const visible = buildInstances.filter(instance => `${instance.name} ${instance.minecraftVersion} ${instance.loader}`.toLowerCase().includes(query));
+  const engine = document.querySelector('#engine-filter [aria-pressed="true"]').dataset.engine;
+  const visible = buildInstances.filter(instance => engine === 'all' || (instance.engine || 'java') === engine)
+    .filter(instance => `${instance.name} ${instance.minecraftVersion} ${instance.loader}`.toLowerCase().includes(query));
   visible.sort((a, b) => sort === 'newest' ? String(b.createdAt).localeCompare(String(a.createdAt)) : (sort === 'favorite' ? Number(b.favorite) - Number(a.favorite) : 0) || a.name.localeCompare(b.name));
   instanceList.innerHTML = visible.map((instance) => {
     const active = instance.id === activeId;
@@ -1081,7 +1088,7 @@ function renderInstanceList() {
         <button class="instance-icon instance-edit" type="button" data-instance-id="${escapeHtml(instance.id)}" title="Изменить аватарку и название" aria-label="Изменить оформление сборки">${instance.icon ? `<img src="${escapeHtml(instance.icon)}" alt="" loading="lazy" />` : escapeHtml(String(instance.name || 'U').slice(0, 2).toUpperCase())}</button>
         <div>
           <strong>${instance.favorite ? '★ ' : ''}${escapeHtml(instance.name)}</strong>
-          <span>${escapeHtml(instance.minecraftVersion)} · ${escapeHtml(formatLoaderName(instance.loader))} · <span>${escapeHtml(source)}</span></span>
+          <span>${escapeHtml(instance.minecraftVersion)} · ${escapeHtml(instanceEngineLabel(instance))} · <span>${escapeHtml(source)}</span></span>
         </div>
         <button class="tiny-button instance-select" type="button" data-instance-id="${escapeHtml(instance.id)}">
           ${active ? 'Выбрано' : 'Выбрать'}
@@ -1267,13 +1274,14 @@ async function openInstanceContent(instanceId, contentType) {
   await refreshContentManager();
 }
 async function createBuildInstance() {
-  if (createInstanceButton.disabled) return;
+  if (createInstanceButton.disabled || !fields.instanceVersion.value) return;
   createInstanceButton.disabled = true;
   try {
     const minecraftVersion = fields.instanceVersion?.value || fields.minecraftVersion?.value || '1.20.1';
     const loader = fields.instanceLoader?.value || 'fabric';
     const result = await window.api.createBuildInstance({
       nickname: activeUser?.nickname || '',
+      engine: creationEngine(),
       name: fields.instanceName?.value || '',
       minecraftVersion,
       loader,
@@ -1293,6 +1301,7 @@ async function createBuildInstance() {
     renderInstanceList();
     renderInstanceRail();
     if (buildLibraryStatus) buildLibraryStatus.textContent = `Сборка ${result.instance?.name || ''} создана и выбрана.`;
+    document.querySelector('#engine-filter [data-engine="all"]').click();
     if (launcherScreen.dataset.activeSection === 'create') openBuildLibrary();
     await refreshMods();
   } catch (error) {
@@ -1372,6 +1381,7 @@ function openBuildLibrary() {
 function openInstanceCreator() {
   setLauncherSection('create');
   setCreationTab('custom');
+  void refreshVersions();
   fields.instanceName?.focus();
 }
 
@@ -2361,7 +2371,7 @@ function applySettingsToUi() {
   applyAppearance();
   document.getElementById('spotify-theme').checked = Boolean(currentSettings.experiments?.spotifyTheme);
   document.getElementById('rust-minecraft').checked = Boolean(currentSettings.experiments?.rustMinecraft);
-  syncHorizonControls();
+  renderLaunchButton();
   document.getElementById('music-visualizer').checked = Boolean(currentSettings.experiments?.visualizer);
   document.getElementById('streamer-mode').checked = Boolean(currentSettings.experiments?.streamerMode);
   applyStreamerMode(Boolean(currentSettings.experiments?.streamerMode));
@@ -2498,7 +2508,7 @@ async function refreshContentManager() {
   if (browseLabel) setButtonIconText(browse, 'download', localizer.value(browseLabel, {}, 'text'));
   document.getElementById('content-catalog-title').textContent = `${localizer.value(contentLabel, {}, 'text')} · Modrinth`;
   const instance = getActiveBuildInstance();
-  document.getElementById('content-catalog-instance').textContent = instance ? `${instance.name} · Minecraft ${instance.minecraftVersion} · ${formatLoaderName(instance.loader)}` : '';
+  document.getElementById('content-catalog-instance').textContent = instance ? `${instance.name} · Minecraft ${instance.minecraftVersion} · ${instanceEngineLabel(instance)}` : '';
   contentManagerTabs?.querySelectorAll('[data-content-tab]').forEach((button) => { const active = button.dataset.contentTab === activeContentType; button.classList.toggle('active', active); button.setAttribute('aria-pressed', String(active)); });
   if (activeContentType === 'mods') { contentManagerList.classList.add('hidden'); if (modrinthInstalledMods) modrinthInstalledMods.classList.remove('hidden'); await refreshMods(); return; }
   if (modrinthInstalledMods) modrinthInstalledMods.classList.add('hidden'); contentManagerList.classList.remove('hidden');
@@ -3608,6 +3618,33 @@ function stopSpotifyRefresh() {
   setSpotifyPlayback(null);
 }
 
+function creationEngine() {
+  return document.querySelector('#engine-picker [aria-pressed="true"]').dataset.engine;
+}
+for (const group of document.querySelectorAll('.engine-options')) {
+  group.addEventListener('click', event => {
+    const target = event.target.closest('[data-engine]');
+    if (!target) return;
+    for (const button of group.querySelectorAll('[data-engine]')) button.setAttribute('aria-pressed', String(button === target));
+    if (group.id === 'engine-filter') renderInstanceList();
+    else populateMinecraftVersions();
+  });
+}
+
+async function refreshVersions(refresh = false) {
+  if (!window.api.getGameVersions) return;
+  const button = document.getElementById('refresh-versions');
+  button.disabled = true;
+  try {
+    const data = await window.api.getGameVersions({ nickname: activeUser?.nickname || '', refresh });
+    Object.assign(systemInfo, data);
+    populateMinecraftVersions();
+    if (refresh && data.offline) document.getElementById('version-info').textContent = 'Mojang недоступен. Показаны сохранённые версии.';
+  } catch (error) { document.getElementById('version-info').textContent = error.message; }
+  finally { button.disabled = false; }
+}
+document.getElementById('refresh-versions').addEventListener('click', () => refreshVersions(true));
+
 function populateMinecraftVersions() {
   const select = fields.minecraftVersion;
   if (!select) return;
@@ -3628,14 +3665,27 @@ function populateMinecraftVersions() {
   syncCustomSelect(select);
 
   if (fields.instanceVersion) {
+    const rust = creationEngine() === 'horizon';
+    const enabled = currentSettings?.experiments?.rustMinecraft;
+    const choices = rust ? (enabled ? systemInfo?.rustVersions || [] : []) : versions;
+    const picker = fields.instanceVersion;
+    if (picker.dataset.engine && picker.value) picker.dataset[picker.dataset.engine] = picker.value;
+    picker.dataset.engine = creationEngine();
+    const previous = picker.dataset[picker.dataset.engine];
+    document.getElementById('instance-create-form').classList.toggle('rust-instance', rust);
+    document.getElementById('version-info').textContent = rust
+      ? !enabled ? 'Включите RUST-версию Minecraft в экспериментальных настройках.'
+      : (choices.length ? 'Показаны установленные версии Horizon. Моды Java не поддерживаются.' : 'Укажите клиент и ресурсы Horizon в настройках.')
+      : '';
+    createInstanceButton.disabled = !choices.length;
     fields.instanceVersion.textContent = '';
-    for (const version of versions) {
+    for (const version of choices) {
       const option = document.createElement('option');
       option.value = version;
       option.textContent = version;
       fields.instanceVersion.appendChild(option);
     }
-    fields.instanceVersion.value = versions.includes(selectedVersion) ? selectedVersion : versions[0] || '1.20.1';
+    fields.instanceVersion.value = [previous, selectedVersion].find(v => choices.includes(v)) || choices[0] || '';
     syncCustomSelect(fields.instanceVersion);
   }
 
@@ -3683,6 +3733,7 @@ async function loadAppState() {
   renderSystemMemory();
   populateMinecraftVersions();
   await loadBuildInstances();
+  await refreshVersions();
   renderBuildProfiles(systemInfo.buildProfiles || []);
   renderProjects(systemInfo.projects || []);
   renderCommandCenter();
@@ -3947,6 +3998,9 @@ async function launchMinecraft() {
     return;
   }
 
+  const instance = getActiveBuildInstance();
+  if (instance?.engine === 'horizon') return launchHorizon(instance);
+
   await window.api.finalizeModDeletes?.();
   await saveSettings();
   setLaunchActive(true);
@@ -4018,14 +4072,19 @@ function updateMemoryLabels() {
   updateLaunchInsights();
 }
 
+function renderLaunchButton() {
+  const rust = getActiveBuildInstance()?.engine === 'horizon';
+  const copy = languageStrings[currentSettings?.language] || languageStrings.ru;
+  const stop = ({ ru: 'Остановить', en: 'Stop', es: 'Detener' })[currentSettings?.language] || 'Остановить';
+  const play = localizer.value(rust ? 'Играть (RUST)' : 'Играть', {}, 'text');
+  setButtonIconText(launchButton, launchActive ? 'stop' : 'play', launchActive ? (gameRunning ? stop : copy.stop) : play);
+  launchButton.classList.toggle('danger', launchActive);
+}
+
 function setLaunchActive(active, running = false) {
   launchActive = active;
-  syncHorizonControls();
   gameRunning = active && running;
-  const copy = languageStrings[currentSettings?.language] || languageStrings.ru;
-  const labels = ({ ru: ['Запустить', 'Остановить'], en: ['Launch', 'Stop'], es: ['Iniciar', 'Detener'] })[currentSettings?.language] || ['Запустить', 'Остановить'];
-  setButtonIconText(launchButton, active ? 'stop' : 'play', active ? (running ? labels[1] : copy.stop) : labels[0]);
-  launchButton.classList.toggle('danger', active);
+  renderLaunchButton();
   if (active && !launchPollTimer) launchPollTimer = setInterval(refreshLaunchState, 2000);
   if (!active && launchPollTimer) { clearInterval(launchPollTimer); launchPollTimer = null; }
 }
@@ -4127,7 +4186,7 @@ function renderUpdateStatus(payload = {}) {
   if (!updateMessage) return;
 
   if (state === 'available') {
-    updateMessage.textContent = 'Доступна новая версия. Посмотрите список изменений и скачайте её с GitHub.';
+    updateMessage.textContent = 'После обновления лаунчер перезапустится.';
   } else if (state === 'none') {
     updateMessage.textContent = 'Установлена актуальная версия лаунчера.';
   } else if (state === 'unpublished') {
@@ -4204,12 +4263,15 @@ async function openUpdateRelease() {
   button.disabled = true;
   installUpdateButton.disabled = true;
   try {
+    updateMessage.textContent = 'Скачивание и проверка обновления…';
+    document.getElementById('release-error').textContent = updateMessage.textContent;
     const result = await window.api.installUpdate();
-    if (!result.success) throw new Error('Release unavailable');
+    if (!result.success) throw new Error(result.error || 'Обновление недоступно. Повторите проверку.');
     document.getElementById('release-error').textContent = '';
-  } catch {
+  } catch (error) {
+    updateMessage.textContent = error.message;
     if (launcherUpdateState.release) showReleaseNotes(launcherUpdateState.release, true);
-    document.getElementById('release-error').textContent = 'Не удалось открыть релиз. Повторите проверку обновлений.';
+    document.getElementById('release-error').textContent = error.message;
   } finally { button.disabled = false; installUpdateButton.disabled = false; }
 }
 
@@ -4960,21 +5022,14 @@ for (const [buttonId, setting, inputId] of [
       if (!selected) return;
       await saveSettings({ [setting]: selected });
       document.getElementById(inputId).value = selected;
+      await refreshVersions();
       status.textContent = 'Сохранено.';
     } catch (error) { status.textContent = error.message; }
   });
 }
 document.getElementById('horizon-download').addEventListener('click', () => window.api.openExternal('https://playhorizon.dev/'));
-function syncHorizonControls() {
-  const button = document.getElementById('launch-horizon');
-  button.classList.toggle('hidden', !currentSettings?.experiments?.rustMinecraft);
-  button.disabled = launchActive;
-}
-document.getElementById('launch-horizon').addEventListener('click', async event => {
+async function launchHorizon(instance) {
   const status = document.getElementById('horizon-status');
-  const instance = getActiveBuildInstance();
-  if (!activeUser || launchActive) return;
-  if (!instance) { setLauncherSection('library'); return; }
   launchRequestPending = true;
   setLaunchActive(true);
   const report = text => { status.textContent = text; launchStatus.textContent = text; appendLog(text); };
@@ -4987,4 +5042,4 @@ document.getElementById('launch-horizon').addEventListener('click', async event 
     if (!result.success) setLaunchActive(false);
   } catch (error) { report(error.message); setLaunchActive(false); }
   finally { launchRequestPending = false; void refreshLaunchState(); }
-});
+}

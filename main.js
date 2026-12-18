@@ -5,7 +5,7 @@ const os = require('os');
 const crypto = require('crypto');
 const childProcess = require('child_process');
 const { LaunchSession } = require('./lib/launch-session');
-const { prepareHorizonLaunch, startHorizon } = require('./lib/horizon-client');
+const { prepareHorizonLaunch, startHorizon, horizonCatalog } = require('./lib/horizon-client');
 const { sendAuthCallback, sendMicrosoftStart } = require('./lib/auth-callback');
 const { ensureHorizonResources } = require('./lib/horizon-resources');
 const { syncHorizonInstance } = require('./lib/horizon-instance');
@@ -201,6 +201,7 @@ let spotifyAuthFlow = null;
 let launcherPublicConfigCache = null;
 let launcherPublicConfigFetchedAt = 0;
 let supportedVersionsCache = null;
+let versionCatalogOffline = false;
 let supportedSnapshotVersionsCache = [];
 let supportedVersionsFetchedAt = 0;
 
@@ -2122,7 +2123,7 @@ async function getVersionProfile(minecraftVersion) {
 }
 
 async function getSupportedVersions() {
-  if (supportedVersionsCache && Date.now() - supportedVersionsFetchedAt < SUPPORTED_VERSIONS_TTL_MS) {
+  if (supportedVersionsCache && Date.now() - supportedVersionsFetchedAt < (versionCatalogOffline ? 60000 : SUPPORTED_VERSIONS_TTL_MS)) {
     return supportedVersionsCache;
   }
 
@@ -2138,8 +2139,14 @@ async function getSupportedVersions() {
 
   try {
     officialIds = await getOfficialReleaseVersionsAfter116();
-  } catch (err) {
-    officialIds = [];
+    if (!officialIds.length) throw new Error('Empty Minecraft version catalog');
+    versionCatalogOffline = false;
+    store.set('minecraftVersionCatalog', { releases: officialIds, snapshots: supportedSnapshotVersionsCache });
+  } catch {
+    versionCatalogOffline = true;
+    const saved = store.get('minecraftVersionCatalog', {});
+    officialIds = Array.isArray(saved.releases) ? saved.releases.filter(isSupportedMinecraftRelease) : [];
+    supportedSnapshotVersionsCache = Array.isArray(saved.snapshots) ? saved.snapshots : [];
   }
 
   supportedVersionsCache = uniqueVersionIds([
@@ -3599,7 +3606,7 @@ ipcMain.handle = (channel, handler) => registerHandler(channel, (event, payload)
   payload ??= {};
   const owner = payload?.nickname || payload?.user?.nickname || getStoredSession()?.nickname || '';
   const instanceId = payload?.instanceId || getSettings(owner).activeInstanceId || '';
-  if (instanceId && !store.get('legacyGameInstance', '') && !store.get('instanceIsolationInitialized', false)) {
+  if (instanceId && !store.get('legacyGameInstance', '') && !store.get('instanceIsolationInitialized', false) && findBuildInstance(owner, instanceId)?.engine !== 'horizon') {
     instancePaths.root(owner, instanceId, fs.existsSync(path.join(gameStorage.root, 'mods')) || fs.existsSync(path.join(gameStorage.root, 'saves')) || fs.existsSync(path.join(app.getPath('userData'), 'user-mods')));
     store.set('instanceIsolationInitialized', true);
   }
@@ -3748,6 +3755,16 @@ ipcMain.handle('save-settings', async (event, payload = {}) => {
   return { success: true, settings: saved };
 });
 
+ipcMain.handle('game-versions', async (_, { nickname, refresh }) => {
+  if (refresh) supportedVersionsFetchedAt = 0;
+  return {
+    supportedVersions: await getSupportedVersions(),
+    offline: versionCatalogOffline,
+    snapshotVersions: supportedSnapshotVersionsCache,
+    rustVersions: [...horizonCatalog(getSettings(nickname)).keys()]
+  };
+});
+
 ipcMain.handle('get-system-info', async () => {
   const versions = await getSupportedVersions();
   const content = await getLauncherContent().catch(() => ({ news: [], buildProfiles: getFallbackBuildProfiles(), projects: getFallbackProjects() }));
@@ -3847,8 +3864,13 @@ ipcMain.handle('build-instance-update', async (event, payload = {}) => {
 ipcMain.handle('build-instance-create', async (event, payload = {}) => {
   try {
     const minecraftVersion = String(payload.minecraftVersion || '1.20.1').trim();
-    const loader = normalizeModLoader(payload.loader || 'fabric');
+    const rust = payload.engine === 'horizon';
+    if (rust && !horizonCatalog(getSettings(payload.nickname)).has(minecraftVersion)) {
+      throw new Error('Не найдены ресурсы Horizon для Minecraft ' + minecraftVersion);
+    }
+    const loader = rust ? 'vanilla' : normalizeModLoader(payload.loader || 'fabric');
     const instance = upsertBuildInstance(payload.nickname, {
+      engine: rust ? 'horizon' : 'java',
       name: payload.name,
       minecraftVersion,
       loader,
@@ -4590,11 +4612,21 @@ ipcMain.handle('updates-current-release', async (_, payload = {}) => {
   const language = ['ru', 'en', 'es'].includes(payload.language) ? payload.language : getSettings(payload.nickname).language;
   return { success: true, release: { version: app.getVersion(), title: `UNIQUE Launcher ${app.getVersion()}`, notes: releaseNotes[language] || releaseNotes.en, url: `${RELEASES_URL}/latest` } };
 });
+let installingUpdate = false;
 ipcMain.handle('updates-install', async () => {
-  const result = await launcherUpdates.check();
-  if (!result.success || result.state !== 'available') return { success: false };
-  await shell.openExternal(result.release.url);
-  return { success: true };
+  if (installingUpdate || activeLaunches.size) return { success: false, error: 'Дождитесь завершения игры или обновления.' };
+  if (process.env.UNIQUE_BACKEND_TRANSPORT !== 'stdio' || !fs.existsSync(path.join(__dirname, 'uninstaller.exe'))) {
+    const result = await launcherUpdates.check();
+    if (result.state === 'available') await shell.openExternal(result.release.url);
+    return { success: false, error: 'Автообновление доступно в установленной версии Windows. Используйте установщик из релиза.' };
+  }
+  installingUpdate = true;
+  try {
+    const installer = await launcherUpdates.download();
+    return { success: true, installer };
+  } catch (error) {
+    return { success: false, error: error.message };
+  } finally { installingUpdate = false; }
 });
 
 ipcMain.handle('diagnostics-get', async () => {
@@ -4845,6 +4877,7 @@ ipcMain.handle('spotify-now-playing', async (event, payload = {}) => {
 });
 
 ipcMain.handle('launch-horizon', async (event, payload = {}) => {
+  if (installingUpdate) return { success: false, error: 'Идёт обновление лаунчера.' };
   if (activeLaunches.size) return { success: false, error: 'Сначала закройте запущенную игру.' };
   const session = activeSessions.get(payload.user?.sessionToken);
   if (!session?.microsoft || session.guest) return { success: false, error: 'Для Horizon нужен Microsoft-аккаунт с Minecraft Java Edition.' };
@@ -4854,7 +4887,10 @@ ipcMain.handle('launch-horizon', async (event, payload = {}) => {
   const instance = findBuildInstance(session.nickname, payload.instanceId || settings.activeInstanceId);
   if (!instance) return { success: false, error: 'Сначала выберите сборку для Rust-запуска.' };
   const source = instancePaths.root(session.nickname, instance.id);
-  const root = path.join(gameStorage.root, 'horizon', crypto.createHash('sha256').update(session.nickname).digest('hex').slice(0, 24), instance.id);
+  const client = horizonCatalog(settings).get(instance.minecraftVersion);
+  if (!client) return { success: false, error: 'Horizon для Minecraft ' + instance.minecraftVersion + ' не установлен. Выберите совместимую Rust-сборку.' };
+  const nativeInstance = instance.engine === 'horizon';
+  const root = nativeInstance ? source : path.join(gameStorage.root, 'horizon', crypto.createHash('sha256').update(session.nickname).digest('hex').slice(0, 24), instance.id);
   const logs = new GameLogs({ root, directory: launcherLogs, language: settings.language, secrets: [key], emit: (channel, data) => event.sender.send(channel, data) });
   const state = new LaunchSession({
     engine: 'horizon',
@@ -4874,17 +4910,17 @@ ipcMain.handle('launch-horizon', async (event, payload = {}) => {
     if (auth?.access_token) logs.secrets.push(auth.access_token);
     state.checkpoint();
     state.setStage('horizon-api');
-    const plan = await prepareHorizonLaunch({ executable: settings.horizonExecutable, resources: settings.horizonResources, root, auth });
+    const plan = await prepareHorizonLaunch({ executable: client.horizonExecutable, resources: client.horizonResources, minecraftVersion: instance.minecraftVersion, root, auth });
     state.setStage('horizon-resources');
     plan.args[1] = await ensureHorizonResources({
-      resources: settings.horizonResources,
+      resources: client.horizonResources,
       cacheRoot: path.join(gameStorage.root, 'horizon', 'resources'),
       checkpoint: () => state.checkpoint(),
       onProgress: progress => event.sender.send('launch-progress', progress)
     });
     state.checkpoint();
     state.setStage('horizon-instance-sync');
-    const content = syncHorizonInstance(source, root);
+    const content = nativeInstance ? { skippedJavaMods: 0 } : syncHorizonInstance(source, root);
     if (content.skippedJavaMods) event.sender.send('launch-log', 'Horizon: Java-моды не запускаются: ' + content.skippedJavaMods + '. Перенесено совместимое содержимое выбранной сборки.');
     state.checkpoint();
     const process = startHorizon(plan);
@@ -4903,6 +4939,7 @@ ipcMain.handle('launch-horizon', async (event, payload = {}) => {
 });
 
 ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
+  if (installingUpdate) return { success: false, error: 'Идёт обновление лаунчера.' };
   const sessionToken = payload?.user?.sessionToken;
   const session = activeSessions.get(sessionToken);
   if (!session?.nickname || session.nickname !== payload.user.nickname) {
@@ -4927,6 +4964,7 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
   const root = getGameRoot();
 
   const selectedInstance = findBuildInstance(nickname, settings.activeInstanceId);
+  if (selectedInstance?.engine === 'horizon') return { success: false, error: 'Выберите Java-сборку для запуска Java.' };
   if (!selectedInstance) {
     return {
       success: false,

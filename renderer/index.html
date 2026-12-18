@@ -177,7 +177,7 @@
             <button class="tiny-button" id="home-instance-logs" type="button">Логи</button>
           </nav>
           <div class="launch-actions">
-            <div class="game-launch-buttons"><button class="play-button" id="launch-button" type="button">Играть</button><button class="play-button hidden" id="launch-horizon" type="button">Играть (RUST)</button></div>
+            <div class="game-launch-buttons"><button class="play-button" id="launch-button" type="button">Играть</button></div>
             <div class="main-build-picker">
               <label>
                 Сборка
@@ -286,7 +286,12 @@
             <div><h2>Мои сборки</h2><p class="section-subtitle">Выбирайте сборку, меняйте её настройки и управляйте содержимым.</p></div>
           </div>
           <section class="panel-section wide">
-            <div class="instance-library-tools">
+            <div class="engine-options" id="engine-filter">
+                <button type="button" class="tiny-button" data-engine="all" aria-pressed="true">Все сборки</button>
+                <button type="button" class="tiny-button" data-engine="java" aria-pressed="false">Java</button>
+                <button type="button" class="tiny-button" data-engine="horizon" aria-pressed="false">Rust · Horizon</button>
+              </div>
+              <div class="instance-library-tools">
               <input id="instance-search" type="search" placeholder="Поиск сборок" aria-label="Поиск сборок по названию, версии или загрузчику" />
               <select id="instance-sort" aria-label="Порядок сборок"><option value="favorite">Сначала избранные</option><option value="name">По названию</option><option value="newest">Сначала новые</option></select>
             </div>
@@ -308,6 +313,12 @@
           <div class="library-layout">
             <section class="panel-section wide" data-creation-panel="custom">
               <div class="section-head"><div><h3>Новая сборка</h3><p class="section-subtitle">Выберите версию Minecraft и загрузчик. Моды и ресурсы можно добавить после создания.</p></div></div>
+              <div class="engine-options" id="engine-picker">
+                <button type="button" class="tiny-button" data-engine="java" aria-pressed="true">Java</button>
+                <button type="button" class="tiny-button" data-engine="horizon" aria-pressed="false">Rust · Horizon</button>
+                <button type="button" class="tiny-button" id="refresh-versions">Обновить версии</button>
+              </div>
+              <p class="hint" id="version-info" role="status"></p>
               <form id="instance-create-form" class="instance-create-grid">
                 <label>
                   Название
@@ -472,7 +483,7 @@
             <section class="panel-section wide hidden" data-settings-group="experiments">
               <h3>Horizon · Minecraft на Rust</h3>
               <p class="hint">Клиент Horizon и основные ресурсы Minecraft 26.3 включены в установщик. Звуки и музыка (~377 МБ) скачиваются при первом запуске Rust; затем доступны без повторной загрузки.</p>
-              <p class="hint">Экспериментальный клиент для Minecraft 26.3. Нужны Microsoft-аккаунт с Java Edition, horizon-client.exe и подготовленные ресурсы. Java-моды не поддерживаются. Для выбранной сборки создаётся отдельная Rust-копия миров, настроек и ресурс-паков. Java-моды и Java-шейдеры не запускаются; поддерживаются нативные моды в horizon-mods.</p>
+              <p class="hint">Для Rust нужен Microsoft-аккаунт с Java Edition. Список версий зависит от установленных клиентов Horizon и подготовленных ресурсов. Для запуска создайте отдельную Rust-сборку. Моды Java не поддерживаются.</p>
               <div class="horizon-settings">
                 <label>Клиент Horizon<input id="horizon-executable" readonly placeholder="Выберите horizon-client.exe" /></label>
                 <button class="tiny-button" id="choose-horizon-client" type="button">Выбрать клиент</button>
@@ -611,7 +622,7 @@
               <div class="section-head compact"><h3>Экспериментальные функции</h3><span>UNIQUE LABS</span></div>
               <p class="hint">Настройки сохраняются на устройстве. Запуск Minecraft на Rust включён по умолчанию.</p>
               <label class="check-row setting-check"><input type="checkbox" id="rust-minecraft" /><span>RUST-версия Minecraft · Horizon</span></label>
-              <p class="hint">Добавляет кнопку «Играть (RUST)» на главную. Запускает выбранную сборку в Horizon с совместимым содержимым; Java-оригинал сохраняется.</p>
+              <p class="hint">Разрешает создание и запуск сборок Horizon. Только для них кнопка запуска называется «Играть (RUST)».</p>
               <label class="check-row setting-check"><input type="checkbox" id="spotify-theme" /><span>Цвет лаунчера по обложке трека Spotify</span></label>
               <p class="hint">Подключите Spotify в профиле. Ваш основной цвет останется сохранён.</p>
               <label class="check-row setting-check"><input type="checkbox" id="music-visualizer" /><span>Визуализатор музыки</span></label>
@@ -629,7 +640,7 @@
               <div class="profile-actions">
                 <button class="tiny-button" id="check-updates" type="button">Проверить</button>
                 <button class="tiny-button" id="show-current-release" type="button">Что нового</button>
-                <button class="tiny-button hidden" id="install-update" type="button">Скачать с GitHub</button>
+                <button class="tiny-button hidden" id="install-update" type="button">Обновить лаунчер</button>
               </div>
               <p class="hint" id="update-message">Проверка GitHub при запуске и каждые 30 минут.</p>
             </section>
@@ -747,7 +758,7 @@
     <h3 id="release-title" data-i18n-ignore></h3>
     <div id="release-notes" class="release-notes" data-i18n-ignore></div>
     <p id="release-error" class="hint" role="status"></p>
-    <button id="release-download" class="primary-button" type="button">Скачать с GitHub</button>
+    <button id="release-download" class="primary-button" type="button">Обновить лаунчер</button>
   </section>
   <dialog id="game-crash-screen" class="game-crash-screen"><h1>Игра завершилась с ошибкой</h1><p>Код завершения</p><strong id="game-crash-code" data-i18n-ignore></strong><p>Подробности доступны в журнале запуска.</p><button id="close-game-crash" type="button" class="primary-button">Закрыть</button></dialog>
   <dialog id="action-dialog" class="action-dialog" aria-labelledby="action-dialog-title" aria-describedby="action-dialog-message">

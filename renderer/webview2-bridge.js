@@ -180,6 +180,7 @@
     copyText: (text) => invoke('clipboard-write', text),
     getSettings: (payload) => invoke('get-settings', payload),
     saveSettings: (payload) => invoke('save-settings', payload),
+    getGameVersions: payload => invoke('game-versions', payload),
     getSystemInfo: () => invoke('get-system-info'),
     getHardwareInfo: () => invoke('get-hardware-info'),
     onHardwareInfo: callback => on('hardware-info', callback),

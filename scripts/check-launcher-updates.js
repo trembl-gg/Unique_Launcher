@@ -35,6 +35,24 @@ async function check() {
     assert.equal((await failed.check()).state, statusCode === 404 ? 'unpublished' : 'available');
     assert.equal(attempts, statusCode === 404 ? 1 : 2);
   }
+  const bytes = Buffer.from('mock installer');
+  const name = 'UNIQUE-Launcher-Setup-1.1.0.exe';
+  const asset = {
+    name, size: bytes.length, digest: 'sha256:' + require('node:crypto').createHash('sha256').update(bytes).digest('hex'),
+    browser_download_url: 'https://github.com/trembl-gg/Unique_Launcher/releases/download/v1.1.0/' + name
+  };
+  const updater = item => new LauncherUpdates({ version: '1.0.0', request: async () => ({ ...release(), assets: [item] }) });
+  await assert.rejects(updater({ ...asset, browser_download_url: 'https://evil.test/' + name }).download(), /установщика/);
+  await assert.rejects(updater(asset).download(async () => new Response(Buffer.alloc(bytes.length))), /SHA-256/);
+  await assert.rejects(updater(asset).download(async () => new Response('short')), /SHA-256/);
+  const target = await updater(asset).download(async url => {
+    assert.equal(url, asset.browser_download_url);
+    return new Response(bytes);
+  });
+  const fs = require('node:fs/promises');
+  assert.deepEqual(await fs.readFile(target), bytes);
+  await fs.unlink(target);
+  await fs.rmdir(require('node:path').dirname(target));
   const bounded = await new LauncherUpdates({ version: '1.0.0', request: async () => ({ ...release(), name: 'x'.repeat(300), body: 'x'.repeat(65000) }) }).check();
   assert.equal(bounded.release.title.length, 200); assert.equal(bounded.release.notes.length, 64000);
   console.log('PASS: numeric stable versions, GitHub URL validation, coalescing, cache expiry, unpublished release, rate limits and offline retry');

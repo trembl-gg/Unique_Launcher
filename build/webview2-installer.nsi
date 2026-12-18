@@ -1,6 +1,7 @@
 Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
+!include "FileFunc.nsh"
 !include "x64.nsh"
 !include "WinVer.nsh"
 
@@ -58,14 +59,37 @@ Function .onInit
     MessageBox MB_ICONSTOP "UNIQUE LAUNCHER requires Windows 10 or newer."
     Abort
   ${EndIf}
-  FindWindow $0 "" "UNIQUE LAUNCHER"
-  ${If} $0 != 0
-    MessageBox MB_ICONEXCLAMATION "Close UNIQUE LAUNCHER before installing."
-    Abort
-  ${EndIf}
 FunctionEnd
 
+; A folder may have the same title. Test the actual target instead.
+!macro WaitForLauncher
+  StrCpy $2 50
+  retry_lock:
+    IfFileExists "$INSTDIR\UNIQUE LAUNCHER.exe" 0 unlocked
+    System::Call 'kernel32::CreateFileW(w "$INSTDIR\UNIQUE LAUNCHER.exe", i 0x40000000, i 7, p 0, i 3, i 128, p 0) p.r0 ?e'
+    Pop $1
+    ${If} $0 != -1
+      System::Call 'kernel32::CloseHandle(p r0)'
+      Goto unlocked
+    ${EndIf}
+    ${If} $1 != 32
+    ${AndIf} $1 != 33
+      Goto unlocked
+    ${EndIf}
+    Sleep 200
+    IntOp $2 $2 - 1
+    IntCmp $2 0 locked locked retry_lock
+  locked:
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Close UNIQUE LAUNCHER and retry." /SD IDCANCEL IDRETRY reset_lock
+    Abort
+  reset_lock:
+    StrCpy $2 50
+    Goto retry_lock
+  unlocked:
+!macroend
+
 Section "UNIQUE LAUNCHER" SEC_MAIN
+  !insertmacro WaitForLauncher
   Call CheckWebView
   ${If} $1 == ""
     MessageBox MB_YESNO|MB_ICONQUESTION "Microsoft Edge WebView2 Runtime is required. Install it now? Internet access is needed." /SD IDNO IDYES install_runtime
@@ -97,16 +121,16 @@ Section "UNIQUE LAUNCHER" SEC_MAIN
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\UniqueLauncherWebView2" "InstallLocation" "$INSTDIR"
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\UniqueLauncherWebView2" "NoModify" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\UniqueLauncherWebView2" "NoRepair" 1
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/UPDATE" $1
+  ${IfNot} ${Errors}
+    Exec '"$INSTDIR\UNIQUE LAUNCHER.exe"'
+  ${EndIf}
 SectionEnd
 
-Function un.onInit
-  FindWindow $0 "" "UNIQUE LAUNCHER"
-  ${If} $0 != 0
-    MessageBox MB_ICONEXCLAMATION "Close UNIQUE LAUNCHER before uninstalling."
-    Abort
-  ${EndIf}
-FunctionEnd
 Section "Uninstall"
+  !insertmacro WaitForLauncher
   ; Exact packaged files only. No recursive deletion of the install directory
   ; and no deletion of AppData accounts, instances, skins or worlds.
   !include "${UNINSTALL_MANIFEST}"

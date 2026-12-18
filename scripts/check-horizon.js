@@ -95,6 +95,18 @@ const { packageHorizon } = require('./package-horizon');
       assert(settings.timeout > 0);
       callback(null, JSON.stringify({ launch_api: '0.1.0', options: names.map(name => ({ name })) }));
     };
+    const extra = path.join(versions, 'other', '.local', 'horizon-client', 'alternate');
+    fs.mkdirSync(extra, { recursive: true });
+    fs.copyFileSync(executable, path.join(versions, 'other', 'horizon-client.exe'));
+    fs.writeFileSync(path.join(extra, 'horizon-resources.json'), '{"minecraft":"1.21.1"}');
+    const catalog = require('../lib/horizon-client').horizonCatalog({}, packageRoot, versions);
+    assert.deepEqual([...catalog.keys()], ['26.3', '1.21.1']);
+    assert.equal(catalog.get('1.21.1').horizonResources, extra);
+    const api = version => (file, args, settings, done) => probe(file, args, settings, (_, data) =>
+      done(null, JSON.stringify({ ...JSON.parse(data), minecraft: version })));
+    const alternate = { ...options, resources: extra, minecraftVersion: '1.21.1' };
+    await assert.rejects(prepareHorizonLaunch(alternate, api('26.3')), /совместимый/);
+    assert.equal((await prepareHorizonLaunch(alternate, api('1.21.1'))).args[1], extra);
     const plan = await prepareHorizonLaunch(options, probe);
     assert.equal(plan.session.access_token, options.auth.access_token);
     assert(!JSON.stringify(plan.args).includes(options.auth.access_token));
@@ -116,7 +128,7 @@ const { packageHorizon } = require('./package-horizon');
     let handler;
     const sessions = new Map([['offline', { guest: true }]]);
     vm.runInNewContext(source.slice(source.indexOf("ipcMain.handle('launch-horizon'"), source.indexOf("ipcMain.handle('launch-minecraft'")), {
-      ipcMain: { handle: (_, callback) => { handler = callback; } },
+      installingUpdate:false, ipcMain: { handle: (_, callback) => { handler = callback; } },
       activeLaunches: new Map(), activeSessions: sessions
     });
     assert.equal((await handler({}, { user: { sessionToken: 'offline', license: true } })).success, false);
@@ -131,9 +143,10 @@ const { packageHorizon } = require('./package-horizon');
     child.stdin.on('data', chunk => written.push(chunk.toString()));
     sessions.set('owner', { microsoft: true, nickname: 'Owner' });
     vm.runInNewContext(source.slice(source.indexOf("ipcMain.handle('launch-horizon'"), source.indexOf("ipcMain.handle('launch-minecraft'")), {
-      ipcMain:{handle:(_,callback)=>{handler=callback;}}, activeLaunches:active, activeSessions:sessions,
+      installingUpdate:false, ipcMain:{handle:(_,callback)=>{handler=callback;}}, activeLaunches:active, activeSessions:sessions,
       getSettings:()=>({horizonExecutable:executable,horizonResources:temporary, experiments:{rustMinecraft:true}}),
-      findBuildInstance:()=>({id:'test_instance'}), instancePaths:{root:()=>temporary}, syncHorizonInstance:()=>({skippedJavaMods:2}),
+      horizonCatalog:()=>new Map([['26.3',{horizonExecutable:executable,horizonResources:temporary}]]),
+      findBuildInstance:()=>({id:'test_instance', minecraftVersion:'26.3'}), instancePaths:{root:()=>temporary}, syncHorizonInstance:()=>({skippedJavaMods:2}),
       gameStorage:{root:temporary}, launcherLogs:temporary, path, crypto:require('node:crypto'),
       app:{getPath:()=>temporary}, BrowserWindow:{fromWebContents:()=>null}, LaunchSession,
       GameLogs:class { constructor(){this.secrets=[];} lifecycle(){} redact(value){return value;} write(_,value){return value;} async collect(){} },

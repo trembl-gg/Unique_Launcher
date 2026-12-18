@@ -1,11 +1,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { findHorizonInstallation } = require('../lib/horizon-client');
+const { findHorizonInstallation, resourceVersion } = require('../lib/horizon-client');
 const { COMPACT_MANIFEST, AUDIO_PREFIX } = require('../lib/horizon-resources');
 
 function packageHorizon(output, installation = findHorizonInstallation()) {
-  if (!installation.horizonExecutable || !installation.horizonResources) throw new Error('Не найдена подготовленная установка Horizon. Установите Horizon и подготовьте ресурсы Minecraft 26.3 перед сборкой.');
+  if (!installation.horizonExecutable || !installation.horizonResources) throw new Error('Не найдена подготовленная установка Horizon. Установите Horizon и подготовьте ресурсы Minecraft перед сборкой.');
   const source = path.dirname(installation.horizonExecutable);
   const destination = path.join(output, 'horizon');
   if (!fs.existsSync(path.join(source, 'LICENSE'))) throw new Error('Horizon LICENSE is missing.');
@@ -14,7 +14,9 @@ function packageHorizon(output, installation = findHorizonInstallation()) {
     const file = path.join(source, name);
     if (fs.existsSync(file)) fs.copyFileSync(file, path.join(destination, name));
   }
-  const resources = path.join(destination, 'resources', '26.3');
+  const version = resourceVersion(installation.horizonResources);
+  if (!version) throw new Error('Invalid Horizon resource manifest');
+  const resources = path.join(destination, 'resources', version);
   const sounds = path.join(resources, 'assets', ...AUDIO_PREFIX.split('/').filter(Boolean));
   if (path.resolve(sounds).startsWith(path.resolve(output) + path.sep)) fs.rmSync(sounds, { recursive: true, force: true });
   fs.cpSync(installation.horizonResources, resources, {

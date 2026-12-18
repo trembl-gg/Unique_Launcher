@@ -1,6 +1,6 @@
 {
   "name": "minecraft-launcher",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "UNIQUE LAUNCHER with Microsoft and offline auth, custom builds and Modrinth integration",
   "author": "trembl_gg",
   "main": "main.js",

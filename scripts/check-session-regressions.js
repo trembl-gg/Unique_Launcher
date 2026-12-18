@@ -21,7 +21,7 @@ assert.equal(restart().listSavedAccounts().length, 2);
 let launch;
 const sessions = new Map([['valid', { nickname: 'TestUser' }]]);
 vm.runInNewContext(source.slice(source.indexOf("ipcMain.handle('launch-minecraft'"), source.indexOf('\n});', source.indexOf("ipcMain.handle('launch-minecraft'")) + 4), {
-  ipcMain: { handle: (_, handler) => { launch = handler; } }, activeSessions: sessions, activeLaunches: new Map()
+  installingUpdate: false, ipcMain: { handle: (_, handler) => { launch = handler; } }, activeSessions: sessions, activeLaunches: new Map()
 });
 async function checkLaunchIdentity() {
   for (const user of [undefined, { nickname: 'TestUser', sessionToken: 'expired' }, { nickname: 'Other', sessionToken: 'valid' }]) {

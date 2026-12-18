@@ -135,6 +135,23 @@ fn run() -> Result<(), String> {
                     if channel.as_deref() == Some("get-launch-state") && message["result"]["running"] == true {
                         if let Some(pid) = message["result"]["pid"].as_u64() { game_icons.track(pid as u32, message["result"]["engine"].as_str().unwrap_or("java")); }
                     }
+                    if channel.as_deref() == Some("updates-install") && message["result"]["success"] == true {
+                        if let Some(installer) = message["result"]["installer"].as_str() {
+                            // Spawn outside the backend job, which is terminated when the window closes.
+                            let mut setup = std::process::Command::new(installer);
+                            setup.args(["/S", "/UPDATE"]);
+                            #[cfg(windows)]
+                            {
+                                use std::os::windows::process::CommandExt;
+                                // NSIS requires /D to be the last argument, without quotes even for spaces.
+                                setup.raw_arg(format!("/D={}", root.display()));
+                            }
+                            match setup.spawn() {
+                                Ok(_) => *control = ControlFlow::Exit,
+                                Err(error) => message["result"] = json!({"success": false, "error": error.to_string()}),
+                            }
+                        }
+                    }
                     if channel.as_deref() == Some("get-system-info") {
                         if let Some(result) = message["result"].as_object_mut() {
                             if let Some(hardware) = native::hardware(&window).as_object() { result.extend(hardware.clone()); }

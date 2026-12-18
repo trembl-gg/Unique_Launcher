@@ -41,7 +41,11 @@ pub fn normalize_instance(v: Value, id: String, loader: String, now: String) -> 
             })
             .collect::<String>()
     };
-    let mut out = json!({"id":id.trim(),"name":name,"minecraftVersion":game,"loader":loader,"favorite":v["favorite"]==true,"icon":if valid_icon{icon}else{""},"iconSource":if src.starts_with("https://cdn.modrinth.com/") || src.starts_with("https://cdn-raw.modrinth.com/"){src}else{""},"jvmArguments":args("jvmArguments"),"gameArguments":args("gameArguments"),"source":match text(&v,"source"){s @ ("modrinth"|"server"|"imported")=>s,_=>"custom"},"projectId":text(&v,"projectId"),"modrinthProjectId":text(&v,"modrinthProjectId"),"modrinthSlug":text(&v,"modrinthSlug"),"packName":first(&[text(&v,"packName"),name]),"createdAt":created,"updatedAt":first(&[text(&v,"updatedAt"),created])});
+    let engine = match text(&v, "engine") {
+        "horizon" => "horizon",
+        _ => "java",
+    };
+    let mut out = json!({"engine":engine,"id":id.trim(),"name":name,"minecraftVersion":game,"loader":loader,"favorite":v["favorite"]==true,"icon":if valid_icon{icon}else{""},"iconSource":if src.starts_with("https://cdn.modrinth.com/") || src.starts_with("https://cdn-raw.modrinth.com/"){src}else{""},"jvmArguments":args("jvmArguments"),"gameArguments":args("gameArguments"),"source":match text(&v,"source"){s @ ("modrinth"|"server"|"imported")=>s,_=>"custom"},"projectId":text(&v,"projectId"),"modrinthProjectId":text(&v,"modrinthProjectId"),"modrinthSlug":text(&v,"modrinthSlug"),"packName":first(&[text(&v,"packName"),name]),"createdAt":created,"updatedAt":first(&[text(&v,"updatedAt"),created])});
     loader_versions(&v, &mut out);
     out
 }

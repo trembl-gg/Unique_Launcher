@@ -60,6 +60,7 @@ contextBridge.exposeInMainWorld('api', {
   copyText: (text) => ipcRenderer.invoke('clipboard-write', text),
   getSettings: (payload) => ipcRenderer.invoke('get-settings', payload),
   saveSettings: (payload) => ipcRenderer.invoke('save-settings', payload),
+  getGameVersions: payload => ipcRenderer.invoke('game-versions', payload),
   getSystemInfo: () => ipcRenderer.invoke('get-system-info'),
   onGameCrashed: callback => ipcRenderer.on('game-crashed', (_event, data) => callback(data)),
   getGameStorage: () => ipcRenderer.invoke('game-storage-info'),

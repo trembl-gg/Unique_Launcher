@@ -54,6 +54,11 @@ async function check() {
   try {
     const startedOrExited = await Promise.race([started, exited.then(() => { throw new Error('Backend exited before readiness: ' + errors); })]);
     assert(startedOrExited.handlers > 60);
+    const client = path.join(profile, 'roaming/horizon-launcher/versions/test');
+    const resources = path.join(client, '.local/horizon-client/1.21.1');
+    fs.mkdirSync(resources, { recursive: true });
+    fs.writeFileSync(path.join(client, 'horizon-client.exe'), 'fixture');
+    fs.writeFileSync(path.join(resources, 'horizon-resources.json'), '{"minecraft":"1.21.1"}');
     const settings = await invoke('get-settings');
     assert.equal(typeof settings.language, 'string');
     for (const language of ['ru', 'en', 'es']) {
@@ -69,6 +74,19 @@ async function check() {
     assert.deepEqual(accounts.accounts, []);
     const guest = await invoke('auth-guest', { nickname: 'RustSmoke' });
     assert.equal(guest.success, true);
+    const versions = await invoke('game-versions', { nickname: 'RustSmoke' });
+    assert(versions.rustVersions.includes('1.21.1'));
+    assert(versions.supportedVersions.includes('1.20.1'));
+    console.log('Minecraft versions:', versions.supportedVersions.length, 'snapshots:', versions.snapshotVersions.length, 'offline:', versions.offline);
+    const payload = { nickname: 'RustSmoke', engine: 'horizon', minecraftVersion: '1.21.1' };
+    const rust = await invoke('build-instance-create', payload);
+    assert.equal(rust.instance.engine, 'horizon');
+    assert.equal(rust.instance.loader, 'vanilla');
+    assert.equal((await invoke('build-instance-create', { ...payload, minecraftVersion: 'missing' })).success, false);
+    const java = await invoke('build-instance-create', { ...payload, engine: 'java' });
+    assert.equal(java.instance.engine, 'java');
+    assert.equal(java.instances.find(item => item.id === rust.instance.id).engine, 'horizon');
+    assert.notEqual(java.instance.id, rust.instance.id);
     const session = await invoke('auth-current-session');
     assert.equal(session.user.nickname, 'RustSmoke');
     await assert.rejects(invoke('unknown-smoke-channel'), /Unknown backend channel/);

@@ -186,7 +186,7 @@ const currentVersion = require('../package.json').version;
     });
     await page.locator('[data-section="main"]:visible').first().click();
 
-    await page.locator('#launch-horizon').waitFor({state:'visible'});
+    assert.equal(await page.locator('.game-launch-buttons button').count(), 1);
     for (const section of ['library', 'settings', 'profile', 'main']) {
       await page.locator(section === 'profile' ? '#active-user' : '[data-section="'+section+'"]:visible').first().click();
       if (section === 'settings') {
@@ -208,6 +208,14 @@ const currentVersion = require('../package.json').version;
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.screenshot({ path: `.tools/qa-instance-create-${width}.png` });
     }
+    await page.waitForFunction(() => !document.getElementById('refresh-versions').disabled);
+    await page.evaluate(() => { systemInfo.rustVersions = ['26.3', '1.21.1']; });
+    const javaVersion = await page.inputValue('#instance-version');
+    await page.click('#engine-picker [data-engine="horizon"]');
+    assert.deepEqual(await page.locator('#instance-version option').allTextContents(), ['26.3', '1.21.1']);
+    assert(await page.locator('#instance-loader').locator('..').isHidden());
+    await page.click('#engine-picker [data-engine="java"]');
+    assert.equal(await page.inputValue('#instance-version'), javaVersion);
     await page.evaluate(async () => {
       const original = window.api.createBuildInstance;
       let calls = 0, finish;
@@ -243,6 +251,11 @@ const currentVersion = require('../package.json').version;
     await page.locator('#instance-editor-form button[type="submit"]').click();
     await page.locator('#instance-editor').waitFor({state:'hidden'});
     assert((await page.locator('#instance-list').textContent()).includes('QA Renamed'));
+    await page.click('#engine-filter [data-engine="horizon"]');
+    assert.equal(await page.locator('.instance-card').count(), 0);
+    await page.click('#engine-filter [data-engine="java"]');
+    assert.equal(await page.locator('.instance-card').count(), 1);
+    await page.click('#engine-filter [data-engine="all"]');
     await page.fill('#instance-search','no matches');
     assert((await page.locator('#instance-list').textContent()).includes('ничего не найдено'));
     await page.fill('#instance-search','QA Renamed');
@@ -381,7 +394,7 @@ const currentVersion = require('../package.json').version;
       await page.setViewportSize({width,height:width === 1120 ? 720 : 800});
       await page.locator('[data-section="main"]:visible').first().click();
       assert.equal(await page.locator('#launch-instance-name').textContent(),'QA Renamed');
-      assert.deepEqual(await page.locator('#server-info .instance-version-tag').allTextContents(), ['Fabric', 'Minecraft 1.20.1']);
+      assert.deepEqual(await page.locator('#server-info .instance-version-tag').allTextContents(), ['Java · Fabric', 'Minecraft 1.20.1']);
       const homeLayout = await page.evaluate(() => {
         const hero = document.querySelector('#wallpaper-preview').getBoundingClientRect();
         const tabs = document.querySelector('.instance-home-tabs').getBoundingClientRect();
@@ -457,25 +470,14 @@ const currentVersion = require('../package.json').version;
       await page.waitForFunction(()=>document.querySelector('#launcher-screen').dataset.activeSection==='mods');
       await page.locator('[data-section="settings"]:visible').first().click();
       await page.click('[data-settings-tab="experiments"]');
-      await page.uncheck('#rust-minecraft');
-      await page.waitForFunction(()=>document.getElementById('launch-horizon').classList.contains('hidden'));
-      await page.check('#rust-minecraft');
-      await page.waitForFunction(()=>!document.getElementById('launch-horizon').classList.contains('hidden'));
+      for (const enabled of [false, true]) {
+        await page.locator('#rust-minecraft').setChecked(enabled);
+        await page.waitForFunction(value => currentSettings.experiments.rustMinecraft === value, enabled);
+        assert.equal(await page.locator('#launch-button').textContent(), 'Играть');
+      }
       await page.locator('[data-section="main"]:visible').first().click();
-      assert(await page.locator('#launch-horizon').isVisible());
-      const javaBox = await page.locator('#launch-button').boundingBox();
-      const rustBox = await page.locator('#launch-horizon').boundingBox();
-      assert(Math.abs(javaBox.y-rustBox.y)<5);
-      assert(javaBox.x+javaBox.width<=rustBox.x);
+      assert.equal(await page.locator('.game-launch-buttons button:visible').count(), 1);
       await page.screenshot({path:'.tools/qa-rust-buttons-'+width+'.png'});
-      await page.click('#launch-horizon');
-      await page.waitForFunction(()=>document.querySelector('#horizon-status').textContent.includes('Microsoft'));
-      assert(await page.locator('#launch-horizon').isEnabled());
-      await page.screenshot({path:'.tools/qa-horizon-'+width+'.png'});
-      await page.locator('[data-section="settings"]:visible').first().click();
-      await page.click('[data-settings-tab="experiments"]');
-      await page.uncheck('#rust-minecraft');
-      await page.waitForFunction(()=>document.getElementById('launch-horizon').classList.contains('hidden'));
       await page.locator('#rail-open-library').click();
       assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
       await page.screenshot({path:'.tools/qa-library-'+width+'.png'});
@@ -528,8 +530,8 @@ const currentVersion = require('../package.json').version;
       if (launchLog.textContent !== before) throw Error('Hidden log should not allocate new DOM rows');
       window.__uniqueDispatch({ type: 'event', channel: 'window-visibility', data: true });
     });
-    await page.waitForFunction(() => launchLog.textContent.includes('599: '));
     await page.locator('[data-section="main"]:visible').first().click();
+    await page.waitForFunction(() => launchLog.textContent.includes('599: '));
     await page.click('#clear-log');
     assert.equal(await page.locator('#player-preview-canvas').evaluate(canvas => canvas.width * canvas.height), 0, 'hidden profile releases its canvas');
     await page.locator('#active-user').click();

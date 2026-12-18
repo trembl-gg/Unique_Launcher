@@ -1,6 +1,15 @@
 // Canonical UI text only. Usernames, instance/mod titles and logs are not translated.
 window.extraTranslations ||= {};
 for (const [ru, en, es] of [
+  ["Обновить лаунчер", "Update launcher", "Actualizar lanzador"],
+  ["Все сборки", "All instances", "Todas las instancias"],
+  ["Обновить версии", "Refresh versions", "Actualizar versiones"],
+  ["После обновления лаунчер перезапустится.", "The launcher will restart after updating.", "El lanzador se reiniciará tras la actualización."],
+  ["Скачивание и проверка обновления…", "Downloading and verifying update…", "Descargando y verificando la actualización…"],
+  ["Показаны установленные версии Horizon. Моды Java не поддерживаются.", "Installed Horizon versions. Java mods are unsupported.", "Versiones instaladas de Horizon. Los mods de Java no son compatibles."],
+  ["Укажите клиент и ресурсы Horizon в настройках.", "Select the Horizon client and resources in Settings.", "Selecciona el cliente Horizon y los recursos en Ajustes."],
+  ["Для Rust нужен Microsoft-аккаунт с Java Edition. Список версий зависит от установленных клиентов Horizon и подготовленных ресурсов. Для запуска создайте отдельную Rust-сборку. Моды Java не поддерживаются.", "Rust requires a Microsoft account with Java Edition. Available versions depend on installed Horizon clients and prepared resources. Create a separate Rust instance to play. Java mods are unsupported.", "Rust requiere una cuenta Microsoft con Java Edition. Las versiones dependen de los clientes Horizon instalados y sus recursos. Crea una instancia de Rust para jugar. Los mods de Java no son compatibles."],
+
   ['Скачать моды', 'Download mods', 'Descargar mods'],
   ['Скачать текстуры', 'Download resource packs', 'Descargar texturas'],
   ['Скачать шейдеры', 'Download shaders', 'Descargar shaders'],
@@ -51,7 +60,7 @@ for (const [ru, en, es] of [
   ['Порт Spotify занят. Завершите другую привязку или перезапустите лаунчер.', 'The Spotify callback port is busy. Finish the other connection or restart the launcher.', 'El puerto de Spotify está ocupado. Finaliza la otra conexión o reinicia el launcher.'],
   ['Играть (RUST)', 'Play (RUST)', 'Jugar (RUST)'],
   ['RUST-версия Minecraft · Horizon', 'Minecraft RUST version · Horizon', 'Versión RUST de Minecraft · Horizon'],
-  ['Добавляет кнопку «Играть (RUST)» на главную. Запускает выбранную сборку в Horizon с совместимым содержимым; Java-оригинал сохраняется.', 'Adds Play (RUST) to Home. Starts the selected instance in Horizon with compatible content; the Java original is preserved.', 'Añade Jugar (RUST) al inicio. Abre la instancia seleccionada en Horizon con contenido compatible; conserva el original Java.'],
+  ['Разрешает создание и запуск сборок Horizon. Только для них кнопка запуска называется «Играть (RUST)».', 'Enables creating and launching Horizon instances. Only these instances show Play (RUST).', 'Permite crear e iniciar instancias de Horizon. Solo estas instancias muestran Jugar (RUST).'],
   ['Экспериментальный клиент для Minecraft 26.3. Нужны Microsoft-аккаунт с Java Edition, horizon-client.exe и подготовленные ресурсы. Java-моды не поддерживаются. Для выбранной сборки создаётся отдельная Rust-копия миров, настроек и ресурс-паков. Java-моды и Java-шейдеры не запускаются; поддерживаются нативные моды в horizon-mods.', 'Experimental Minecraft 26.3 client. Requires a Microsoft account with Java Edition, horizon-client.exe and prepared resources. Each instance has a separate Rust copy of worlds, settings and resource packs. Java mods and Java shaders do not run; native mods in horizon-mods are supported.', 'Cliente experimental de Minecraft 26.3. Requiere una cuenta Microsoft con Java Edition, horizon-client.exe y recursos preparados. Cada instancia tiene una copia Rust separada de mundos, ajustes y recursos. No ejecuta mods ni shaders Java; admite mods nativos en horizon-mods.'],
   ['Содержимое', 'Content', 'Contenido'], ['Файлы', 'Files', 'Archivos'], ['Логи', 'Logs', 'Registros'],
   ['Папка логов', 'Logs folder', 'Carpeta de registros'],
