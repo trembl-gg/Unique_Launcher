@@ -83,7 +83,7 @@ class AmbientBackground {
       if (hidden()) return;
       const reduced = document.body.classList.contains('reduce-motion');
       if (!reduced) frame = requestAnimationFrame(tick);
-      if (!reduced && time - lastFrame < 33) return;
+      if (!reduced && time - lastFrame < (document.body.classList.contains('economy') ? 66 : 33)) return;
       lastFrame = time;
       const light = document.body.dataset?.theme === 'light';
       const sky = skyColors();
@@ -109,18 +109,22 @@ class AmbientBackground {
           ctx.globalCompositeOperation = 'source-over';
         }
       }
-      for (const star of stars) {
+      const color = light ? sky.join(',') : sky.map(value => Math.round(value * .3 + 255 * .7)).join(',');
+      ctx.fillStyle = 'rgb(' + color + ')';
+      const visible = Math.round(stars.length * (Number(document.body.dataset.stars) || 100) / 100);
+      for (let i = 0; i < visible; i++) {
+        const star = stars[i];
         const alpha = .34 + star.depth * .32 + (reduced ? 0 : Math.sin(time * (.001 + star.depth * .001) + star.phase) * .23);
-        const color = light ? sky.join(',') : sky.map(value => Math.round(value * .3 + 255 * .7)).join(',');
         const travel = reduced ? 0 : time * (.0018 + star.depth * .0035);
         const x = (star.x + travel) % width, y = (star.y + travel * .24) % height;
-        ctx.fillStyle = `rgba(${color},${alpha})`;
+        ctx.globalAlpha = alpha;
         ctx.fillRect(x, y, star.size, star.size);
         if (star.size > 1.5 && !light) {
-          ctx.fillStyle = `rgba(${color},${alpha * .12})`;
+          ctx.globalAlpha = alpha * .12;
           ctx.fillRect(x - 1, y - 1, star.size + 2, star.size + 2);
         }
       }
+      ctx.globalAlpha = 1;
       if (!reduced && !light) {
         const cycle = Math.floor(time / 12000), progress = (time % 12000 - 8500) / 1400;
         if (progress >= 0 && progress <= 1) {
@@ -147,7 +151,7 @@ class AmbientBackground {
     };
     const onResize = () => { if (!hidden()) resize(); invalidate(); };
     const observer = new MutationObserver(invalidate);
-    observer.observe(document.body, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-accent', 'data-star-background'] });
+    observer.observe(document.body, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-accent', 'data-star-background', 'data-wallpaper-engine'] });
     window.addEventListener('resize', onResize);
     document.addEventListener('visibilitychange', invalidate);
     this.cleanup = () => {

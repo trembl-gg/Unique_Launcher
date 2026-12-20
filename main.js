@@ -7,6 +7,7 @@ const childProcess = require('child_process');
 const { LaunchSession } = require('./lib/launch-session');
 const { prepareHorizonLaunch, startHorizon, horizonCatalog } = require('./lib/horizon-client');
 const { sendAuthCallback, sendMicrosoftStart } = require('./lib/auth-callback');
+const { checkBuild } = require('./lib/build-check');
 const { ensureHorizonResources } = require('./lib/horizon-resources');
 const { syncHorizonInstance } = require('./lib/horizon-instance');
 const { GameLogs } = require('./lib/game-logs');
@@ -38,11 +39,6 @@ let launcher;
 function getMinecraftLauncher() {
   if (!launcher) {
     launcher = require('minecraft-launcher-core');
-    // MCLC forwards stderr as EventEmitter errors, even during late pipe teardown.
-    launcher.event?.on('error', () => {});
-    require('./lib/legacy-download-progress').observeLegacyDownloads(require('request'), data => {
-      BrowserWindow.getAllWindows().forEach(window => window.webContents.send('download-progress', data));
-    });
   }
   return launcher;
 }
@@ -3181,7 +3177,7 @@ async function ensureSelectedLoaderVersion(root, settings) {
       fs,
       path,
       os,
-      launcher: getMinecraftLauncher(),
+      MOJANG_VERSION_MANIFEST_URL,
       getJson,
       getText,
       downloadFile,
@@ -3492,7 +3488,7 @@ async function completeMicrosoftLogin(flowId) {
 async function getSessionMinecraftAuth(sessionToken, fallbackNickname) {
   const session = activeSessions.get(sessionToken);
   if (!session?.minecraftAuth) {
-    return getMinecraftLauncher().authenticator.getAuth(fallbackNickname);
+    return getMinecraftLauncher().Authenticator.getAuth(fallbackNickname);
   }
 
   if (session.minecraftAuth.expiresAt && Date.now() > Number(session.minecraftAuth.expiresAt)) {
@@ -3511,7 +3507,7 @@ async function getSessionMinecraftAuth(sessionToken, fallbackNickname) {
     }
   }
 
-  return session.minecraftAuth;
+  return { ...session.minecraftAuth, meta: { ...session.minecraftAuth.meta, type: 'msa' } };
 }
 
 async function verifyRemoteSession(nickname, sessionToken) {
@@ -4718,6 +4714,24 @@ ipcMain.handle('get-asset-preview', async (event, filePath) => {
     return { success: false, error: err.message };
   }
 });
+// Minecraft 26.3 index 34, minecraft/sounds/random/click.ogg. Keep the
+// optional sound in the game's normal object cache, outside the installer.
+let clickSound;
+ipcMain.handle('minecraft-click', async () => {
+  clickSound ??= (async () => {
+    const hash = '3455ca942556c7d5eac7dd5e458e7fb3bad564c9';
+    const file = path.join(gameStorage.root, 'assets', 'objects', '34', hash);
+    const valid = () => fs.existsSync(file) && fs.statSync(file).size === 5468 && hashFile(file, 'sha1') === hash;
+    if (!valid()) {
+      await transferFile('https://resources.download.minecraft.net/34/' + hash, file, undefined,
+        { size: 5468, hashes: { sha1: hash } });
+    }
+    if (!valid()) throw Error('Invalid click sound');
+    return (await fs.promises.readFile(file)).toString('base64');
+  })().catch(() => { clickSound = null; return null; });
+  return clickSound;
+});
+
 const wallpaperMedia = new WallpaperMedia();
 ipcMain.handle('wallpaper-media', async (_, payload = {}) => {
   try {
@@ -4876,6 +4890,22 @@ ipcMain.handle('spotify-now-playing', async (event, payload = {}) => {
   }
 });
 
+// Read-only checks must not assign a legacy folder or initialize a new instance.
+registerHandler('check-build', async (_, payload) => {
+  const session = activeSessions.get(payload?.sessionToken);
+  if (!session) throw new Error('Invalid session');
+  const instance = findBuildInstance(session.nickname, payload.instanceId);
+  if (!instance) throw new Error('Unknown instance');
+  return checkBuild({
+    instance, settings: getSettings(session.nickname), session,
+    root: instancePaths.root(session.nickname, instance.id),
+    cacheRoot: path.join(gameStorage.root, 'horizon', 'resources'),
+    resolveJava: resolveJava17,
+    manifestUrl: MOJANG_VERSION_MANIFEST_URL,
+    getJson: url => requestJson('GET', url, { timeoutMs: 4000 })
+  });
+});
+
 ipcMain.handle('launch-horizon', async (event, payload = {}) => {
   if (installingUpdate) return { success: false, error: 'Идёт обновление лаунчера.' };
   if (activeLaunches.size) return { success: false, error: 'Сначала закройте запущенную игру.' };
@@ -5018,7 +5048,6 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
   try {
     ensureDir(root);
     launchState.setStage('version-and-instance');
-    const repairedAssets = removeEmptyAssetObjects(root);
     const customLaunch = instanceLaunchOptions(selectedInstance);
     const versionProfile = await getVersionProfile(settings.minecraftVersion || '1.20.1');
     launchState.checkpoint();
@@ -5088,12 +5117,24 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
     if (auth?.access_token) gameLogs.secrets.push(auth.access_token);
     launchState.checkpoint();
 
-    const launcher = getMinecraftLauncher();
-    detachLauncher = gameLogs.listenToLauncher(launcher.event);
+    const { loggingOptions, prepareAssetIndex, verifyAssets, createClient } = require('./lib/minecraft-runtime');
+    const assetIndex = await prepareAssetIndex(root, versionMetadata, loader?.id, downloadFile);
+    launchState.checkpoint();
+    const launcher = createClient(getMinecraftLauncher().Client, () => verifyAssets(
+      root, assetIndex, downloadFile, () => launchState.checkpoint(),
+      percent => event.sender.send('launch-progress', { stage: 'assets', name: 'Проверка ресурсов', percent })
+    ));
+    detachLauncher = gameLogs.listenToLauncher(launcher);
 
     const options = {
       authorization: auth,
-      clientPackage: null,
+      overrides: {
+        detached: false,
+        assetIndex,
+        versionJson: path.join(root, 'versions', versionMetadata.id, versionMetadata.id + '.json'),
+        ...loggingOptions(versionMetadata, [...(loader?.jvmArgs || []), ...customLaunch.jvm])
+      },
+      customLaunchArgs: customLaunch.game,
       root,
       os: getOsName(),
       version: {
@@ -5103,8 +5144,8 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
       },
       javaPath: java.path,
       memory: {
-        min: String(settings.memory.min),
-        max: String(settings.memory.max)
+        min: Number(settings.memory.min),
+        max: Number(settings.memory.max)
       },
       customArgs: mergeJvmArguments([
         '-XX:+UseG1GC',
@@ -5131,30 +5172,17 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
       };
     }
 
-    const originalSpawn = childProcess.spawn;
-    childProcess.spawn = (...spawnArgs) => {
-      // Helper processes (image conversion, Java probes, downloads) are not Minecraft.
-      if (path.resolve(String(spawnArgs[0])).toLowerCase() !== path.resolve(options.javaPath).toLowerCase()
-          || !Array.isArray(spawnArgs[1]) || !spawnArgs[1].includes('--gameDir')) return originalSpawn(...spawnArgs);
-      launchState.checkpoint();
-      spawnArgs[2] = { ...(spawnArgs[2] || {}), cwd: root, windowsHide: true };
-      spawnArgs[1] = [...spawnArgs[1], ...customLaunch.game];
-      const minecraftProcess = originalSpawn(...spawnArgs);
+    launchState.setStage('game-download-and-start');
+    launcher.once('arguments', () => launchState.checkpoint());
+    const minecraftProcess = await launcher.launch(options);
+    if (minecraftProcess) {
       launchState.attach(minecraftProcess);
       event.sender.send('launch-started', { pid: minecraftProcess.pid || null });
       if (launchState.hideLauncherDuringGame && launchState.window && !launchState.window.isDestroyed()) {
         launchState.window.hide();
       }
-      return minecraftProcess;
-    };
-
-    try {
-      launchState.setStage('game-download-and-start');
-      await launcher.core(options);
-      launchState.checkpoint();
-    } finally {
-      childProcess.spawn = originalSpawn;
     }
+    launchState.checkpoint();
 
     if (!launchState.finished && launchState.process) startPlayingDiscordRpc(user, { ...settings, server: launchServer });
 
@@ -5181,7 +5209,6 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
       modLoader: settings.modLoader,
       java,
       maxFps,
-      repairedAssets,
       running: !launchState.finished && Boolean(launchState.process),
       pid: launchState.process?.pid || null
     };

@@ -1,6 +1,36 @@
 const authScreen = document.getElementById('auth-screen');
 document.addEventListener('contextmenu', event => {
-  if (!event.target.closest?.('#launch-log')) event.preventDefault();
+  event.preventDefault();
+  const menu = document.getElementById('log-menu');
+  if (menu.matches(':popover-open')) menu.hidePopover();
+  if (!event.target.closest?.('#launch-log') || !launchLog.textContent) return;
+  const selection = window.getSelection();
+  const selected = selection && launchLog.contains(selection.anchorNode) && launchLog.contains(selection.focusNode)
+    ? selection.toString() : '';
+  const copy = menu.querySelector('#log-copy-selection');
+  copy.disabled = !selected;
+  copy.onclick = () => { menu.hidePopover(); void window.api.copyText(selected); };
+  menu.showPopover();
+  const rect = launchLog.getBoundingClientRect();
+  const x = event.clientX || rect.left + 12;
+  const y = event.clientY || rect.top + 12;
+  menu.style.left = Math.max(6, Math.min(x, innerWidth - menu.offsetWidth - 6)) + 'px';
+  menu.style.top = Math.max(6, Math.min(y, innerHeight - menu.offsetHeight - 6)) + 'px';
+});
+document.getElementById('log-copy-all').onclick = () => {
+  document.getElementById('log-menu').hidePopover();
+  void window.api.copyText(launchLog.textContent);
+};
+document.getElementById('log-select-all').onclick = () => {
+  document.getElementById('log-menu').hidePopover();
+  const range = document.createRange();
+  range.selectNodeContents(launchLog);
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+};
+document.addEventListener('keydown', event => {
+  if (event.ctrlKey && ['KeyP','KeyS'].includes(event.code)) event.preventDefault();
 });
 const launcherScreen = document.getElementById('launcher-screen');
 const loginForm = document.getElementById('login-form');
@@ -33,6 +63,7 @@ const systemMemory = document.getElementById('system-memory');
 const wallpaperPreview = document.getElementById('wallpaper-preview');
 const wallpaperName = document.getElementById('wallpaper-name');
 const versionLabel = document.getElementById('version-label');
+const checkButton = document.getElementById('check-build');
 const launchButton = document.getElementById('launch-button');
 const profileStatus = document.getElementById('profile-status');
 const profileMessage = document.getElementById('profile-message');
@@ -319,6 +350,7 @@ function closeCustomSelects(except = null) {
   document.querySelectorAll('.custom-select.is-open').forEach((wrapper) => {
     if (wrapper !== except) {
       wrapper.classList.remove('is-open');
+      wrapper.querySelector('.custom-select-menu')?.replaceChildren();
       wrapper.querySelector('.custom-select-button')?.setAttribute('aria-expanded', 'false');
     }
   });
@@ -345,9 +377,11 @@ function syncCustomSelect(select) {
   if (select.id === 'account-switch') renderAccountOption(state.value, select.options[select.selectedIndex]);
   state.button.disabled = select.disabled;
   state.wrapper.classList.toggle('is-disabled', select.disabled);
-  state.menu.textContent = '';
-
-  Array.from(select.options).forEach((option) => {
+  // A snapshot catalogue can contain hundreds of entries. Materialize
+  // option buttons only while this particular menu is open.
+  if (!state.wrapper.classList.contains('is-open')) return;
+  const items = document.createDocumentFragment();
+  for (const option of select.options) {
     const item = document.createElement('button');
     item.type = 'button';
     item.className = 'custom-select-option';
@@ -358,16 +392,9 @@ function syncCustomSelect(select) {
     item.textContent = option.textContent || option.value;
     if (select.id === 'account-switch') renderAccountOption(item, option);
     item.disabled = option.disabled;
-    item.addEventListener('click', () => {
-      if (option.disabled) return;
-      select.value = option.value;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-      closeCustomSelects();
-      syncCustomSelect(select);
-      state.button.focus();
-    });
-    state.menu.appendChild(item);
-  });
+    items.appendChild(item);
+  }
+  state.menu.replaceChildren(items);
 }
 
 function openCustomSelect(select) {
@@ -381,6 +408,7 @@ function openCustomSelect(select) {
 
   state.wrapper.classList.remove('opens-up');
   if (open) {
+    syncCustomSelect(select);
     requestAnimationFrame(() => {
       const buttonRect = state.button.getBoundingClientRect();
       const menuHeight = Math.min(state.menu.scrollHeight || 0, 230);
@@ -397,7 +425,7 @@ function openCustomSelect(select) {
 }
 
 function enhanceCustomSelect(select) {
-  if (!select || customSelects.has(select)) return;
+  if (!select || select.dataset.sceneProperty || customSelects.has(select)) return;
 
   const wrapper = document.createElement('div');
   wrapper.className = 'custom-select';
@@ -442,6 +470,14 @@ function enhanceCustomSelect(select) {
       event.preventDefault();
       openCustomSelect(select);
     }
+  });
+  menu.addEventListener('click', event => {
+    const item = event.target.closest('.custom-select-option');
+    if (!item || item.disabled || select.disabled) return;
+    select.value = item.dataset.value;
+    closeCustomSelects();
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    state.button.focus();
   });
   menu.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
@@ -534,13 +570,14 @@ function animatePanel(panel, axis = 'y') {
 }
 
 // Native dialog supplies focus trapping and Escape; content is always plain text.
-function showActionDialog({ title, message, confirmText = 'Удалить', danger = false, notice = false }) {
+function showActionDialog({ title, message, confirmText = 'Удалить', danger = false, notice = false, rows = [] }) {
   const dialog = document.getElementById('action-dialog');
   if (dialog.open) return Promise.resolve(false);
   closeCustomSelects();
   const previousFocus = document.activeElement;
   dialog.querySelector('#action-dialog-title').textContent = localizer.value(title, {}, 'text');
   dialog.querySelector('#action-dialog-message').textContent = localizer.value(message, {}, 'text');
+  dialog.querySelector('#build-check-results').replaceChildren(...rows);
   const confirm = dialog.querySelector('#action-dialog-confirm');
   confirm.textContent = localizer.value(confirmText, {}, 'text');
   confirm.classList.toggle('danger', danger);
@@ -2198,7 +2235,9 @@ function updateWallpaperPlayback() {
   void updateWallpaperImage();
   const reduced = document.body.classList.contains('reduce-motion');
   document.querySelectorAll('.wallpaper-video').forEach(video => {
-    const visible = !launcherHidden() && video.checkVisibility();
+    const visible = !launcherHidden() && !launchActive && video.checkVisibility();
+    video.volume = launcherSound.videoVolume.valueAsNumber / 100;
+    video.muted = !visible || reduced || launcherSound.videoMuted.checked || video.parentElement !== wallpaperPreview;
     if (reduced && video.readyState >= 2 && !video.poster) {
       const still = document.createElement('canvas');
       const scale = Math.min(1, 640 / video.videoWidth, 360 / video.videoHeight);
@@ -2220,7 +2259,9 @@ function updateWallpaperPlayback() {
     if (visible) {
       if (!video.hasAttribute('src')) { video.src = video.dataset.mediaSrc; video.load(); }
       if (reduced) video.pause();
-      else void video.play().catch(() => {});
+      else if (video.paused) void video.play().catch(() => {
+        if (!video.muted && video.hasAttribute('src')) { video.muted = true; void video.play().catch(() => {}); }
+      });
     } else if (video.hasAttribute('src')) {
       video.pause(); video.removeAttribute('src'); video.load();
     }
@@ -2235,6 +2276,7 @@ document.addEventListener('visibilitychange', () => {
 async function setWallpaperPreview(filePath) {
   const request = ++wallpaperRequest;
   wallpaperMedia = wallpaperStill = null;
+  document.getElementById('video-sound').hidden = true;
   wallpaperPreview.style.removeProperty('--wallpaper');
   wallpaperPreview.classList.remove('has-wallpaper');
   document.querySelectorAll('.wallpaper-video').forEach(video => { video.pause(); video.removeAttribute('src'); video.load(); video.remove(); });
@@ -2247,6 +2289,7 @@ async function setWallpaperPreview(filePath) {
   const source = result.url || result.preview;
   if (result.success && source) {
     wallpaperMedia = { source, video: result.video };
+    document.getElementById('video-sound').hidden = !result.video;
     const position = currentSettings?.wallpaperPosition || { x: 50, y: 50 };
     wallpaperPreview.style.setProperty('--wallpaper-position', `${position.x ?? 50}% ${position.y ?? 50}%`);
     for (const target of [wallpaperPreview, fields.wallpaperCrop].filter(Boolean)) {
@@ -2292,6 +2335,10 @@ function applyAppearance(appearanceOverride = null) {
   const luminance = channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
   document.body.style.setProperty('--accent-text', luminance > .179 ? '#000000' : '#ffffff');
   document.body.dataset.theme = appearance.newYear ? 'winter' : theme;
+  for (const preset of palettes) {
+    const active = preset.dataset.theme === document.body.dataset.theme && preset.dataset.color === '#' + hex.toLowerCase();
+    preset.setAttribute('aria-pressed', String(active));
+  }
   document.body.dataset.snowSpeed = String(appearance.snowSpeed ?? 100);
   document.getElementById('snow-speed-value').textContent = document.body.dataset.snowSpeed + '%';
   document.body.dataset.starBackground = String(appearance.starBackground === true);
@@ -2317,6 +2364,72 @@ function applyAppearance(appearanceOverride = null) {
     if (launcherScreen.dataset.activeSection === 'profile' && !launcherHidden()) void refreshProfilePreviews();
   }
   updateWallpaperPlayback();
+}
+
+function syncRange(input) {
+  const span = Number(input.max) - Number(input.min);
+  const fraction = span > 0 ? (input.valueAsNumber - Number(input.min)) / span : 0;
+  input.parentElement.style.setProperty('--position', String(fraction));
+}
+
+for (const input of document.querySelectorAll('.setting-range input')) {
+  input.addEventListener('input', () => syncRange(input));
+  syncRange(input);
+}
+
+const personalControls = [...document.querySelectorAll('[data-personal]')];
+const palettes = [...document.querySelectorAll('#palette-picker button')];
+
+function readDetails() {
+  return Object.fromEntries(personalControls.map(input => [input.dataset.personal,
+    input.type === 'checkbox' ? input.checked : input.type === 'range' ? input.valueAsNumber : input.value]));
+}
+
+function previewDetails() {
+  const values = readDetails();
+  const body = document.body;
+  body.style.setProperty('--radius', values.radius + 'px');
+  body.style.setProperty('--cover-height', values.banner + 'px');
+  body.style.setProperty('--log-size', values.logSize + 'px');
+  body.dataset.font = values.font;
+  body.dataset.stars = String(values.stars);
+  body.classList.toggle('compact-cards', values.compact);
+  body.classList.toggle('pill-buttons', values.pill);
+  body.classList.toggle('economy', values.economy);
+  for (const input of personalControls) {
+    if (input.type !== 'range') continue;
+    input.closest('label').querySelector('output').value = input.value + (input.dataset.personal === 'stars' ? '%' : ' px');
+    syncRange(input);
+  }
+}
+
+function populateDetails(settings = {}) {
+  for (const input of personalControls) {
+    const value = settings[input.dataset.personal];
+    if (input.type === 'checkbox') input.checked = value === true;
+    else if (input.type === 'range') input.value = value ?? input.defaultValue;
+    else { input.value = value ?? input.options[0].value; syncCustomSelect(input); }
+  }
+  previewDetails();
+}
+
+for (const input of personalControls) {
+  input.addEventListener('input', previewDetails);
+  input.addEventListener('change', () => { previewDetails(); void saveSettings({ personalization: readDetails() }); });
+}
+document.getElementById('reset-details').addEventListener('click', () => {
+  populateDetails({ economy: readDetails().economy });
+  void saveSettings({ personalization: readDetails() });
+});
+for (const preset of palettes) {
+  preset.style.setProperty('--swatch', preset.dataset.color);
+  preset.addEventListener('click', () => {
+    fields.seasonTheme.value = 'normal';
+    fields.appearanceTheme.value = preset.dataset.theme;
+    fields.accentColor.value = preset.dataset.color;
+    applyAppearance(getAppearanceFromFields());
+    void saveSettings();
+  });
 }
 
 function applySettingsToUi() {
@@ -2347,6 +2460,7 @@ function applySettingsToUi() {
   if (fields.appearanceTheme) fields.appearanceTheme.value = currentSettings.appearance?.theme || 'cosmic';
   if (fields.language) fields.language.value = currentSettings.language || 'ru';
   applyLanguage(currentSettings.language || 'ru');
+  refreshCreatorAdvice();
   if (fields.accentColor) {
     const acc = String(currentSettings.appearance?.accent || '');
     if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(acc)) {
@@ -2368,7 +2482,11 @@ function applySettingsToUi() {
   document.getElementById('wallpaper-crop-controls')?.classList.toggle('hidden', !currentSettings.wallpaper);
   fields.skinName.textContent = currentSettings.skin ? shortPath(currentSettings.skin) : 'не выбран';
   fields.capeName.textContent = currentSettings.cape ? shortPath(currentSettings.cape) : 'не выбран';
+  launcherSound.configure(currentSettings.sound);
   applyAppearance();
+  populateDetails(currentSettings.personalization);
+  wallpaperEngine.configure(currentSettings.wallpaperEngine);
+  document.querySelectorAll('.setting-range input').forEach(syncRange);
   document.getElementById('spotify-theme').checked = Boolean(currentSettings.experiments?.spotifyTheme);
   document.getElementById('rust-minecraft').checked = Boolean(currentSettings.experiments?.rustMinecraft);
   renderLaunchButton();
@@ -2445,7 +2563,7 @@ async function refreshPreviews() {
   ]);
 }
 
-async function saveSettings(partial = {}) {
+async function saveSettings(partial = {}, refreshUi = true) {
   const revision = ++settingsSaveRevision;
   const max = Number(fields.memoryMax.value);
   currentSettings = {
@@ -2483,7 +2601,7 @@ async function saveSettings(partial = {}) {
   });
   if (result.success && revision === settingsSaveRevision) {
     currentSettings = result.settings;
-    applySettingsToUi();
+    if (refreshUi) applySettingsToUi();
   }
 }
 
@@ -2685,7 +2803,7 @@ function startServerRegistryRefresh() {
   if (serverRegistryRefreshTimer) {
     clearInterval(serverRegistryRefreshTimer);
   }
-  serverRegistryRefreshTimer = setInterval(refreshRegisteredServers, SERVER_REGISTRY_REFRESH_INTERVAL_MS);
+  serverRegistryRefreshTimer = setInterval(() => { if (!launcherHidden()) void refreshRegisteredServers(); }, SERVER_REGISTRY_REFRESH_INTERVAL_MS);
 }
 
 function stopServerRegistryRefresh() {
@@ -3645,6 +3763,12 @@ async function refreshVersions(refresh = false) {
 }
 document.getElementById('refresh-versions').addEventListener('click', () => refreshVersions(true));
 
+function setVersionOptions(select, versions) {
+  if (select.options.length === versions.length &&
+      versions.every((id, i) => select.options[i].value === id)) return;
+  select.replaceChildren(...versions.map(id => new Option(id, id)));
+}
+
 function populateMinecraftVersions() {
   const select = fields.minecraftVersion;
   if (!select) return;
@@ -3654,13 +3778,7 @@ function populateMinecraftVersions() {
   if (currentSettings?.showSnapshots) versions.unshift(...(systemInfo?.snapshotVersions || []));
   const launchVersions = versions.includes(selectedVersion) ? versions : [selectedVersion, ...versions];
 
-  select.textContent = '';
-  for (const version of launchVersions) {
-    const option = document.createElement('option');
-    option.value = version;
-    option.textContent = version;
-    select.appendChild(option);
-  }
+  setVersionOptions(select, launchVersions);
   select.value = selectedVersion;
   syncCustomSelect(select);
 
@@ -3678,25 +3796,14 @@ function populateMinecraftVersions() {
       : (choices.length ? 'Показаны установленные версии Horizon. Моды Java не поддерживаются.' : 'Укажите клиент и ресурсы Horizon в настройках.')
       : '';
     createInstanceButton.disabled = !choices.length;
-    fields.instanceVersion.textContent = '';
-    for (const version of choices) {
-      const option = document.createElement('option');
-      option.value = version;
-      option.textContent = version;
-      fields.instanceVersion.appendChild(option);
-    }
+    setVersionOptions(fields.instanceVersion, choices);
     fields.instanceVersion.value = [previous, selectedVersion].find(v => choices.includes(v)) || choices[0] || '';
     syncCustomSelect(fields.instanceVersion);
+    refreshCreatorAdvice();
   }
 
   if (fields.packFilterVersion) {
-    fields.packFilterVersion.textContent = '';
-    for (const version of versions) {
-      const option = document.createElement('option');
-      option.value = version;
-      option.textContent = version;
-      fields.packFilterVersion.appendChild(option);
-    }
+    setVersionOptions(fields.packFilterVersion, versions);
     fields.packFilterVersion.value = versions.includes(selectedVersion) ? selectedVersion : versions[0] || '1.20.1';
     syncCustomSelect(fields.packFilterVersion);
   }
@@ -3718,7 +3825,7 @@ function renderSystemMemory() {
 function updateHardwareInfo(data) {
   systemInfo = { ...systemInfo, ...data };
   applyMemoryLimit(); renderSystemMemory();
-  if (currentSettings?.memory) { fields.memoryMax.value = currentSettings.memory.max; fields.memoryMaxLabel.textContent = currentSettings.memory.max; }
+  if (currentSettings?.memory) { fields.memoryMax.value = currentSettings.memory.max; syncRange(fields.memoryMax); fields.memoryMaxLabel.textContent = currentSettings.memory.max; }
 }
 window.api.onHardwareInfo?.(updateHardwareInfo);
 window.addEventListener('focus', () => { window.api.getHardwareInfo?.().then(updateHardwareInfo).catch(() => {}); });
@@ -3982,6 +4089,25 @@ async function selectJava() {
   await saveSettings();
 }
 
+function instanceAdvice(instance) {
+  const version = instance?.minecraftVersion;
+  if (!version || instance.engine === 'horizon') return null;
+  return versionAdvice(version, currentSettings?.language, systemInfo?.snapshotVersions?.includes(version));
+}
+
+function showVersionAdvice(id, instance) {
+  const node = document.getElementById(id);
+  const advice = instanceAdvice(instance);
+  node.hidden = !advice || (id === 'version-warning' && advice.level === 'neutral');
+  node.dataset.level = advice?.level || '';
+  node.textContent = node.hidden ? '' : advice.message;
+}
+
+function refreshCreatorAdvice() {
+  showVersionAdvice('creator-advice', { engine: creationEngine(), minecraftVersion: fields.instanceVersion.value });
+}
+fields.instanceVersion.addEventListener('change', refreshCreatorAdvice);
+
 async function launchMinecraft() {
   if (!activeUser) return;
 
@@ -4000,6 +4126,15 @@ async function launchMinecraft() {
 
   const instance = getActiveBuildInstance();
   if (instance?.engine === 'horizon') return launchHorizon(instance);
+  const advice = instanceAdvice(instance);
+  if (advice && ['security', 'warning', 'preview'].includes(advice.level)) {
+    const confirmed = await showActionDialog({
+      title: advice.level === 'security' ? 'Не рекомендуем запускать' : 'Предупреждение о версии',
+      message: advice.message, confirmText: 'Всё равно играть', danger: true
+    });
+    const selected = getActiveBuildInstance();
+    if (!confirmed || launchActive || selected?.id !== instance.id || selected?.minecraftVersion !== instance.minecraftVersion) return;
+  }
 
   await window.api.finalizeModDeletes?.();
   await saveSettings();
@@ -4068,11 +4203,93 @@ async function launchMinecraft() {
 }
 
 function updateMemoryLabels() {
+  syncRange(fields.memoryMax);
   fields.memoryMaxLabel.textContent = fields.memoryMax.value;
   updateLaunchInsights();
 }
 
+const buildMessages = {
+  "java": "Java {installed} подходит. Требуется Java {minimum} или новее.",
+  "javaMissing": "Нужна Java {minimum} или новее. Установите её в настройках или выберите java.exe.",
+  "javaUnknown": "Не удалось уточнить версию Java. Проверьте подключение и повторите проверку.",
+  "offline": "Нет данных о версии от Mojang. Требования Java могут отличаться.",
+  "unknownVersion": "Версия не найдена. Обновите список версий и выберите доступную сборку.",
+  "files": "Основные файлы игры найдены.",
+  "download": "Не все файлы игры на месте. Подключитесь к интернету и нажмите «Играть» для загрузки.",
+  "client": "Клиент Horizon подходит для этой версии.",
+  "clientMissing": "Клиент Horizon не найден. Выберите horizon-client.exe в экспериментальных настройках.",
+  "clientInvalid": "Horizon не ответил на проверку совместимости. Обновите клиент или выберите другой файл.",
+  "clientVersion": "Horizon рассчитан на Minecraft {actual}. Выберите клиент для {version}.",
+  "resourceVersion": "Ресурсы от Minecraft {actual}. Выберите папку ресурсов для {version}.",
+  "resourcesMissing": "Ресурсы Horizon отсутствуют или повреждены. Выберите подготовленную папку для {version} или переустановите лаунчер.",
+  "audio": "При запуске догрузятся звуки Minecraft. Понадобится интернет.",
+  "audioMissing": "Не хватает звуков. Заново подготовьте ресурсы Horizon.",
+  "rustDisabled": "Включите Rust в экспериментальных настройках.",
+  "account": "Войдите через Microsoft с лицензией Minecraft Java Edition.",
+  "failed": "Не удалось проверить сборку. Выберите её в библиотеке и повторите попытку."
+};
+
+async function checkSelectedBuild() {
+  const instance = getActiveBuildInstance();
+  if (!instance) {
+    if (await showActionDialog({ title: 'Проверить сборку', message: 'Сначала выберите сборку в библиотеке.', confirmText: 'Открыть библиотеку' })) {
+      setLauncherSection('library');
+    }
+    return;
+  }
+  const sessionToken = activeUser.sessionToken;
+  const translate = text => localizer.value(text, {}, 'text');
+  checkButton.disabled = true;
+  checkButton.setAttribute('aria-busy', 'true');
+  checkButton.textContent = translate('Проверяем…');
+  let checks;
+  try {
+    checks = await window.api.checkBuild({ sessionToken, instanceId: instance.id });
+  } catch {
+    checks = [{ code: 'failed', level: 'error' }];
+  } finally {
+    checkButton.disabled = launchActive;
+    checkButton.removeAttribute('aria-busy');
+    checkButton.textContent = translate('Проверить сборку');
+  }
+  if (activeUser?.sessionToken !== sessionToken || getActiveBuildInstance()?.id !== instance.id
+      || launchActive || launcherScreen.dataset.activeSection !== 'main') return;
+  checkButton.focus({ preventScroll: true });
+  const errors = checks.filter(check => check.level === 'error');
+  const advice = instanceAdvice(instance);
+  const title = errors.length ? 'Нужно исправить' : (advice && advice.level !== 'neutral') || checks.some(check => check.level === 'info') ? 'Перед запуском' : 'Сборка готова';
+  const rust = instance.engine === 'horizon';
+  const canFix = errors.some(({ code }) => code === 'javaMissing' || (rust && code !== 'account' && code !== 'failed'));
+  const rows = checks.map(check => {
+    const row = document.createElement('li');
+    row.dataset.level = check.level;
+    const values = { ...check, version: instance.minecraftVersion };
+    row.textContent = translate(buildMessages[check.code] || buildMessages.failed).replace(/\{(\w+)\}/g, (_, key) => values[key]);
+    return row;
+  });
+  if (advice) {
+    const item = document.createElement('li');
+    item.dataset.level = advice.level === 'neutral' ? 'info' : 'warning';
+    item.setAttribute('data-i18n-ignore', '');
+    item.textContent = advice.message;
+    rows.unshift(item);
+  }
+  const open = await showActionDialog({
+    title, message: [instance.name, rust ? 'Rust' : 'Java', instance.minecraftVersion].join(' · '),
+    confirmText: canFix ? 'Открыть настройки' : 'Закрыть', notice: !canFix, rows
+  });
+  if (open && canFix) {
+    setLauncherSection('settings');
+    setSettingsTab(rust ? 'experiments' : 'game');
+    const target = document.getElementById(rust ? 'choose-horizon-client' : 'install-java');
+    target.scrollIntoView({ block: 'center' });
+    target.focus({ preventScroll: true });
+  }
+}
+
 function renderLaunchButton() {
+  showVersionAdvice('version-warning', getActiveBuildInstance());
+  checkButton.disabled = launchActive || checkButton.hasAttribute('aria-busy');
   const rust = getActiveBuildInstance()?.engine === 'horizon';
   const copy = languageStrings[currentSettings?.language] || languageStrings.ru;
   const stop = ({ ru: 'Остановить', en: 'Stop', es: 'Detener' })[currentSettings?.language] || 'Остановить';
@@ -4082,7 +4299,9 @@ function renderLaunchButton() {
 }
 
 function setLaunchActive(active, running = false) {
+  const changed = launchActive !== active;
   launchActive = active;
+  if (changed) { wallpaperEngine.sync(); updateWallpaperPlayback(); }
   gameRunning = active && running;
   renderLaunchButton();
   if (active && !launchPollTimer) launchPollTimer = setInterval(refreshLaunchState, 2000);
@@ -4256,7 +4475,7 @@ async function checkUpdates(automatic = false) {
 function startUpdateChecks() {
   if (updateCheckTimer) return;
   void checkUpdates(true);
-  updateCheckTimer = window.setInterval(() => { if (activeUser && !document.hidden) void checkUpdates(true); }, 30 * 60 * 1000);
+  updateCheckTimer = window.setInterval(() => { if (activeUser && !launcherHidden()) void checkUpdates(true); }, 30 * 60 * 1000);
 }
 async function openUpdateRelease() {
   const button = document.getElementById('release-download');
@@ -4705,6 +4924,7 @@ contentManagerList?.addEventListener('click', async event => {
 });
 document.getElementById('account-switch')?.addEventListener('change', async (event) => { await cancelSpotifyConnection(); const result = await window.api.switchAccount({ sessionToken: event.target.value }); if (result.success) await enterLauncher(result.user); });
 document.getElementById('add-account')?.addEventListener('click', () => { launcherScreen.classList.add('hidden'); authScreen.classList.remove('hidden'); setAuthMode('login'); });
+checkButton.addEventListener('click', checkSelectedBuild);
 launchButton.addEventListener('click', launchMinecraft);
 document.getElementById('clear-log').addEventListener('click', () => { launchLogEntries.length = 0; renderLaunchLog(); });
 logFilters.forEach(input => input.addEventListener('change', () => {
@@ -4770,6 +4990,7 @@ fields.skinModel.addEventListener('change', async () => {
       if (fields.instanceVersion) {
         fields.instanceVersion.value = fields.minecraftVersion.value;
         syncCustomSelect(fields.instanceVersion);
+    refreshCreatorAdvice();
       }
       updateLaunchInsights();
       updateModrinthLoaderLabels();
@@ -4901,6 +5122,11 @@ const experiments = new window.LauncherExperiments({
   applyTheme: appearance => applyAppearance(appearance),
   getAppearance: () => currentSettings?.appearance || {}
 });
+const launcherSound = new window.LauncherSound(sound => saveSettings({ sound }, false));
+const wallpaperEngine = new window.WallpaperEngineBackground({
+  isPlaying: () => launchActive,
+  save: wallpaperEngine => saveSettings({ wallpaperEngine }, false)
+});
 let streamerApplied;
 let streamerQueue = Promise.resolve();
 function applyStreamerMode(enabled) {
@@ -4999,7 +5225,7 @@ window.addEventListener('pagehide', () => { fileDrops.dispose(); clearTimeout(dr
 const starBackground = new window.AmbientBackground(document.getElementById('space-canvas'), () => {
   const color = document.body.style.getPropertyValue('--accent-rgb').trim() || '128, 206, 134';
   return [color, color];
-}, () => document.body.dataset.starBackground === 'true');
+}, () => document.body.dataset.starBackground === 'true' && !document.body.dataset.wallpaperEngine);
 starBackground.start();
 window.addEventListener('pagehide', () => starBackground.dispose(), { once: true });
 

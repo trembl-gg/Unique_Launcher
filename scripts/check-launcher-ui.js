@@ -119,7 +119,7 @@ const currentVersion = require('../package.json').version;
       const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
       document.querySelector(selector).dispatchEvent(event); return event.defaultPrevented;
     }));
-    assert.deepEqual(contextMenus, [true, false, true]);
+    assert.deepEqual(contextMenus, [true, true, true]);
     await page.waitForFunction(() => systemInfo && currentSettings);
     await page.waitForFunction(() => launcherUpdateState.state === 'none');
     assert.equal(updateCalls, 1, 'checks automatically after login');

@@ -102,7 +102,7 @@
   function draw(now) {
     frame = 0;
     if (!reduced) frame = requestAnimationFrame(draw);
-    if (!dirty && now - last < 32) return;
+    if (!dirty && now - last < (document.body.classList.contains('economy') ? 66 : 32)) return;
     const dt = reduced ? 0 : Math.min(.08, (now - last) / 1000);
     last = now;
     if (dirty) measure();

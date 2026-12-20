@@ -10,6 +10,7 @@
 </head>
 <body>
   <canvas class="space-canvas" id="space-canvas" width="0" height="0" aria-hidden="true"></canvas>
+  <canvas id="wallpaper-engine-frame" width="0" height="0" aria-hidden="true"></canvas>
   <header class="window-titlebar">
     <div class="window-drag-region">
       <span class="titlebar-icon-wrap">
@@ -170,11 +171,13 @@
             </div>
           </div>
 
+          <p id="version-warning" class="version-advice" role="status" data-i18n-ignore hidden></p>
           <nav class="instance-home-tabs" aria-label="Сборка">
             <button class="tiny-button" id="home-instance-content" type="button">Содержимое</button>
             <button class="tiny-button" id="home-instance-files" type="button">Файлы</button>
             <button class="tiny-button" id="home-instance-worlds" type="button">Миры</button>
             <button class="tiny-button" id="home-instance-logs" type="button">Логи</button>
+            <button class="tiny-button" id="check-build" type="button" aria-haspopup="dialog">Проверить сборку</button>
           </nav>
           <div class="launch-actions">
             <div class="game-launch-buttons"><button class="play-button" id="launch-button" type="button">Играть</button></div>
@@ -319,6 +322,7 @@
                 <button type="button" class="tiny-button" id="refresh-versions">Обновить версии</button>
               </div>
               <p class="hint" id="version-info" role="status"></p>
+              <p id="creator-advice" class="version-advice" role="status" data-i18n-ignore hidden></p>
               <form id="instance-create-form" class="instance-create-grid">
                 <label>
                   Название
@@ -500,7 +504,7 @@
               </div>
               <label class="range-row">
                 <span>Максимум: <b id="memory-max-label">4096</b> МБ</span>
-                <input id="memory-max" type="range" min="1024" max="16384" step="256" />
+                <span class="setting-range"><input id="memory-max" type="range" min="1024" max="16384" step="256" /></span>
               </label>
             </section>
 
@@ -548,6 +552,12 @@
                 <button class="tiny-button choose-action" id="choose-wallpaper" type="button">Выбрать фото, GIF или видео</button>
               </div>
               <p class="hint">Обои применяются только в лаунчере. Файлы и ресурс-паки Minecraft не изменяются.</p>
+              <div id="video-sound" class="sound-controls" hidden>
+                <label class="check-row setting-check"><input id="video-muted" type="checkbox" checked /><span>Видео без звука</span></label>
+                <label class="transparency-setting">Громкость видео <output for="video-volume">30%</output>
+                  <span class="setting-range"><input id="video-volume" type="range" min="0" max="100" value="30" /></span>
+                </label>
+              </div>
               <p class="file-line" id="wallpaper-name">обои не выбраны</p>
               <div class="wallpaper-crop-controls hidden" id="wallpaper-crop-controls"><div class="wallpaper-crop-picker" id="wallpaper-crop-picker" role="slider" aria-label="Выберите область изображения"><span>Потяните фото, чтобы выбрать область</span></div><small class="hint">Кликните или потяните по фото — область сохранится.</small></div>
             </section>
@@ -572,6 +582,14 @@
               <div class="section-head compact">
                 <h3>Внешний вид</h3>
                 <span>UI</span>
+              </div>
+              <div id="palette-picker" role="group" aria-label="Готовые палитры">
+                <button type="button" data-theme="cosmic" data-color="#80ce86">Мята</button>
+                <button type="button" data-theme="deep" data-color="#94ccff">Лёд</button>
+                <button type="button" data-theme="oled" data-color="#c1a0ff">Ирис</button>
+                <button type="button" data-theme="contrast" data-color="#ffc16e">Янтарь</button>
+                <button type="button" data-theme="cosmic" data-color="#ff98ad">Сакура</button>
+                <button type="button" data-theme="light" data-color="#2559bb">Фарфор</button>
               </div>
               <div class="appearance-grid">
                 <label>
@@ -605,9 +623,9 @@
                 </label>
                 <small class="hint">Изменения сохраняются автоматически</small>
                 <label class="transparency-setting snow-setting">Скорость снега <output id="snow-speed-value" for="snow-speed">100%</output>
-                  <input id="snow-speed" type="range" min="25" max="300" step="25" value="100" />
+                  <span class="setting-range"><input id="snow-speed" type="range" min="25" max="300" step="25" value="100" /></span>
                 </label>
-                <label class="transparency-setting">Прозрачность панелей <output id="interface-transparency-value" for="interface-transparency">0%</output><input id="interface-transparency" type="range" min="0" max="70" step="5" value="0" /><small class="hint">Фон виден сквозь панели</small></label>
+                <label class="transparency-setting">Прозрачность панелей <output id="interface-transparency-value" for="interface-transparency">0%</output><span class="setting-range"><input id="interface-transparency" type="range" min="0" max="70" step="5" value="0" /></span><small class="hint">Фон виден сквозь панели</small></label>
                 <label class="check-row setting-check">
                   <input id="star-background" type="checkbox" />
                   <span>Звёздный фон</span>
@@ -616,6 +634,80 @@
                   <input id="reduce-motion" type="checkbox" />
                   <span>Уменьшить анимации</span>
                 </label>
+                <label class="check-row setting-check">
+                  <input id="economy" type="checkbox" data-personal="economy" />
+                  <span>Экономия ресурсов<small class="hint">Снег и звёзды до 15 кадров/с, живой фон до 10</small></span>
+                </label>
+                <div class="sound-controls" id="button-sound">
+                  <label class="check-row setting-check"><input id="click-sounds" type="checkbox" /><span>Звук кнопок Minecraft</span></label>
+                  <label class="transparency-setting">Громкость нажатий <output for="click-volume">35%</output>
+                    <span class="setting-range"><input id="click-volume" type="range" min="0" max="100" value="35" /></span>
+                  </label>
+                  <p class="hint" id="click-sound-status" role="status"></p>
+                </div>
+                <label id="wallpaper-engine-settings" class="check-row setting-check hidden">
+                  <input id="wallpaper-engine-enabled" type="checkbox" aria-controls="wallpaper-engine-options" />
+                  <span>Фон из Wallpaper Engine</span>
+                </label>
+                <div id="wallpaper-engine-options" class="hidden">
+                  <div class="wallpaper-engine-picker">
+                    <label>Сцена Workshop (.pkg)
+                      <select id="wallpaper-engine-scene" aria-describedby="wallpaper-engine-status" disabled><option value="">Выберите сцену</option></select>
+                    </label>
+                    <button type="button" class="tiny-button" id="wallpaper-engine-refresh">Обновить</button>
+                  </div>
+                  <label class="transparency-setting">Затемнение <output id="wallpaper-engine-dim-value" for="wallpaper-engine-dim">35%</output>
+                    <span class="setting-range"><input id="wallpaper-engine-dim" type="range" min="0" max="90" step="5" value="35" /></span>
+                  </label>
+                  <div class="sound-controls">
+                    <label class="check-row setting-check"><input id="wallpaper-engine-muted" type="checkbox" checked /><span>Обои без звука</span></label>
+                    <label class="transparency-setting">Громкость обоев <output for="wallpaper-engine-volume">30%</output>
+                      <span class="setting-range"><input id="wallpaper-engine-volume" type="range" min="0" max="100" value="30" /></span>
+                    </label>
+                  </div>
+                  <p class="hint" id="wallpaper-engine-status" role="status"></p>
+                  <section id="scene-settings" hidden>
+                    <div class="section-head compact">
+                      <h3>Настройки сцены</h3>
+                      <button type="button" class="tiny-button" id="scene-reset">Сбросить сцену</button>
+                    </div>
+                    <label class="transparency-setting">Скорость воспроизведения <output for="scene-rate">100%</output>
+                      <span class="setting-range"><input id="scene-rate" type="range" min="10" max="200" step="5" value="100" /></span>
+                    </label>
+                    <input type="search" id="scene-search" placeholder="Поиск по настройкам сцены" aria-label="Поиск по настройкам сцены" hidden />
+                    <div id="scene-fields" class="scene-controls" data-i18n-ignore></div>
+                    <p class="hint" id="scene-status" role="status"></p>
+                  </section>
+                </div>
+              </div>
+            </section>
+            <section class="panel-section wide" data-settings-group="game">
+              <div class="section-head compact">
+                <h3>Детали интерфейса</h3>
+                <button class="tiny-button" id="reset-details" type="button">Сбросить детали</button>
+              </div>
+              <div class="appearance-grid details-grid">
+                <label>Шрифт интерфейса
+                  <select id="interface-font" data-personal="font">
+                    <option value="manrope">Manrope</option>
+                    <option value="system">Segoe UI</option>
+                    <option value="mono">Consolas</option>
+                  </select>
+                </label>
+                <label class="transparency-setting">Текст журнала <output for="log-size"></output>
+                  <span class="setting-range"><input id="log-size" data-personal="logSize" type="range" min="11" max="18" value="12" /></span>
+                </label>
+                <label class="transparency-setting">Скругление панелей <output for="panel-radius"></output>
+                  <span class="setting-range"><input id="panel-radius" data-personal="radius" type="range" min="0" max="24" value="12" /></span>
+                </label>
+                <label class="transparency-setting">Высота обложки <output for="banner-height"></output>
+                  <span class="setting-range"><input id="banner-height" data-personal="banner" type="range" min="180" max="340" step="4" value="208" /></span>
+                </label>
+                <label class="transparency-setting">Плотность звёзд <output for="star-density"></output>
+                  <span class="setting-range"><input id="star-density" data-personal="stars" type="range" min="10" max="100" step="5" value="100" /></span>
+                </label>
+                <label class="check-row setting-check"><input id="compact-mode" data-personal="compact" type="checkbox" /><span>Компактные карточки</span></label>
+                <label class="check-row setting-check"><input id="pill-buttons" data-personal="pill" type="checkbox" /><span>Овальные кнопки</span></label>
               </div>
             </section>
             <section class="panel-section hidden" data-settings-group="experiments">
@@ -765,6 +857,7 @@
     <form method="dialog">
       <h2 id="action-dialog-title" data-i18n-ignore></h2>
       <p id="action-dialog-message" data-i18n-ignore></p>
+      <ul id="build-check-results" data-i18n-ignore></ul>
       <div class="action-dialog-buttons"><button id="action-dialog-cancel" class="tiny-button" value="cancel" autofocus>Отменить</button><button id="action-dialog-confirm" class="primary-button" value="confirm" data-i18n-ignore>Удалить</button></div>
     </form>
   </dialog>
@@ -784,15 +877,24 @@
     </form>
   </dialog>
 
+  <div id="log-menu" popover="auto">
+    <button type="button" id="log-copy-selection">Копировать выделенное</button>
+    <button type="button" id="log-copy-all">Копировать весь журнал</button>
+    <button type="button" id="log-select-all">Выделить всё</button>
+  </div>
   <script src="webview2-bridge.js"></script>
   <canvas id="music-visualizer-canvas" class="hidden" width="480" height="64" aria-label="Громкость системного звука"></canvas>
   <script src="experiments.js"></script>
   <script src="ambient-background.js"></script>
+  <script src="sound.js"></script>
+  <script src="scene-controls.js"></script>
+  <script src="wallpaper-engine.js"></script>
   <canvas id="winter-snow" width="0" height="0" aria-hidden="true"></canvas>
   <script src="winter-snow.js"></script>
   <script src="localizer.js"></script>
   <script src="translations.js"></script>
   <script src="file-drop.js"></script>
+  <script src="version-advice.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

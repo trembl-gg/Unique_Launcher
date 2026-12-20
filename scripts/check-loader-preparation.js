@@ -18,7 +18,8 @@ const { createLoaderService } = require('../lib/loader-service');
     '21.10.1', '26.1.0.10', '26.1.2.125', '26.3.0.9', '26.3.0.101',
     '26.3.0.102-beta', '26.3.1.5', '26.4.0.1'
   ].map(version => `<version>${version}</version>`).join('') + '</versions>';
-  let moduleLoads = 0, jarDownloads = 0;
+  vanilla.downloads = { client: { url: 'client', sha1: 'client-hash', size: jar.length } };
+  let jarDownloads = 0;
   const context = vm.createContext({
     fs, path, os, AdmZip, ensureDir,
     normalizeModLoader: value => value,
@@ -27,20 +28,11 @@ const { createLoaderService } = require('../lib/loader-service');
     BrowserWindow: { getAllWindows: () => [] },
     require(name) {
       if (name === './lib/loader-service') return { createLoaderService };
-      if (name === './lib/legacy-download-progress') return { observeLegacyDownloads() {} };
-      if (name === 'request') return {};
-      assert.equal(name, 'minecraft-launcher-core');
-      moduleLoads++;
-      return { handler: {
-        async getVersion(version) { assert.equal(version, minecraftVersion); return vanilla; },
-        async getJar(profile, version, directory) {
-          assert.equal(profile.id, version); jarDownloads++;
-          fs.writeFileSync(path.join(directory, `${version}.jar`), jar);
-          fs.writeFileSync(path.join(directory, `${version}.json`), JSON.stringify(profile));
-        }
-      } };
+      throw new Error('Unexpected dependency ' + name);
     },
+    MOJANG_VERSION_MANIFEST_URL: 'versions',
     async getJson(url) {
+      if (url === 'versions') return { versions: [{ id: minecraftVersion, url: 'manifest', sha1: 'version-hash' }] };
       if (url.endsWith('/profile/json')) {
         return { id: url.includes('fabric') ? 'fabric-test' : 'quilt-test', inheritsFrom: minecraftVersion, libraries: [], arguments: { jvm: ['-Dloader=test'] } };
       }
@@ -50,13 +42,22 @@ const { createLoaderService } = require('../lib/loader-service');
       return url.includes('forge.test/net/minecraftforge')
         ? '<version>26.3-64.0.0</version>' : metadata;
     },
-    async downloadFile(url, destination) {
+    async downloadFile(url, destination, progress, integrity) {
+      if (url === 'manifest') {
+        assert.equal(integrity.hashes.sha1, 'version-hash');
+        return fs.writeFileSync(destination, JSON.stringify(vanilla));
+      }
+      if (url === 'client') {
+        assert.equal(integrity.hashes.sha1, 'client-hash');
+        jarDownloads++;
+        return fs.writeFileSync(destination, jar);
+      }
       ensureDir(path.dirname(destination));
       const zip = new AdmZip();
       zip.addFile('version.json', Buffer.from(JSON.stringify({ id: url.includes('neoforge.test') ? 'neoforge-test' : 'forge-test', libraries: [] })));
       zip.writeZip(destination);
     },
-    hashFile() { throw Error('Unexpected library hash'); }
+    hashFile() { return 'client-hash'; }
   });
   vm.runInContext(source.slice(source.indexOf('let launcher;'), source.indexOf('function loadDotEnv(')), context);
   vm.runInContext(source.slice(source.indexOf('function parseMinecraftReleaseId('), source.indexOf('function compareMinecraftReleaseIds(')), context);
@@ -77,7 +78,6 @@ const { createLoaderService } = require('../lib/loader-service');
       await context.ensureSelectedLoaderVersion(instanceRoot, { modLoader: type, minecraftVersion });
       assert.equal(jarDownloads, before, 'cached clients must be reused');
     }
-    assert.equal(moduleLoads, 5, 'each cold backend loads the core once');
     const loader = vm.runInContext('loaderService', context);
     for (const [game, expected] of [
       ['1.20.1', '1.20.1-47.1.106'], ['1.20.4', '20.4.253'], ['1.21', '21.0.167'],

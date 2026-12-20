@@ -1,0 +1,46 @@
+name: Windows
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  launcher:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - name: Configure Rust
+        run: rustup default stable-x86_64-pc-windows-msvc
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
+      - run: cargo test --locked
+      - name: Prepare NSIS and the bundled Horizon 26.3 client
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE) { throw 'NSIS installation failed' }
+          }
+          # CI has no local Horizon installation. Extract only the pinned public bundle.
+          $setup = Join-Path $env:RUNNER_TEMP 'launcher-107.exe'
+          Invoke-WebRequest 'https://github.com/trembl-gg/Unique_Launcher/releases/download/1.0.7/UNIQUE-Launcher-Setup-1.0.7.exe' -OutFile $setup
+          if ((Get-FileHash $setup).Hash -ne '0dc9680d499b3b77cdb0b13821dadb9f184407ffc75f9b0963b0cf04993ba271') {
+            throw 'Unexpected Horizon source package'
+          }
+          7z x $setup 'horizon\*' -y
+          if ($LASTEXITCODE -or !(Test-Path 'horizon\resources\26.3\unique-compact.json')) { throw 'Horizon extraction failed' }
+      - run: npm run dist:installer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/UNIQUE-Launcher-Setup-*.exe
+          if-no-files-found: error

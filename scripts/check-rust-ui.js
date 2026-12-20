@@ -2,9 +2,65 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const net = require('node:net');
-const { spawn } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { chromium } = require(process.env.UNIQUE_PLAYWRIGHT_MODULE);
+
+// Explicit opt-in. The normal UI suite never opens a user's Workshop scene.
+async function checkWallpaperEngine(page, sceneId, pid) {
+  assert.match(sceneId, /^[0-9]{1,20}$/);
+  await page.check('#wallpaper-engine-enabled');
+  const picker = page.locator('[data-select-id="wallpaper-engine-scene"]');
+  await picker.locator('.custom-select-button').click();
+  await picker.locator(`[data-value="${sceneId}"]`).click();
+  await page.waitForFunction(() => document.body.dataset.wallpaperEngine === 'live');
+  assert(await page.isChecked('#wallpaper-engine-muted'));
+  assert(await page.isVisible('#scene-settings'));
+  await page.locator('#scene-rate').press('ArrowLeft');
+  await page.waitForFunction(id => currentSettings.wallpaperEngine.scenes[id]?.rate === 95, sceneId);
+  await page.click('#scene-reset');
+  await page.waitForFunction(id => currentSettings.wallpaperEngine.scenes[id]?.rate === 100, sceneId);
+  const changed = await page.evaluate(async () => {
+    const source = document.querySelector('#wallpaper-engine-frame');
+    const sample = Object.assign(document.createElement('canvas'), { width: 128, height: 72 });
+    const context = sample.getContext('2d', { willReadFrequently: true });
+    let previous, changed = 0;
+    for (let i = 0; i < 10; i++) {
+      await new Promise(resolve => setTimeout(resolve, 200));
+      context.drawImage(source, 0, 0, sample.width, sample.height);
+      const { data } = context.getImageData(0, 0, sample.width, sample.height);
+      if (previous && data.some((value, index) => value !== previous[index])) changed++;
+      previous = data;
+    }
+    return changed;
+  });
+  assert(changed > 1, 'Expected motion in the captured Workshop scene');
+  await page.evaluate(() => setLaunchActive(true, true));
+  await page.waitForFunction(() => !document.body.dataset.wallpaperEngine && !document.querySelector('#wallpaper-engine-frame').width);
+  await page.evaluate(() => setLaunchActive(false));
+  await page.waitForFunction(() => document.body.dataset.wallpaperEngine === 'live');
+  await page.uncheck('#wallpaper-engine-enabled');
+  assert(await page.isHidden('#wallpaper-engine-frame'));
+  if (process.env.UNIQUE_TEST_WALLPAPER_HANDLES === '1') {
+    const handles = async () => {
+      await page.waitForTimeout(1500);
+      return Number(execFileSync('powershell.exe', ['-NoProfile', '-Command',
+        '(Get-Process -Id ' + pid + ').HandleCount'], { windowsHide: true, encoding: 'utf8' }));
+    };
+    let warm;
+    for (let cycle = 1; cycle <= 25; cycle++) {
+      await page.check('#wallpaper-engine-enabled');
+      await page.waitForFunction(() => document.body.dataset.wallpaperEngine === 'live');
+      await page.uncheck('#wallpaper-engine-enabled');
+      await page.waitForFunction(() => !document.querySelector('#wallpaper-engine-frame').width);
+      if (cycle === 5) warm = await handles();
+    }
+    const final = await handles();
+    console.log('Launcher handles after warm-up and 20 cycles:', warm, final);
+    assert(final > 0 && final <= warm);
+  }
+  console.log(`PASS: Workshop ${sceneId}, ${changed}/9 changing samples, pause and resume`);
+}
 
 (async () => {
   const root = process.cwd();
@@ -122,6 +178,13 @@ const { chromium } = require(process.env.UNIQUE_PLAYWRIGHT_MODULE);
     const play = page.locator('#launch-button');
     assert.equal(await page.locator('.game-launch-buttons button').count(), 1);
     assert.equal(await play.textContent(), 'Играть (RUST)');
+    await page.click('#check-build');
+    await page.locator('#action-dialog[open]').waitFor();
+    assert.match(await page.innerText('#build-check-results'), /Microsoft/);
+    assert.match(await page.innerText('#build-check-results'), /Horizon/);
+    await capture('check-horizon');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.activeElement.id === 'check-build');
     await play.click();
     await page.waitForFunction(() => document.getElementById('horizon-status').textContent.includes('Microsoft'));
     assert.equal(await play.textContent(), 'Играть (RUST)');
@@ -138,6 +201,8 @@ const { chromium } = require(process.env.UNIQUE_PLAYWRIGHT_MODULE);
     for (const tab of ['game', 'debug', 'experiments', 'info']) await page.click(`[data-settings-tab="${tab}"]`);
     assert.equal(await page.locator('[data-settings-tab="technical"], #repair-game').count(), 0);
     await page.click('[data-settings-tab="game"]');
+    assert(await page.isHidden('#wallpaper-engine-frame'));
+    if (process.env.UNIQUE_TEST_WORKSHOP_SCENE) await checkWallpaperEngine(page, process.env.UNIQUE_TEST_WORKSHOP_SCENE, child.pid);
     await page.evaluate(async () => { fields.reduceMotion.checked = true; await saveSettings(); });
     assert.equal(await page.locator('#space-canvas').evaluate(canvas => canvas.width * canvas.height), 0);
     await capture('settings');

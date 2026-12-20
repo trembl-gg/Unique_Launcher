@@ -3,6 +3,7 @@ mod backend;
 mod game_icon;
 mod native;
 mod protocol;
+mod wallpaper_engine;
 
 use serde_json::{json, Value};
 use std::{
@@ -16,14 +17,17 @@ use tao::{
     event_loop::{ControlFlow, EventLoopBuilder},
     window::{Icon, WindowBuilder},
 };
-use wry::{DragDropEvent, MemoryUsageLevel, WebContext, WebView, WebViewBuilder, WebViewExtWindows};
 #[cfg(debug_assertions)]
 use wry::WebViewBuilderExtWindows;
+use wry::{
+    DragDropEvent, MemoryUsageLevel, WebContext, WebView, WebViewBuilder, WebViewExtWindows,
+};
 
 #[derive(Debug)]
 enum HostEvent {
     Invoke(String),
     Message(Value),
+    WallpaperFrame(wallpaper_engine::FrameReply),
     Drop(Vec<std::path::PathBuf>, (i32, i32)),
     BackendStopped,
     SplashLoaded,
@@ -46,6 +50,15 @@ fn error_dialog(message: &str) {
 }
 
 pub fn launch() {
+    let mut args = std::env::args_os().skip(1);
+    if args.next().as_deref() == Some(std::ffi::OsStr::new(wallpaper_engine::worker::MODE)) {
+        if let Some(token) = args.next().and_then(|s| s.into_string().ok()) {
+            if let Err(error) = wallpaper_engine::worker::run(&token) {
+                eprintln!("Wallpaper Engine worker: {error}");
+            }
+        }
+        return;
+    }
     if let Err(error) = run() {
         error_dialog(&error);
     }
@@ -109,6 +122,8 @@ fn run() -> Result<(), String> {
     let webview = builder.build(&window).map_err(|e| e.to_string())?;
     let mut audio = native::AudioMeter::default();
     let game_icons = game_icon::GameIcons::new(&root);
+    let mut wallpaper = wallpaper_engine::Player::default();
+    let mut game_active = false;
     let mut pending = HashMap::new();
     let mut dropped_paths = Vec::new();
     let mut ready = false;
@@ -120,6 +135,7 @@ fn run() -> Result<(), String> {
     event_loop.run(move |event, _, control| {
         *control = if ready { ControlFlow::Wait } else { ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(250)) };
         match event {
+            Event::LoopDestroyed => wallpaper.shutdown(),
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => *control = ControlFlow::Exit,
             Event::WindowEvent { event: WindowEvent::Resized(_) | WindowEvent::Moved(_) | WindowEvent::Focused(true), .. } => {
                 let _ = webview.set_memory_usage_level(if low_memory || !window.is_focused() { MemoryUsageLevel::Low } else { MemoryUsageLevel::Normal });
@@ -129,11 +145,22 @@ fn run() -> Result<(), String> {
             Event::WindowEvent { event: WindowEvent::Focused(false), .. } => {
                 let _ = webview.set_memory_usage_level(MemoryUsageLevel::Low);
             }
+            Event::UserEvent(HostEvent::WallpaperFrame(reply)) => {
+                if let Err(error) = wallpaper.present(&webview, &reply) {
+                    dispatch(&webview, protocol::reply(reply.id, Err(error)));
+                }
+            }
             Event::UserEvent(HostEvent::Message(mut message)) => {
                 if message["type"] == "invoke-result" {
                     let channel = message["id"].as_u64().and_then(|id| pending.remove(&id));
-                    if channel.as_deref() == Some("get-launch-state") && message["result"]["running"] == true {
-                        if let Some(pid) = message["result"]["pid"].as_u64() { game_icons.track(pid as u32, message["result"]["engine"].as_str().unwrap_or("java")); }
+                    if channel.as_deref() == Some("get-launch-state") {
+                        if let Some(active) = message["result"]["active"].as_bool() {
+                            game_active = active;
+                            if active { wallpaper.stop(); }
+                        }
+                        if message["result"]["running"] == true {
+                            if let Some(pid) = message["result"]["pid"].as_u64() { game_icons.track(pid as u32, message["result"]["engine"].as_str().unwrap_or("java")); }
+                        }
                     }
                     if channel.as_deref() == Some("updates-install") && message["result"]["success"] == true {
                         if let Some(installer) = message["result"]["installer"].as_str() {
@@ -159,7 +186,12 @@ fn run() -> Result<(), String> {
                     }
                 }
                 if message["channel"] == "launch-started" {
+                    game_active = true;
+                    wallpaper.stop();
                     if let Some(pid) = message["data"]["pid"].as_u64() { game_icons.track(pid as u32, message["data"]["engine"].as_str().unwrap_or("java")); }
+                }
+                if message["channel"] == "launch-closed" || message["channel"] == "launch-error" {
+                    game_active = false;
                 }
                 if message["type"] == "event" && message["channel"] == "window-control" {
                     window_action(&window, message["data"].as_str().unwrap_or(""), control);
@@ -174,6 +206,7 @@ fn run() -> Result<(), String> {
             }
             Event::UserEvent(HostEvent::BackendStopped) => {
                 stopped = true;
+                wallpaper.stop();
                 for (id, _) in pending.drain() { dispatch(&webview, protocol::reply(id, Err("Launcher backend stopped. Restart the launcher.".into()))); }
                 if !ready { error_dialog("Launcher backend stopped during startup. See logs/rust-backend.log next to the launcher or in %LOCALAPPDATA%/UNIQUE LAUNCHER."); *control = ControlFlow::Exit; }
                 else { dispatch(&webview, protocol::event("backend-stopped", json!(true))); }
@@ -183,6 +216,18 @@ fn run() -> Result<(), String> {
                 let id = request.id;
                 let channel = request.channel.as_str();
                 let result = match channel {
+                    "wallpaper-engine-definitions" => { wallpaper_engine::definitions(request.payload.as_str().unwrap_or_default().into(), id, proxy.clone()); None }
+                    "wallpaper-engine-update" => Some(wallpaper.update(request.payload)),
+                    "wallpaper-engine-scenes" => { wallpaper_engine::list(id, proxy.clone()); None }
+                    "wallpaper-engine-frame" => wallpaper.request(request.payload.as_str().unwrap_or_default(), id).err().map(Err),
+                    "wallpaper-engine" => {
+                        if request.payload.is_null() || stopped || game_active || !renderer_visible {
+                            wallpaper.stop();
+                            Some(Ok(Value::Null))
+                        } else {
+                            Some(wallpaper.start(request.payload, proxy.clone()))
+                        }
+                    }
                     "memory-mode" => {
                         if let Some(enabled) = request.payload.as_bool() {
                             low_memory = enabled;
@@ -205,6 +250,7 @@ fn run() -> Result<(), String> {
                     _ if pending.len() >= 128 => Some(Err("Too many pending requests. Wait for the current operation.".into())),
                     _ => {
                         let mut payload = request.payload.clone();
+                        if matches!(channel, "launch-minecraft" | "launch-horizon") { wallpaper.stop(); }
                         if channel == "launch-minecraft" { if let Some(obj) = payload.as_object_mut() { obj.insert("_displayRefreshRate".into(), native::hardware(&window)["refreshRate"].clone()); } }
                         match backend.invoke(&json!({"id":id,"channel":channel,"payload":payload})) {
                             Ok(()) => { pending.insert(id, request.channel.clone()); None }
@@ -230,6 +276,7 @@ fn run() -> Result<(), String> {
         let visible = window.is_visible() && !window.is_minimized();
         if visible != renderer_visible {
             renderer_visible = visible;
+            if !visible { wallpaper.stop(); }
             dispatch(&webview, protocol::event("window-visibility", json!(visible)));
             let _ = webview.set_visible(visible);
             let _ = webview.set_memory_usage_level(if low_memory || !visible || !window.is_focused() { MemoryUsageLevel::Low } else { MemoryUsageLevel::Normal });

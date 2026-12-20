@@ -49,6 +49,28 @@ async function run() {
   assert.equal(makeSettings().getSettings('Stars').appearance.starBackground, true);
   settings.saveSettings({ appearance: { starBackground: 'true' } }, 'Stars');
   assert.equal(makeSettings().getSettings('Stars').appearance.starBackground, false);
+  const quiet = { muted: true, volume: 30, scenes: {} };
+  const scene = { ...quiet, enabled: true, sceneId: '1271550451', dim: 20 };
+  settings.saveSettings({ wallpaperEngine: scene, appearance: { newYear: true }, wallpaper: 'banner.png' }, 'Scene');
+  settings.saveSettings({ appearance: { starBackground: true } }, 'Scene');
+  const withScene = makeSettings().getSettings('Scene');
+  assert.deepEqual(withScene.wallpaperEngine, scene);
+  assert.equal(withScene.appearance.newYear, true);
+  assert.equal(withScene.wallpaper, 'banner.png');
+  assert.deepEqual(makeSettings().getSettings('Other').wallpaperEngine, { ...quiet, enabled: false, sceneId: '', dim: 35 });
+  settings.saveSettings({ wallpaperEngine: { dim: 999 } }, 'Scene');
+  assert.deepEqual(makeSettings().getSettings('Scene').wallpaperEngine, { ...scene, dim: 90 });
+  settings.saveSettings({ wallpaperEngine: { enabled: 'yes', sceneId: '../project.json', dim: null } }, 'Scene');
+  assert.deepEqual(makeSettings().getSettings('Scene').wallpaperEngine, { ...quiet, enabled: false, sceneId: '', dim: 35 });
+  settings.saveSettings({ sound: { clickVolume: 156, clicks: true }, wallpaperEngine: {
+    volume: -4, muted: false, scenes: { bad: {}, '125': { rate: 900, properties: { clock: true, name: 'Hi', broken: {} } } }
+  } }, 'Scene');
+  const custom = makeSettings().getSettings('Scene');
+  assert.equal(custom.sound.clicks, true);
+  assert.equal(custom.sound.clickVolume, 100);
+  assert.equal(custom.wallpaperEngine.volume, 0);
+  assert.equal(custom.wallpaperEngine.muted, false);
+  assert.deepEqual(custom.wallpaperEngine.scenes, { '125': { rate: 200, properties: { clock: true, name: 'Hi' } } });
   settings.saveSettings({ appearance: { theme: 'oled', transparency: 50, sidebarCollapsed: true } }, 'OLED');
   assert.deepEqual(makeSettings().getSettings('OLED').appearance, { theme: 'oled', accent: 'emerald', reduceMotion: false, newYear: false, snowSpeed: 100, starBackground: false, transparency: 50, sidebarCollapsed: true });
   for (const [input, expected] of [[-5, 0], [500, 70], ['invalid', 0], [Infinity, 70]]) {
@@ -215,6 +237,37 @@ async function run() {
   background.dispose();
   assert.equal(listeners.size, 0);
   console.log('PASS: loader dispatch and rules; background stops in hidden/reduced-motion modes and releases listeners');
+
+  // A dropped reply must not keep the wallpaper pending. Even a late mapping
+  // needs releasing, and a frame must never resolve an unrelated bridge call.
+  {
+    let request, receive, timeout, released = 0;
+    const bridge = {
+      __UNIQUE_RUST__: true, addEventListener() {},
+      ipc: { postMessage: text => { request = JSON.parse(text); } },
+      chrome: { webview: {
+        addEventListener: (name, callback) => { if (name === 'sharedbufferreceived') receive = callback; },
+        releaseBuffer: () => released++
+      } }
+    };
+    vm.runInNewContext(fs.readFileSync('renderer/webview2-bridge.js', 'utf8'), {
+      window: bridge, setTimeout: fn => { timeout = fn; }, clearTimeout() {},
+      VideoFrame: class { constructor(_buffer, options) { this.format = options.format; } }
+    });
+    const deliver = id => receive({ additionalData: { type: 'wallpaper-engine', id, width: 1, height: 1 }, getBuffer: () => new ArrayBuffer(4) });
+    const dropped = bridge.api.wallpaperEngine.frame('session');
+    timeout();
+    await assert.rejects(dropped, /stalled/);
+    deliver(request.id);
+    const settingsRequest = bridge.api.getSettings({});
+    deliver(request.id);
+    bridge.__uniqueDispatch({ type: 'invoke-result', id: request.id, ok: true, result: 'settings' });
+    assert.equal(await settingsRequest, 'settings');
+    const next = bridge.api.wallpaperEngine.frame('session');
+    deliver(request.id);
+    assert.equal((await next).format, 'BGRX');
+    assert.equal(released, 3);
+  }
   if (require('node:process').platform === 'win32') {
     const childProcess = require('node:child_process');
     const originalSpawn = childProcess.spawn;

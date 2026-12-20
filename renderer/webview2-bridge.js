@@ -15,7 +15,7 @@
   } : window.chrome.webview;
   if (rustHost) window.__uniqueDispatch = data => receiveMessage?.({ data });
 
-  function invoke(channel, payload, files = null) {
+  function invoke(channel, payload, files = null, timeoutMs = 0) {
     if (backendStopped && !['window-control', 'window-is-maximized', 'window-drag'].includes(channel)) {
       return Promise.reject(new Error('Backend остановлен. Перезапустите лаунчер.'));
     }
@@ -27,8 +27,8 @@
       payload: payload === undefined ? null : payload
     };
 
-    return new Promise((resolve, reject) => {
-      pending.set(id, { resolve, reject });
+    const result = new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject, channel });
       try {
         if (files && !rustHost) {
           if (!host.postMessageWithAdditionalObjects) throw new Error('Обновите WebView2 Runtime для перетаскивания файлов.');
@@ -36,7 +36,36 @@
         } else host.postMessage(message);
       } catch (error) { pending.delete(id); reject(error); }
     });
+    if (!timeoutMs) return result;
+    const timer = setTimeout(() => {
+      const entry = pending.get(id);
+      pending.delete(id);
+      entry?.reject(new Error('stalled'));
+    }, timeoutMs);
+    return result.finally(() => clearTimeout(timer));
   }
+
+  // Only a frame request can receive mapped pixels. VideoFrame copies the BGRX
+  // image before the WebView2 mapping is released and reused by the next request.
+  if (rustHost && window.chrome?.webview?.releaseBuffer) window.chrome.webview.addEventListener('sharedbufferreceived', event => {
+    const meta = event.additionalData;
+    if (meta?.type !== 'wallpaper-engine') return;
+    const request = pending.get(meta.id);
+    const entry = request?.channel === 'wallpaper-engine-frame' ? request : null;
+    if (entry) pending.delete(meta.id);
+    let buffer;
+    try {
+      buffer = event.getBuffer();
+      if (!entry) return; // A late frame still needs to release its mapping.
+      entry.resolve(new VideoFrame(buffer, {
+        format: 'BGRX', codedWidth: meta.width, codedHeight: meta.height, timestamp: 0
+      }));
+    } catch (error) {
+      entry?.reject(error);
+    } finally {
+      if (buffer) window.chrome.webview.releaseBuffer(buffer);
+    }
+  });
 
   function on(channel, callback) {
     if (!listeners.has(channel)) {
@@ -206,6 +235,7 @@
     startWindowDrag: () => invoke('window-drag'),
     onWindowMaximizedState: (callback) => on('window-maximized-state', callback),
     onWindowVisibility: (callback) => on('window-visibility', callback),
+    checkBuild: (payload) => invoke('check-build', payload),
     launchHorizon: (payload) => invoke('launch-horizon', payload),
     launchMinecraft: (payload) => invoke('launch-minecraft', payload),
     getLaunchState: () => invoke('get-launch-state'),
@@ -213,7 +243,15 @@
     stopMinecraft: (payload) => invoke('stop-minecraft', payload),
     onLaunchProgress: (callback) => on('launch-progress', callback),
     onDownloadProgress: (callback) => on('download-progress', callback),
+    minecraftClick: () => invoke('minecraft-click'),
     getWallpaperMedia: (payload) => invoke('wallpaper-media', payload),
+    wallpaperEngine: rustHost ? {
+      list: () => invoke('wallpaper-engine-scenes'),
+      properties: id => invoke('wallpaper-engine-definitions', id),
+      update: settings => invoke('wallpaper-engine-update', settings),
+      select: settings => invoke('wallpaper-engine', settings),
+      frame: (token, first) => invoke('wallpaper-engine-frame', token, null, first ? 18000 : 7000)
+    } : null,
     setActivity: (payload) => invoke('activity-set', payload),
     onLaunchLog: (callback) => on('launch-log', callback),
     onLaunchDebug: (callback) => on('launch-debug', callback),

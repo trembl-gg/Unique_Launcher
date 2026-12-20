@@ -1,0 +1,92 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { createHash } = require('node:crypto');
+const { Client, Authenticator } = require('minecraft-launcher-core');
+const { createClient, loggingOptions, prepareAssetIndex, verifyAssets } = require('../lib/minecraft-runtime');
+const advice = require('../renderer/version-advice');
+
+async function argumentsFor(root, id, custom) {
+  const metadata = { id, mainClass: 'Vanilla', libraries: [], arguments: {
+    game: ['--username', '${auth_player_name}', '--assetIndex', '${assets_index_name}', '--userType', '${user_type}',
+      '--version', '${version_name}', '--gameDir', '${game_directory}', '--uuid', '${auth_uuid}']
+  } };
+  const dir = path.join(root, 'versions', custom || id);
+  const versionJson = path.join(root, id + '.json');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(versionJson, JSON.stringify(metadata));
+  fs.writeFileSync(path.join(dir, (custom || id) + '.jar'), 'test');
+  if (custom) fs.writeFileSync(path.join(dir, custom + '.json'), JSON.stringify({ ...metadata, id: custom, mainClass: 'Modded' }));
+  let checked = false;
+  const client = createClient(Client, async () => { checked = true; });
+  // Exercise the real 3.x argument builder without a network or JRE dependency in CI.
+  client.printVersion = () => {
+    client.handler.checkJava = async () => ({ run: true });
+    client.handler.getNatives = async () => root;
+    client.handler.downloadAsync = async () => { throw Error('Unexpected online fallback'); };
+  };
+  client.startMinecraft = args => args;
+  const auth = await Authenticator.getAuth('Guest');
+  const args = await client.launch({
+    root, version: { number: id, type: 'release', custom },
+    memory: { min: 1024, max: 10240 }, authorization: auth,
+    overrides: { versionJson, classes: [], assetIndex: '34', ...loggingOptions(metadata, []) },
+    customLaunchArgs: ['--width', '900']
+  });
+  assert(checked && args, 'MCLC must prepare resources and produce a command for ' + id);
+  assert(args.includes(custom ? 'Modded' : 'Vanilla'));
+  assert(args.includes('-Xmx10240M') && args.includes('-Xms1024M'));
+  assert.equal(args[args.indexOf('--assetIndex') + 1], '34');
+  assert.equal(args[args.indexOf('--username') + 1], 'Guest');
+  assert.deepEqual(args.slice(-2), ['--width', '900']);
+  return args.filter(arg => arg.startsWith('-Dlog4j'));
+}
+
+(async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'unique runtime '));
+  try {
+    const xml = path.resolve(__dirname, '../lib/log4j2_112-116.xml');
+    const sha1 = data => createHash('sha1').update(data).digest('hex');
+    assert.equal(sha1(fs.readFileSync(xml)), '02937d122c86ce73319ef9975b58896fc1b491d1');
+    assert.deepEqual(await argumentsFor(root, '1.16.5', 'fabric-test'), ['-Dlog4j.configurationFile=' + xml]);
+    for (const id of ['1.17', '1.17.1', '1.18']) {
+      assert.deepEqual(await argumentsFor(root, id), ['-Dlog4j2.formatMsgNoLookups=true']);
+    }
+    for (const id of ['1.18.1', '1.20.1', '26.3']) assert.deepEqual(await argumentsFor(root, id), []);
+    assert.throws(() => loggingOptions({ id: '1.16' }, [], __filename), /Invalid Mojang/);
+    assert.throws(() => loggingOptions({ id: '1.18' }, ['-Dlog4j2.formatMsgNoLookups=false']), /conflicting/);
+    assert.equal(loggingOptions({ id: '21w01a', libraries: [{ name: 'org.apache.logging.log4j:log4j-core:2.8.1' }] }, []).logj4ConfigurationFile, xml);
+
+    const data = Buffer.from('asset');
+    const hash = sha1(data);
+    const object = { hash, size: data.length };
+    const index = Buffer.from(JSON.stringify({ objects: { a: object, b: object } }));
+    const metadata = { id: '26.3', assetIndex: { id: '34', sha1: sha1(index), size: index.length, url: 'index' } };
+    let transfers = 0;
+    async function download(url, file, progress, integrity) {
+      transfers++;
+      const bytes = url === 'index' ? index : data;
+      assert.equal(integrity.hashes.sha1, sha1(bytes));
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, bytes);
+    }
+    const assets = () => verifyAssets(root, '34', download, () => {}, () => {});
+    assert.equal(await prepareAssetIndex(root, metadata, '', download), '34');
+    await assets();
+    await assets();
+    assert.equal(transfers, 2);
+    fs.writeFileSync(path.join(root, 'assets', 'objects', hash.slice(0, 2), hash), 'wrong');
+    await assets();
+    assert.equal(transfers, 3);
+    await assert.rejects(verifyAssets(root, '34', download, () => { throw Error('cancel'); }, () => {}), /cancel/);
+
+    for (const id of ['1.16', '1.16.5', '1.17.1', '1.18']) assert.equal(advice(id, 'ru').level, 'security');
+    for (const id of ['1.18.1', '1.19.2', '1.20.4', '1.20.6', '1.21.1', '26.3']) assert.equal(advice(id, 'ru').level, 'neutral');
+    for (const id of ['1.19.1', '1.20.3', '1.20.5']) assert.equal(advice(id, 'es').level, 'warning');
+    assert.equal(advice('1.21', 'en').level, 'server');
+    assert.equal(advice('26.3-snapshot-1', 'ru').level, 'preview');
+    console.log('PASS: MCLC launch arguments, protected Log4j settings, assets, repair, cancellation and version advisories');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+})().catch(error => { console.error(error); process.exitCode = 1; });
