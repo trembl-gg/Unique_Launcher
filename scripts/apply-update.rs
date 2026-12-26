@@ -112,8 +112,17 @@ fn install(source: &Path, root: &Path, fail: Option<usize>) -> io::Result<()> {
     result
 }
 
+mod legacy_idle;
+
 fn main() {
     let args: Vec<_> = env::args_os().collect();
+    if args.len() == 4 && args[1] == "--idle" {
+        let idle = args[3]
+            .to_str()
+            .and_then(|s| s.parse().ok())
+            .and_then(|pid| legacy_idle::idle(Path::new(&args[2]), pid));
+        std::process::exit(if idle.is_some() { 0 } else { 2 });
+    }
     if args.len() != 3 || install(Path::new(&args[1]), Path::new(&args[2]), None).is_err() {
         std::process::exit(1);
     }

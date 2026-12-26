@@ -1,14 +1,14 @@
 # Изменения UNIQUE LAUNCHER
 
-## 1.2.0 · кандидат / release candidate
+## 1.2.0
 
 - В профиле шкала Spotify движется по локальным монотонным часам. Пауза и перемотка учитываются при получении ответа без дополнительных запросов.
 - Зимний слой и Хэллоуин сочетаются с палитрами. Добавлены интерактивный снег, отдельные настройки формы и автосохранение ссылок профиля.
 - Проверка сборки учитывает метаданные Log4j. Обновления модов проверяются по хешам. Новые Java-профили используют общий каталог ресурсов.
 - Установщик содержит лаунчер и его зависимости. Для Horizon подготовьте собственный клиент и ресурсы. В обновлении появились индикатор загрузки и откат файлов при ошибке замены.
-- Перед обновлением с 1.1.0 закройте игру и лаунчер. Полная проверка обновления через установленное приложение ещё не завершена.
+- Завершите игру перед обновлением. Установщик может предложить штатно закрыть запущенную 1.1.0 и продолжить.
 
-**English** · Smooth Spotify progress without extra polling, seasonal themes, profile autosave, build checks and mod updates. The installer excludes Horizon and Minecraft content. Close the game and legacy launcher before upgrading. End-to-end upgrade verification is pending.
+**English** · Smooth Spotify progress without extra polling, seasonal themes, profile autosave, build checks and mod updates. The installer excludes Horizon and Minecraft content. Finish the game before upgrading. Setup can ask the running 1.1.0 launcher to exit and continue automatically.
 
 ## 1.1.0
 

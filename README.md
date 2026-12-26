@@ -6,7 +6,7 @@
 
 [Скачать / Download](https://github.com/trembl-gg/Unique_Launcher/releases/latest) · [Установка](#установка) · [Изменения](CHANGELOG.md) · [Локальные проверки](docs/local-1.1.0-qa.md)
 
-> Снимки и описание ниже относятся к рабочей версии. Часть изменений ещё не опубликована. Состав релиза **1.1.0** указан в [журнале изменений](CHANGELOG.md).
+> **1.2.0** · [Что изменилось](CHANGELOG.md) · [Обновление и восстановление](docs/installer.md)
 
 ![Главный экран с зимним оформлением поверх OLED](docs/screenshots/winter-oled.webp)
 
@@ -29,7 +29,7 @@
 2. Установите лаунчер, войдите в Microsoft или выберите гостевой режим.
 3. Откройте **Мои сборки**, создайте профиль и нажмите **Проверить сборку** на главной.
 
-**English** · Download the Windows installer from Releases. Sign in or use guest mode, create an instance and run the pre-launch check. Screenshots show a development build. Available features vary by release.
+**English** · Download the Windows installer from Releases. Sign in or use guest mode, create an instance and run the pre-launch check. Screenshots show the 1.2.0 interface. Available features vary by release.
 
 ## Архитектура
 
@@ -43,7 +43,7 @@ UNIQUE LAUNCHER — настольный Minecraft-лаунчер для Windows
 
 В меню «Создать сборку» выберите Java или Rust · Horizon. Для Java лаунчер запрашивает релизы Mojang начиная с 1.16 и сохраняет последний список на случай потери связи. Снапшоты включаются в настройках. В библиотеке есть фильтры по движку.
 
-Для Rust лаунчер читает поле minecraft из horizon-resources.json в комплекте поставки, установках %APPDATA%/horizon-launcher/versions и выбранной в настройках папке. «Обновить версии» повторяет поиск и запрос к Mojang. При запуске версия должна совпасть с ответом клиента на --launch-api. В кандидате 1.2.0 клиент и игровые ресурсы не распространяются. Лаунчер ищет ранее установленный комплект или локально подготовленную версию. Новые Rust-сборки имеют собственные папки. На главной странице у Java-сборок отображается «Играть», у Rust-сборок — «Играть (RUST)».
+Для Rust лаунчер читает поле minecraft из horizon-resources.json в комплекте поставки, установках %APPDATA%/horizon-launcher/versions и выбранной в настройках папке. «Обновить версии» повторяет поиск и запрос к Mojang. При запуске версия должна совпасть с ответом клиента на --launch-api. В 1.2.0 клиент и игровые ресурсы не распространяются. Лаунчер ищет ранее установленный комплект или локально подготовленную версию. Новые Rust-сборки имеют собственные папки. На главной странице у Java-сборок отображается «Играть», у Rust-сборок — «Играть (RUST)».
 
 В установленной Windows-версии кнопка «Обновить лаунчер» появляется при наличии нового стабильного релиза GitHub. Закройте игру перед обновлением. Лаунчер проверит размер и SHA-256 установщика из релиза, запустит его и перезапустится после установки.
 

@@ -80,7 +80,7 @@ FunctionEnd
     IntOp $2 $2 - 1
     IntCmp $2 0 locked locked retry_lock
   locked:
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Finish Minecraft, save pending changes and close UNIQUE LAUNCHER before retrying. Older versions require manual exit." /SD IDCANCEL IDRETRY reset_lock
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Finish Minecraft, save pending changes and close UNIQUE LAUNCHER before retrying." /SD IDCANCEL IDRETRY reset_lock
     Abort
   reset_lock:
     StrCpy $2 50
@@ -94,9 +94,6 @@ Function RequestLauncherExit
   scan:
     System::Call 'user32::FindWindowExW(p 0, p r3, p 0, w "UNIQUE LAUNCHER") p.r3'
     StrCmp $3 0 done
-    ; Only versions that can flush settings and veto exit during a game.
-    System::Call 'user32::GetPropW(p r3, w "Unique.SafeExit.v1") p.r4'
-    StrCmp $4 1 0 scan
     System::Call 'user32::GetWindowThreadProcessId(p r3, *i .r4)'
     System::Call 'kernel32::OpenProcess(i 0x1000, i 0, i r4) p.r5'
     StrCmp $5 0 scan
@@ -107,9 +104,38 @@ Function RequestLauncherExit
     MessageBox MB_OKCANCEL|MB_ICONQUESTION "Закрыть лаунчер и продолжить? / Close UNIQUE Launcher and continue?" IDOK confirmed
     Abort
   confirmed:
+    ; Revalidate identity after the user has responded. Never terminate a process.
+    System::Call 'user32::GetWindowThreadProcessId(p r3, *i .r8)'
+    StrCmp $8 $4 0 blocked
+    System::Call 'user32::GetPropW(p r3, w "Unique.SafeExit.v1") p.r8'
+    StrCmp $8 1 modern
+    ClearErrors
+    ${GetFileVersion} "$INSTDIR\UNIQUE LAUNCHER.exe" $8
+    IfErrors blocked
+    StrCmp $8 "1.1.0.0" 0 blocked
+    ClearErrors
+    ExecWait '"$PLUGINSDIR\apply.exe" --idle "$INSTDIR" $4' $7
+    IfErrors blocked
+    StrCmp $7 0 send blocked
+  modern:
     System::Call 'user32::SetPropW(p r3, w "Unique.ExitRequested.v1", p 1) i.r7'
+    StrCmp $7 0 blocked
+  send:
+    System::Call 'user32::GetWindowThreadProcessId(p r3, *i .r8)'
+    StrCmp $8 $4 0 blocked
+    System::Call 'user32::PostMessageW(p r3, i 16, p 0, p 0) i.r7'
+    StrCmp $7 0 blocked
+    System::Call 'kernel32::OpenProcess(i 0x100000, i 0, i r4) p.r5'
+    StrCmp $5 0 done
+    System::Call 'kernel32::WaitForSingleObject(p r5, i 12000) i.r7'
+    System::Call 'kernel32::CloseHandle(p r5)'
     StrCmp $7 0 done
-    System::Call 'user32::PostMessageW(p r3, i 16, p 0, p 0)'
+  blocked:
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Не удалось безопасно закрыть лаунчер. Завершите игру и повторите. / Finish the game or close the launcher manually, then retry." IDRETRY retry_exit
+    Abort
+  retry_exit:
+    StrCpy $3 0
+    Goto scan
   done:
 FunctionEnd
 
