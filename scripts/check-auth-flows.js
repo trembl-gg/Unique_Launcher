@@ -46,14 +46,18 @@ async function check() {
   const source = fs.readFileSync('renderer/renderer.js', 'utf8');
   const enter = source.slice(source.indexOf('async function enterLauncher('), source.indexOf('async function login('));
   const auth = source.slice(source.indexOf('async function guestLogin('), source.indexOf('async function register('));
-  const elements = new Map(['guest-button', 'skin-album'].map(id => [id, element()]));
+  const elements = new Map(['guest-button', 'skin-album', 'spotify-redirect-uri'].map(id => [id, element()]));
   const authScreen = element();
   const launcherScreen = element(true);
   const guestMessage = element();
   const loginMessage = element();
   const calls = [];
   const renderer = vm.createContext({
-    document: { getElementById: id => elements.get(id) }, activeUser: null,
+    document: { getElementById: id => elements.get(id) }, activeUser: null, currentProfile: null,
+    spotifyClientInput: element(), spotifyClientMessage: element(),
+    cancelSpotifyConnection() {}, applySpotifyProfileToUi() {},
+    promptedMods:new Set(), modUpdateStatus:element(), modOffers:new Map(), setTimeout() {}, checkModrinthUpdates() {},
+    saveProfileLinks: async () => {}, retryLinks: element(), profileMessage: element(), linkDraft: null, offerSeason() {},
     authScreen, launcherScreen, guestMessage, loginMessage, microsoftLoginButton: element(),
     fields: { guestNick: element() }, updateUserIdentity() {}, refreshAccountSwitcher: async () => {},
     loadAppState: async () => {}, startUpdateChecks() {}, saveSettings: async () => {}, refreshPreviews: async () => {},

@@ -74,13 +74,13 @@ FunctionEnd
     ${EndIf}
     ${If} $1 != 32
     ${AndIf} $1 != 33
-      Goto unlocked
+      Goto locked
     ${EndIf}
     Sleep 200
     IntOp $2 $2 - 1
     IntCmp $2 0 locked locked retry_lock
   locked:
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Close UNIQUE LAUNCHER and retry." /SD IDCANCEL IDRETRY reset_lock
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Finish Minecraft, save pending changes and close UNIQUE LAUNCHER before retrying. Older versions require manual exit." /SD IDCANCEL IDRETRY reset_lock
     Abort
   reset_lock:
     StrCpy $2 50
@@ -88,8 +88,32 @@ FunctionEnd
   unlocked:
 !macroend
 
+Function RequestLauncherExit
+  IfSilent done
+  StrCpy $3 0
+  scan:
+    System::Call 'user32::FindWindowExW(p 0, p r3, p 0, w "UNIQUE LAUNCHER") p.r3'
+    StrCmp $3 0 done
+    ; Only versions that can flush settings and veto exit during a game.
+    System::Call 'user32::GetPropW(p r3, w "Unique.SafeExit.v1") p.r4'
+    StrCmp $4 1 0 scan
+    System::Call 'user32::GetWindowThreadProcessId(p r3, *i .r4)'
+    System::Call 'kernel32::OpenProcess(i 0x1000, i 0, i r4) p.r5'
+    StrCmp $5 0 scan
+    System::Call 'kernel32::QueryFullProcessImageNameW(p r5, i 0, w .r6, *i ${NSIS_MAX_STRLEN}) i.r7'
+    System::Call 'kernel32::CloseHandle(p r5)'
+    StrCmp $7 0 scan
+    StrCmp $6 "$INSTDIR\UNIQUE LAUNCHER.exe" 0 scan
+    MessageBox MB_OKCANCEL|MB_ICONQUESTION "Закрыть лаунчер и продолжить? / Close UNIQUE Launcher and continue?" IDOK confirmed
+    Abort
+  confirmed:
+    System::Call 'user32::SetPropW(p r3, w "Unique.ExitRequested.v1", p 1) i.r7'
+    StrCmp $7 0 done
+    System::Call 'user32::PostMessageW(p r3, i 16, p 0, p 0)'
+  done:
+FunctionEnd
+
 Section "UNIQUE LAUNCHER" SEC_MAIN
-  !insertmacro WaitForLauncher
   Call CheckWebView
   ${If} $1 == ""
     MessageBox MB_YESNO|MB_ICONQUESTION "Microsoft Edge WebView2 Runtime is required. Install it now? Internet access is needed." /SD IDNO IDYES install_runtime
@@ -105,9 +129,28 @@ Section "UNIQUE LAUNCHER" SEC_MAIN
       Abort
     ${EndIf}
   ${EndIf}
-  SetOutPath "$INSTDIR"
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File /oname=apply.exe "${APPLY_EXE}"
+  SetOutPath "$PLUGINSDIR\payload"
+  ClearErrors
   File /r "${APP_DIR}\*"
-  WriteUninstaller "$INSTDIR\uninstaller.exe"
+  WriteUninstaller "$PLUGINSDIR\payload\uninstaller.exe"
+  IfErrors stage_error
+  CreateDirectory "$INSTDIR"
+  Call RequestLauncherExit
+  !insertmacro WaitForLauncher
+  SetOutPath "$PLUGINSDIR"
+  ClearErrors
+  ExecWait '"$PLUGINSDIR\apply.exe" "$PLUGINSDIR\payload" "$INSTDIR"' $0
+  IfErrors stage_error
+  StrCmp $0 0 installed
+  stage_error:
+    SetErrorLevel 1
+    MessageBox MB_ICONSTOP "Update failed. Check free space and file locks. Keep any .unique-update-* recovery folder in the installation directory." /SD IDOK
+    Abort
+  installed:
+  SetOutPath "$INSTDIR"
   CreateDirectory "$SMPROGRAMS\UNIQUE LAUNCHER"
   CreateShortcut "$SMPROGRAMS\UNIQUE LAUNCHER\Uninstall UNIQUE LAUNCHER.lnk" "$INSTDIR\uninstaller.exe"
   CreateShortcut "$SMPROGRAMS\UNIQUE LAUNCHER\UNIQUE LAUNCHER.lnk" "$INSTDIR\UNIQUE LAUNCHER.exe" "" "$INSTDIR\UNIQUE LAUNCHER.exe" 0

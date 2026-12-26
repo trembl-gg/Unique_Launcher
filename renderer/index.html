@@ -171,6 +171,7 @@
             </div>
           </div>
 
+          <aside id="season-offer" hidden><span></span> <button class="tiny-button" type="button">Авто</button> <button class="tiny-button" type="button">Отмена</button></aside>
           <p id="version-warning" class="version-advice" role="status" data-i18n-ignore hidden></p>
           <nav class="instance-home-tabs" aria-label="Сборка">
             <button class="tiny-button" id="home-instance-content" type="button">Содержимое</button>
@@ -434,7 +435,9 @@
                 <button class="tiny-button" id="refresh-mods-panel" type="button">Обновить</button>
               </div>
               <button class="tiny-button" id="open-user-mods-panel" type="button">Открыть папку</button>
-              <button class="tiny-button" id="check-modrinth-updates" type="button">Check Modrinth updates</button>
+              <button class="tiny-button" id="check-modrinth-updates" type="button">Проверить обновления</button>
+              <button class="tiny-button" id="update-all-mods" type="button" hidden>Обновить все моды</button>
+              <p class="hint" id="mod-update-status" role="status"></p>
               <div class="content-manager-tabs" id="content-manager-tabs">
   <button class="tiny-button" data-content-tab="mods" type="button">Моды</button>
   <button class="tiny-button" data-content-tab="resourcepack" type="button">Текстуры</button>
@@ -462,8 +465,9 @@
           <div class="settings-tabbar" aria-label="Вкладки настроек">
             <span class="settings-indicator" aria-hidden="true"></span>
             <button class="settings-tab active" type="button" data-settings-tab="info">Информация</button>
-            <button class="settings-tab" type="button" data-settings-tab="game">Настройки</button>
-            <button class="settings-tab" type="button" data-settings-tab="debug">Диагностика</button>
+            <button class="settings-tab" type="button" data-settings-tab="game">Java и запуск</button>
+            <button class="settings-tab" type="button" data-settings-tab="custom">Кастомизация</button>
+            <button class="settings-tab" type="button" data-settings-tab="debug">Хранилище и диагностика</button>
             <button class="settings-tab" type="button" data-settings-tab="experiments">Экспериментальные</button>
           </div>
           <div class="settings-grid">
@@ -488,6 +492,9 @@
               <h3>Horizon · Minecraft на Rust</h3>
               <p class="hint">Клиент Horizon и основные ресурсы Minecraft 26.3 включены в установщик. Звуки и музыка (~377 МБ) скачиваются при первом запуске Rust; затем доступны без повторной загрузки.</p>
               <p class="hint">Для Rust нужен Microsoft-аккаунт с Java Edition. Список версий зависит от установленных клиентов Horizon и подготовленных ресурсов. Для запуска создайте отдельную Rust-сборку. Моды Java не поддерживаются.</p>
+              <label>Horizon · Minecraft
+                <select id="horizon-slot"><option value="">Авто</option><option>26.3</option><option>26.4.1</option></select>
+              </label>
               <div class="horizon-settings">
                 <label>Клиент Horizon<input id="horizon-executable" readonly placeholder="Выберите horizon-client.exe" /></label>
                 <button class="tiny-button" id="choose-horizon-client" type="button">Выбрать клиент</button>
@@ -535,7 +542,7 @@
               </label>
             </section>
 
-            <section class="panel-section wide" data-settings-group="game">
+            <section class="panel-section wide" data-settings-group="debug">
               <div class="section-head compact"><h3>Папка игры</h3></div>
               <p class="file-line" id="game-storage-path" data-i18n-ignore></p>
               <p class="hint">Перенос выполняется при следующем запуске. Исходная папка сохраняется. Нужна пустая папка и место для копии.</p>
@@ -546,7 +553,7 @@
               <p class="hint" id="game-storage-status" role="status"></p>
             </section>
 
-            <section class="panel-section wide" data-settings-group="game">
+            <section class="panel-section wide" data-settings-group="custom">
               <div class="section-head">
                 <h3>Обои главного меню</h3>
                 <button class="tiny-button choose-action" id="choose-wallpaper" type="button">Выбрать фото, GIF или видео</button>
@@ -578,7 +585,7 @@
               </label>
               <p class="hint">Добавляет тестовые версии в список при создании сборки. Для снапшотов рекомендуется Vanilla; загрузчики модов доступны не для всех версий.</p>
             </section>
-            <section class="panel-section wide" data-settings-group="game">
+            <section class="panel-section wide" data-settings-group="custom">
               <div class="section-head compact">
                 <h3>Внешний вид</h3>
                 <span>UI</span>
@@ -594,8 +601,10 @@
               <div class="appearance-grid">
                 <label>
                   Сезонная тема
-                  <select id="season-theme">
-                    <option value="normal">Обычная</option>
+                  <select id="season-theme" title="17.10 – 02.11 · 01.12 – 10.01">
+                    <option value="normal">Выкл.</option>
+                    <option value="auto">Авто</option>
+                    <option value="halloween">Хэллоуин</option>
                     <option value="winter">Новогодняя</option>
                   </select>
                 </label>
@@ -622,8 +631,9 @@
                   <input id="accent-color" type="color" value="#80ce86" />
                 </label>
                 <small class="hint">Изменения сохраняются автоматически</small>
+                <p class="hint snow-setting">Проведите мышью с зажатой левой кнопкой по снегу, чтобы слепить снеговика. 0% выключает снег.</p>
                 <label class="transparency-setting snow-setting">Скорость снега <output id="snow-speed-value" for="snow-speed">100%</output>
-                  <span class="setting-range"><input id="snow-speed" type="range" min="25" max="300" step="25" value="100" /></span>
+                  <span class="setting-range"><input id="snow-speed" type="range" min="0" max="300" step="25" value="100" /></span>
                 </label>
                 <label class="transparency-setting">Прозрачность панелей <output id="interface-transparency-value" for="interface-transparency">0%</output><span class="setting-range"><input id="interface-transparency" type="range" min="0" max="70" step="5" value="0" /></span><small class="hint">Фон виден сквозь панели</small></label>
                 <label class="check-row setting-check">
@@ -636,7 +646,7 @@
                 </label>
                 <label class="check-row setting-check">
                   <input id="economy" type="checkbox" data-personal="economy" />
-                  <span>Экономия ресурсов<small class="hint">Снег и звёзды до 15 кадров/с, живой фон до 10</small></span>
+                  <span>Экономия ресурсов<small class="hint">Приостанавливает снег, звёзды, живые обои и опрос Spotify</small></span>
                 </label>
                 <div class="sound-controls" id="button-sound">
                   <label class="check-row setting-check"><input id="click-sounds" type="checkbox" /><span>Звук кнопок Minecraft</span></label>
@@ -681,7 +691,7 @@
                 </div>
               </div>
             </section>
-            <section class="panel-section wide" data-settings-group="game">
+            <section class="panel-section wide" data-settings-group="custom">
               <div class="section-head compact">
                 <h3>Детали интерфейса</h3>
                 <button class="tiny-button" id="reset-details" type="button">Сбросить детали</button>
@@ -696,6 +706,9 @@
                 </label>
                 <label class="transparency-setting">Текст журнала <output for="log-size"></output>
                   <span class="setting-range"><input id="log-size" data-personal="logSize" type="range" min="11" max="18" value="12" /></span>
+                </label>
+                <label class="transparency-setting">Скругление выбора аккаунта и сборки <output for="picker-radius"></output>
+                  <span class="setting-range"><input id="picker-radius" data-personal="pickerRadius" type="range" min="0" max="24" value="12" /></span>
                 </label>
                 <label class="transparency-setting">Скругление панелей <output for="panel-radius"></output>
                   <span class="setting-range"><input id="panel-radius" data-personal="radius" type="range" min="0" max="24" value="12" /></span>
@@ -793,8 +806,8 @@
                 </label>
                 <p class="hint" id="skin-lookup-status">Скин будет сохранён в профиль лаунчера и применён как текущий.</p>
               </div>
-              <button class="primary-button profile-save-button" id="save-profile-links" type="button">Сохранить профиль</button>
-              <p class="message" id="profile-message"></p>
+              <p class="message" id="profile-message" role="status"></p>
+              <button class="tiny-button" id="retry-profile-links" type="button" hidden>Повторить</button>
             </section>
 
             <section class="panel-section spotify-section">
@@ -822,6 +835,21 @@
                 <button class="tiny-button" id="refresh-spotify" type="button">Обновить</button>
                 <button class="tiny-button" id="disconnect-spotify" type="button">Отключить</button>
               </div>
+              <details class="spotify-client-settings">
+                <summary>Настройки подключения Spotify</summary>
+                <form id="spotify-client-form">
+                  <p class="hint">Spotify Personal · Premium · Только для личного некоммерческого использования. Не вводите Client Secret или токен.</p>
+                  <label>
+                    Client ID
+                    <input id="spotify-client-id" type="text" autocomplete="off" spellcheck="false"
+                      placeholder="Стандартный Client ID" aria-describedby="spotify-client-hint" />
+                  </label>
+                  <p class="hint" id="spotify-client-hint">Добавьте этот Redirect URI в Spotify Dashboard. Пустое поле возвращает стандартный Client ID.</p>
+                  <code id="spotify-redirect-uri"></code>
+                  <button class="tiny-button" id="spotify-client-save" type="submit">Сохранить Client ID</button>
+                  <p class="message" id="spotify-client-message" role="status"></p>
+                </form>
+              </details>
             </section>
           </div>
         </section>

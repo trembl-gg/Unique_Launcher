@@ -45,10 +45,14 @@ async function check() {
   await assert.rejects(updater({ ...asset, browser_download_url: 'https://evil.test/' + name }).download(), /установщика/);
   await assert.rejects(updater(asset).download(async () => new Response(Buffer.alloc(bytes.length))), /SHA-256/);
   await assert.rejects(updater(asset).download(async () => new Response('short')), /SHA-256/);
+  await assert.rejects(updater(asset).download(async () => { throw Error('offline'); }), /offline/);
+  await assert.rejects(updater(asset).download(async () => new Response('', { status: 503 })), /503/);
+  const progress = [];
   const target = await updater(asset).download(async url => {
     assert.equal(url, asset.browser_download_url);
     return new Response(bytes);
-  });
+  }, value => progress.push(value));
+  assert.deepEqual(progress, [99, 100]);
   const fs = require('node:fs/promises');
   assert.deepEqual(await fs.readFile(target), bytes);
   await fs.unlink(target);

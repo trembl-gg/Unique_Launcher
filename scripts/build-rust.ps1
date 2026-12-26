@@ -39,8 +39,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Packaged Node.js must support the system CA store.' }
     & $node (Join-Path $root 'scripts/export-spotify-config.js') $output
     if ($LASTEXITCODE -ne 0) { throw 'Cannot export public Spotify configuration.' }
-    & $node (Join-Path $root 'scripts/package-horizon.js') $output
-    if ($LASTEXITCODE -ne 0) { throw 'Cannot package the Horizon game client.' }
+    if (Test-Path (Join-Path $output 'horizon')) { throw 'Refusing to bundle game resources.' }
     Push-Location $output
     try {
         & $npm ci --omit=dev --ignore-scripts --no-audit --no-fund

@@ -880,7 +880,9 @@ input[type="range"] {
 
 .spotify-progress-track span {
   display: block;
-  width: 0%;
+  width: 100%;
+  transform-origin: left;
+  transform: scaleX(0);
   height: 100%;
 }
 
@@ -1332,19 +1334,10 @@ body[data-theme="contrast"]::before {
   height: 18px;
 }
 
-.panel-section:has(.custom-select.is-open),
-.settings-panel:has(.custom-select.is-open),
-.profile-panel:has(.custom-select.is-open),
-.side-panel:has(.custom-select.is-open) {
+.panel-section:has(.custom-select.is-open) {
   overflow: visible;
 }
-
-.dashboard:has(.custom-select.is-open),
-.settings-grid:has(.custom-select.is-open),
-.profile-grid:has(.custom-select.is-open),
-.launcher-screen:has(.custom-select.is-open) {
-  overflow: visible;
-}
+/* Keep ancestor scroll containers intact when opening an option list. */
 
 .settings-panel:has(.custom-select.is-open),
 .profile-panel:has(.custom-select.is-open),
@@ -4377,6 +4370,38 @@ h3, .section-head h3 {
 
 .spotify-section .section-head {
   margin-bottom: 0;
+}
+
+.spotify-client-settings {
+  margin-top: 16px;
+}
+
+.spotify-client-settings summary {
+  cursor: pointer;
+}
+
+.spotify-client-settings form {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.spotify-client-settings label {
+  width: 100%;
+}
+
+.spotify-client-settings code {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.spotify-client-settings .message:empty {
+  display: none;
+}
+
+.spotify-client-settings .hint {
+  margin: 0;
 }
 
 #spotify-status {

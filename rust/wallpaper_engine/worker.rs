@@ -5,9 +5,14 @@ use super::{
     capture::{Apartment, Capture, Frame},
     engine,
 };
+use crate::native::ProcessJob;
 use std::{
     io::{self, Read, Write},
     process::{Child, Command, Stdio},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -18,13 +23,25 @@ pub const MODE: &str = "--wallpaper-capture";
 pub(super) struct Worker(Child);
 
 impl Worker {
-    pub fn start(token: &str) -> io::Result<Self> {
+    pub fn start(
+        token: &str,
+        cancelled: &AtomicBool,
+        capture_process: &Mutex<Option<ProcessJob>>,
+    ) -> io::Result<Self> {
         let child = Command::new(std::env::current_exe()?)
             .args([MODE, token])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()?;
         let mut worker = Self(child);
+        let job = ProcessJob::new(&worker.0).map_err(io::Error::other)?;
+        {
+            let mut process = capture_process.lock().map_err(|_| io::ErrorKind::BrokenPipe)?;
+            if cancelled.load(Ordering::Relaxed) {
+                return Err(io::ErrorKind::Interrupted.into());
+            }
+            *process = Some(job);
+        }
         // Wait until CreateForWindow has succeeded before removing the taskbar tab.
         worker.output()?.read_exact(&mut [0])?;
         Ok(worker)
@@ -70,6 +87,7 @@ impl Drop for Worker {
     fn drop(&mut self) {
         self.0.stdin.take();
         self.0.stdout.take();
+        let _ = self.0.kill();
         let _ = self.0.wait();
     }
 }

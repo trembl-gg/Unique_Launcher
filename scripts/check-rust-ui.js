@@ -35,6 +35,11 @@ async function checkWallpaperEngine(page, sceneId, pid) {
     return changed;
   });
   assert(changed > 1, 'Expected motion in the captured Workshop scene');
+  await page.check('#economy');
+  await page.waitForFunction(() => !document.body.dataset.wallpaperEngine && !document.querySelector('#wallpaper-engine-frame').width);
+  assert(await page.isChecked('#wallpaper-engine-enabled'));
+  await page.uncheck('#economy');
+  await page.waitForFunction(() => document.body.dataset.wallpaperEngine === 'live');
   await page.evaluate(() => setLaunchActive(true, true));
   await page.waitForFunction(() => !document.body.dataset.wallpaperEngine && !document.querySelector('#wallpaper-engine-frame').width);
   await page.evaluate(() => setLaunchActive(false));
@@ -86,10 +91,10 @@ async function checkWallpaperEngine(page, sceneId, pid) {
   fs.writeFileSync(path.join(profile, 'roaming/minecraft-launcher/launcher-data.json'),
     JSON.stringify({ gameStorageRoot: path.join(profile, 'roaming/minecraft-launcher/minecraft') }));
   const client = path.join(roaming, 'horizon-launcher/versions/ui-test');
-  const resourcesDir = path.join(client, '.local/horizon-client/1.21.1');
+  const resourcesDir = path.join(client, '.local/horizon-client/26.4.1');
   fs.mkdirSync(resourcesDir, { recursive: true });
   fs.writeFileSync(path.join(client, 'horizon-client.exe'), 'UI fixture, never executed');
-  fs.writeFileSync(path.join(resourcesDir, 'horizon-resources.json'), '{"minecraft":"1.21.1"}');
+  fs.writeFileSync(path.join(resourcesDir, 'horizon-resources.json'), '{"minecraft":"26.4.1"}');
   const listener = net.createServer();
   await new Promise(resolve => listener.listen(0, '127.0.0.1', resolve));
   const port = listener.address().port;
@@ -132,7 +137,7 @@ async function checkWallpaperEngine(page, sceneId, pid) {
     assert(page, `Original renderer did not load; open pages: ${browser.contexts()[0].pages().map(p => p.url()).join(', ')}`);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.setViewportSize({ width: 1280, height: 800 });
+    // Native WebView2 owns the viewport. CDP emulation clips maximized windows.
     await page.locator('#startup-screen').waitFor({ state: 'hidden' });
     await page.fill('#guest-nick', 'RustUIQA');
     await page.click('#guest-button');
@@ -146,7 +151,71 @@ async function checkWallpaperEngine(page, sceneId, pid) {
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.screenshot({ path: `.tools/qa-rust-original-${name}.png` });
     };
+    const checkBounds = async () => {
+      const geometry = await page.evaluate(async () => {
+        const { clientPixels, viewPixels } = await window.api.getHardwareInfo();
+        return {clientPixels, viewPixels, screen: [screen.width, screen.height], viewport: [innerWidth, innerHeight],
+          dpr:devicePixelRatio, appWidth:document.querySelector('.app').getBoundingClientRect().width};
+      });
+      console.log('Native viewport', JSON.stringify(geometry));
+      assert(Math.abs(geometry.appWidth - geometry.viewport[0]) <= 1);
+      if (geometry.viewPixels) {
+        assert.deepEqual(geometry.clientPixels, geometry.viewPixels);
+        geometry.viewport.forEach((v, i) => assert(Math.abs(v * geometry.dpr - geometry.viewPixels[i]) <= 2));
+      }
+    };
+    await checkBounds();
     await capture('home');
+    if (process.env.UNIQUE_TEST_RESTORE === '1' && await page.evaluate(() => window.api.isWindowMaximized())) {
+      await page.evaluate(() => window.api.windowControl('maximize'));
+      await page.waitForTimeout(600);
+      await checkBounds();
+      await capture('restored');
+    }
+    if (process.env.UNIQUE_BENCH === '1') {
+      const sample = async label => {
+        await page.waitForTimeout(5000);
+        const script = [
+          '$ids = @(' + child.pid + ')',
+          '$all = Get-CimInstance Win32_Process',
+          'do { $prev = $ids.Count; $ids += @($all | Where-Object { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids } | Select-Object -ExpandProperty ProcessId) } while ($ids.Count -gt $prev)',
+          '$p = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object IDProcess -In $ids',
+          '$p | Select-Object Name,PrivateBytes,WorkingSetPrivate,WorkingSet,PercentProcessorTime | ConvertTo-Json -Compress'
+        ].join('; ');
+        const rows = JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-Command', script], { windowsHide: true }));
+        const total = field => rows.reduce((sum, row) => sum + Number(row[field]), 0);
+        console.log(label, rows.length, 'private/WS-private/WS MiB', ['PrivateBytes','WorkingSetPrivate','WorkingSet'].map(f => Math.round(total(f)/1048576)), 'CPU % of one core', total('PercentProcessorTime'));
+      };
+      await sample('normal');
+      await page.evaluate(() => { document.body.dataset.season = 'winter'; });
+      await sample('winter');
+      await page.evaluate(() => { document.getElementById('economy').checked = true; previewDetails(); });
+      await sample('economy');
+      for (let i=0; i<20; i++) {
+        await page.evaluate(() => setLauncherSection('profile'));
+        await page.waitForTimeout(100);
+        await page.evaluate(() => setLauncherSection('main'));
+        await page.waitForTimeout(100);
+      }
+      await sample('economy x20');
+      await page.evaluate(() => { document.getElementById('economy').checked = false; previewDetails(); });
+      await sample('restored');
+      await page.evaluate(() => window.api.windowControl('close')).catch(() => {});
+      await exit;
+      passed = true;
+      return;
+    }
+    const session = await page.context().newCDPSession(page);
+    for (const button of ['back', 'forward']) {
+      const url = page.url();
+      for (const type of ['mousePressed','mouseReleased']) {
+        await session.send('Input.dispatchMouseEvent', { type, button, x:400, y:200, clickCount:1 });
+      }
+      await page.waitForTimeout(200);
+      assert.equal(page.url(), url);
+      assert(await page.locator('#launcher-screen').isVisible());
+    }
+    await session.detach();
     await page.click('#rail-open-library');
     assert(await page.locator('#instance-name').isHidden());
     await page.click('#rail-create-instance');
@@ -163,7 +232,7 @@ async function checkWallpaperEngine(page, sceneId, pid) {
     await page.waitForFunction(() => !document.getElementById('refresh-versions').disabled);
     await page.evaluate(() => {
       const field = document.getElementById('instance-version');
-      field.value = '1.21.1';
+      field.value = '26.4.1';
       field.dispatchEvent(new Event('change', { bubbles: true }));
     });
     await page.fill('#instance-name', 'Horizon QA');
@@ -198,9 +267,9 @@ async function checkWallpaperEngine(page, sceneId, pid) {
     await page.click('.instance-select');
     await page.waitForFunction(() => document.getElementById('launch-button').textContent === 'Играть');
     await page.locator('[data-section="settings"]:visible').first().click();
-    for (const tab of ['game', 'debug', 'experiments', 'info']) await page.click(`[data-settings-tab="${tab}"]`);
+    for (const tab of ['game', 'custom', 'debug', 'experiments', 'info']) await page.click(`[data-settings-tab="${tab}"]`);
     assert.equal(await page.locator('[data-settings-tab="technical"], #repair-game').count(), 0);
-    await page.click('[data-settings-tab="game"]');
+    await page.click('[data-settings-tab="custom"]');
     assert(await page.isHidden('#wallpaper-engine-frame'));
     if (process.env.UNIQUE_TEST_WORKSHOP_SCENE) await checkWallpaperEngine(page, process.env.UNIQUE_TEST_WORKSHOP_SCENE, child.pid);
     await page.evaluate(async () => { fields.reduceMotion.checked = true; await saveSettings(); });
@@ -209,6 +278,34 @@ async function checkWallpaperEngine(page, sceneId, pid) {
     await page.click('#active-user');
     await page.waitForFunction(() => document.querySelector('#launcher-screen').dataset.activeSection === 'profile');
     await capture('profile');
+    // Local playback samples only. No credentials, network polling or audio.
+    const playback = await page.evaluate(async () => {
+      const initial = currentProfile;
+      const sample = { url: 'test', playing: true, progressMs: 2000, durationMs: 10000 };
+      const ratio = () => Number(spotifyProgressBar.style.transform.slice(7, -1));
+      try {
+        currentProfile = { ...initial, spotifyConnected: true };
+        fields.reduceMotion.checked = false;
+        document.body.classList.remove('reduce-motion');
+        spotifyRefreshTimer = -1;
+        setSpotifyPlayback(sample);
+        const start = ratio();
+        await new Promise(resolve => setTimeout(resolve, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1400 : 450));
+        const advanced = ratio();
+        setSpotifyPlayback({ ...sample, playing: false, progressMs: 6000 });
+        return [start, advanced, ratio(), spotifyProgressTimer];
+      } finally {
+        stopSpotifyRefresh();
+        currentProfile = initial;
+        setSpotifyPlayback(null);
+        fields.reduceMotion.checked = true;
+        document.body.classList.add('reduce-motion');
+      }
+    });
+    assert(playback[0] >= 0.2 && playback[1] > playback[0]);
+    assert.deepEqual(playback.slice(2), [0.6, null]);
+    console.log('PASS: WebView2 local Spotify progress and pause');
+
     await page.locator('[data-section="main"]:visible').first().click();
     await capture('reduced-motion');
     assert.equal(await page.evaluate(() => window.__UNIQUE_RUST__), true);

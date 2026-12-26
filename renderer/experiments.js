@@ -22,6 +22,7 @@ class LauncherExperiments {
   }
 
   applyColor() {
+    if (this.getAppearance().theme === 'contrast' || matchMedia('(forced-colors: active)').matches) return;
     this.applyTheme({ ...this.getAppearance(), accent: this.color });
   }
 
@@ -66,7 +67,7 @@ class LauncherExperiments {
   }
 
   syncMeter() {
-    const enabled = this.settings.visualizer && !document.body.classList.contains('reduce-motion') && !document.hidden && document.body.dataset.windowHidden !== 'true';
+    const enabled = !document.body.classList.contains('economy') && document.body.dataset.gameRunning !== 'true' && this.settings.visualizer && !document.body.classList.contains('reduce-motion') && !document.hidden && document.body.dataset.windowHidden !== 'true';
     this.canvas.classList.toggle('hidden', !enabled);
     if (!enabled) { this.stopMeter(); return; }
     this.canvas.width = 480; this.canvas.height = 64;

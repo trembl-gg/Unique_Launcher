@@ -74,6 +74,9 @@ const spotifyProgress = document.getElementById('spotify-progress');
 const spotifyProgressBar = document.getElementById('spotify-progress-bar');
 const spotifyCurrentTime = document.getElementById('spotify-current-time');
 const spotifyDuration = document.getElementById('spotify-duration');
+const spotifyClientInput = document.getElementById('spotify-client-id');
+const spotifyClientSave = document.getElementById('spotify-client-save');
+const spotifyClientMessage = document.getElementById('spotify-client-message');
 const windowMaximizeButton = document.getElementById('window-maximize');
 const titlebarIcon = document.getElementById('titlebar-icon');
 const navBrandIcon = document.getElementById('nav-brand-icon');
@@ -316,7 +319,6 @@ function installSvgIcons() {
   setButtonIconText(document.getElementById('open-build-library'), 'catalog', document.getElementById('open-build-library')?.textContent || 'Каталог сборок');
   setButtonIconText(document.getElementById('select-java'), 'java', document.getElementById('select-java')?.textContent || 'Выбрать');
   setButtonIconText(document.getElementById('choose-wallpaper'), 'folder', document.getElementById('choose-wallpaper')?.textContent || 'Выбрать PNG/JPG');
-  setButtonIconText(document.getElementById('save-profile-links'), 'save', document.getElementById('save-profile-links')?.textContent || 'Сохранить профиль');
   setButtonIconText(document.getElementById('connect-spotify'), 'music', document.getElementById('connect-spotify')?.textContent || 'Привязать Spotify');
   setButtonIconText(document.getElementById('refresh-spotify'), 'refresh', document.getElementById('refresh-spotify')?.textContent || 'Обновить');
   setButtonIconText(document.getElementById('disconnect-spotify'), 'link', document.getElementById('disconnect-spotify')?.textContent || 'Отключить');
@@ -344,6 +346,12 @@ function installSvgIcons() {
   setButtonIconText(launchButton, 'play', launchButton?.textContent || 'Играть');
   prependTileIcon(document.getElementById('select-skin'), 'skin');
   prependTileIcon(document.getElementById('select-cape'), 'cape');
+}
+
+for (const type of ['mousedown', 'mouseup', 'auxclick']) {
+  window.addEventListener(type, event => {
+    if (event.button === 3 || event.button === 4) event.preventDefault();
+  }, true);
 }
 
 function closeCustomSelects(except = null) {
@@ -409,18 +417,19 @@ function openCustomSelect(select) {
   state.wrapper.classList.remove('opens-up');
   if (open) {
     syncCustomSelect(select);
-    requestAnimationFrame(() => {
+    {
       const buttonRect = state.button.getBoundingClientRect();
       const menuHeight = Math.min(state.menu.scrollHeight || 0, 230);
       const shouldOpenUp = window.innerHeight - buttonRect.bottom < menuHeight + 12
         && buttonRect.top > menuHeight + 12;
       state.wrapper.classList.toggle('opens-up', shouldOpenUp);
-    });
+    }
   }
 
   if (open) {
     const selected = state.menu.querySelector('.custom-select-option.is-selected') || state.menu.querySelector('.custom-select-option');
-    selected?.scrollIntoView({ block: 'nearest' });
+    // Never scroll the page to an option before the menu has chosen its side.
+    state.menu.scrollTop = selected ? Math.max(0, selected.offsetTop - (state.menu.clientHeight - selected.offsetHeight) / 2) : 0;
   }
 }
 
@@ -602,6 +611,7 @@ function setLauncherSection(section = 'main') {
   const changed = launcherScreen.dataset.activeSection !== activeSection;
   closeCustomSelects();
   launcherScreen.dataset.activeSection = activeSection;
+  renderSpotifyProgress();
   if (changed && activeSection === 'main') queueLaunchLogRender();
   if (activeSection === 'library' || activeSection === 'create') {
     document.getElementById(activeSection === 'create' ? 'create-status-slot' : 'library-status-slot').append(buildLibraryStatus);
@@ -659,7 +669,7 @@ function syncSettingsIndicator(animate = true) {
 }
 
 function setSettingsTab(tab = 'info') {
-  const allowed = new Set(['info', 'game', 'debug', 'experiments']);
+  const allowed = new Set(['info', 'game', 'custom', 'debug', 'experiments']);
   const activeTab = allowed.has(tab) ? tab : 'info';
 
   settingsTabs.forEach((button) => {
@@ -2235,7 +2245,7 @@ function updateWallpaperPlayback() {
   void updateWallpaperImage();
   const reduced = document.body.classList.contains('reduce-motion');
   document.querySelectorAll('.wallpaper-video').forEach(video => {
-    const visible = !launcherHidden() && !launchActive && video.checkVisibility();
+    const visible = !document.body.classList.contains('economy') && !launcherHidden() && !launchActive && video.checkVisibility();
     video.volume = launcherSound.videoVolume.valueAsNumber / 100;
     video.muted = !visible || reduced || launcherSound.videoMuted.checked || video.parentElement !== wallpaperPreview;
     if (reduced && video.readyState >= 2 && !video.poster) {
@@ -2306,9 +2316,39 @@ async function setWallpaperPreview(filePath) {
   } else if (!result.success) wallpaperName.textContent = result.error || 'Не удалось открыть обои.';
 }
 
+function seasonAt(date = new Date()) {
+  const month = date.getMonth() + 1;
+  const day = month * 100 + date.getDate();
+  const name = day >= 1201 || day <= 110 ? 'winter' :
+    day >= 1017 && day <= 1102 ? 'halloween' : 'normal';
+  return { name, key: name + '-' + (date.getFullYear() - Number(month === 1)) };
+}
+
+function offerSeason() {
+  const offer = document.getElementById('season-offer');
+  const { name, key } = seasonAt();
+  const a = currentSettings?.appearance || {};
+  offer.hidden = name === 'normal' || Boolean(a.season) || a.newYear || a.seasonOffer === key;
+  if (offer.hidden) return;
+  const range = name === 'winter' ? '❄ 01.12 – 10.01' : '🎃 17.10 – 02.11';
+  offer.firstElementChild.textContent = range + ' · ' + ({
+    en: 'Enable automatic seasonal themes?', es: '¿Activar temas automáticos?'
+  }[currentSettings.language] || 'Включить сезонные темы автоматически?');
+  offer.querySelectorAll('button').forEach((button, index) => {
+    button.onclick = async () => {
+      offer.hidden = true;
+      if (!index) fields.seasonTheme.value = 'auto';
+      currentSettings.appearance.seasonOffer = key;
+      await saveSettings();
+    };
+  });
+}
+
 function getAppearanceFromFields() {
   return {
     snowSpeed: Number(fields.snowSpeed.value),
+    season: fields.seasonTheme.value === 'normal' && !currentSettings?.appearance?.season ? undefined : fields.seasonTheme.value,
+    seasonOffer: currentSettings?.appearance?.seasonOffer,
     newYear: fields.seasonTheme.value === 'winter',
     theme: fields.appearanceTheme?.value || currentSettings?.appearance?.theme || 'cosmic',
     accent: fields.accentColor?.value || currentSettings?.appearance?.accent || 'emerald',
@@ -2334,7 +2374,9 @@ function applyAppearance(appearanceOverride = null) {
     .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
   const luminance = channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
   document.body.style.setProperty('--accent-text', luminance > .179 ? '#000000' : '#ffffff');
-  document.body.dataset.theme = appearance.newYear ? 'winter' : theme;
+  document.body.dataset.theme = theme;
+  document.body.dataset.season = appearance.season === 'auto' ? seasonAt().name :
+    appearance.season || (appearance.newYear ? 'winter' : 'normal');
   for (const preset of palettes) {
     const active = preset.dataset.theme === document.body.dataset.theme && preset.dataset.color === '#' + hex.toLowerCase();
     preset.setAttribute('aria-pressed', String(active));
@@ -2389,13 +2431,21 @@ function previewDetails() {
   const values = readDetails();
   const body = document.body;
   body.style.setProperty('--radius', values.radius + 'px');
+  body.style.setProperty('--picker-radius', values.pill ? '999px' : values.pickerRadius + 'px');
   body.style.setProperty('--cover-height', values.banner + 'px');
   body.style.setProperty('--log-size', values.logSize + 'px');
   body.dataset.font = values.font;
   body.dataset.stars = String(values.stars);
   body.classList.toggle('compact-cards', values.compact);
   body.classList.toggle('pill-buttons', values.pill);
-  body.classList.toggle('economy', values.economy);
+  if (body.classList.contains('economy') !== values.economy) {
+    body.classList.toggle('economy', values.economy);
+    experiments.syncMeter();
+    wallpaperEngine.sync();
+    updateWallpaperPlayback();
+    if (values.economy) stopSpotifyRefresh();
+    else startSpotifyRefresh();
+  }
   for (const input of personalControls) {
     if (input.type !== 'range') continue;
     input.closest('label').querySelector('output').value = input.value + (input.dataset.personal === 'stars' ? '%' : ' px');
@@ -2415,7 +2465,7 @@ function populateDetails(settings = {}) {
 
 for (const input of personalControls) {
   input.addEventListener('input', previewDetails);
-  input.addEventListener('change', () => { previewDetails(); void saveSettings({ personalization: readDetails() }); });
+  input.addEventListener('change', () => { previewDetails(); void saveSettings({ personalization: readDetails() }, false); });
 }
 document.getElementById('reset-details').addEventListener('click', () => {
   populateDetails({ economy: readDetails().economy });
@@ -2424,7 +2474,7 @@ document.getElementById('reset-details').addEventListener('click', () => {
 for (const preset of palettes) {
   preset.style.setProperty('--swatch', preset.dataset.color);
   preset.addEventListener('click', () => {
-    fields.seasonTheme.value = 'normal';
+
     fields.appearanceTheme.value = preset.dataset.theme;
     fields.accentColor.value = preset.dataset.color;
     applyAppearance(getAppearanceFromFields());
@@ -2432,10 +2482,17 @@ for (const preset of palettes) {
   });
 }
 
+function showHorizonSlot() {
+  const slot = document.getElementById('horizon-slot').value;
+  const pair = slot ? currentSettings?.horizonInstallations?.[slot] : currentSettings;
+  document.getElementById('horizon-executable').value = pair?.horizonExecutable || '';
+  document.getElementById('horizon-resources').value = pair?.horizonResources || '';
+}
+document.getElementById('horizon-slot').addEventListener('change', showHorizonSlot);
+
 function applySettingsToUi() {
   populateMinecraftVersions();
-  document.getElementById('horizon-executable').value = currentSettings.horizonExecutable || '';
-  document.getElementById('horizon-resources').value = currentSettings.horizonResources || '';
+  showHorizonSlot();
   applyMemoryLimit();
   const memory = currentSettings.memory;
   fields.memoryMax.value = memory.max;
@@ -2456,7 +2513,7 @@ function applySettingsToUi() {
   if (fields.showSnapshots) fields.showSnapshots.checked = currentSettings.showSnapshots === true;
   fields.skinModel.value = currentSettings.skinModel || 'auto';
   fields.snowSpeed.value = currentSettings.appearance?.snowSpeed ?? 100;
-  fields.seasonTheme.value = currentSettings.appearance?.newYear ? 'winter' : 'normal';
+  fields.seasonTheme.value = currentSettings.appearance?.season || (currentSettings.appearance?.newYear ? 'winter' : 'normal');
   if (fields.appearanceTheme) fields.appearanceTheme.value = currentSettings.appearance?.theme || 'cosmic';
   if (fields.language) fields.language.value = currentSettings.language || 'ru';
   applyLanguage(currentSettings.language || 'ru');
@@ -2603,6 +2660,7 @@ async function saveSettings(partial = {}, refreshUi = true) {
     currentSettings = result.settings;
     if (refreshUi) applySettingsToUi();
   }
+  return result.success && revision === settingsSaveRevision;
 }
 
 let contentRefreshRevision = 0;
@@ -2616,6 +2674,7 @@ async function refreshContentManager() {
   if (heading) heading.textContent = contentLabel;
   if (searchHeading) searchHeading.textContent = contentLabel + ' · Modrinth';
   if (modrinthModSearch) modrinthModSearch.placeholder = activeContentType === 'mods' ? 'Sodium, Iris, JourneyMap...' : contentLabel;
+  showModOffers();
   if (checkModrinthUpdatesButton) checkModrinthUpdatesButton.classList.toggle('hidden', activeContentType !== 'mods');
   const title = document.querySelector('.installed-mods-panel h3');
   if (title) title.textContent = ({ mods: 'Моды сборки', resourcepack: 'Текстуры сборки', shader: 'Шейдеры сборки', worlds: 'Миры сборки' })[activeContentType] || 'Содержимое сборки';
@@ -2648,6 +2707,7 @@ async function refreshMods() {
     buildProfile: currentSettings?.buildProfile || fields.buildProfile?.value || 'normal'
   });
   if (revision !== modsRefreshRevision || instanceId !== currentSettings?.activeInstanceId) return;
+  updateAllMods.hidden = true;
   if (modsList) modsList.innerHTML = '';
   if (modrinthInstalledMods) modrinthInstalledMods.innerHTML = '';
 
@@ -2672,6 +2732,7 @@ async function refreshMods() {
 
   renderInstalledModsList(modsList, result.mods);
   renderInstalledModsList(modrinthInstalledMods, result.mods);
+  showModOffers();
 }
 
 function formatSpotifyTime(ms) {
@@ -3150,21 +3211,75 @@ async function showModrinthDependencies(button) {
   `);
 }
 
-async function checkModrinthUpdates() {
-  if (!window.api.checkModrinthUpdates) return;
-  setStatusText(modrinthModStatus, 'Checking Modrinth updates...');
-  const result = await window.api.checkModrinthUpdates({
-    nickname: activeUser?.nickname || '',
-    minecraftVersion: getSelectedMinecraftVersion(),
-    loader: getSelectedModLoader()
-  });
-  if (!result.success) {
-    setStatusText(modrinthModStatus, result.error || 'Modrinth update check failed.', 'error');
-    return;
+const updateAllMods = document.getElementById('update-all-mods');
+const modUpdateStatus = document.getElementById('mod-update-status');
+const modOffers = new Map(), promptedMods = new Set();
+let modBatchBusy = false;
+function showModOffers() {
+  const offers = modOffers.get(currentSettings?.activeInstanceId) || [];
+  updateAllMods.hidden = !offers.length || activeContentType !== 'mods';
+  updateAllMods.disabled = modBatchBusy || launchActive;
+  modrinthInstalledMods?.querySelectorAll('.mod-update').forEach(button => button.remove());
+  for (const toggle of modrinthInstalledMods?.querySelectorAll('.mod-toggle') || []) {
+    const offer = offers.find(item => item.fileName === toggle.dataset.modName);
+    if (!offer) continue;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'tiny-button mod-update';
+    button.textContent = localizer.value('Обновить', {}, 'text');
+    button.title = offer.previous + ' → ' + offer.version;
+    button.disabled = modBatchBusy || launchActive;
+    button.onclick = () => applyModOffers([offer]);
+    toggle.before(button);
   }
-  const updates = result.updates || [];
-  setStatusText(modrinthModStatus, updates.length ? `Modrinth updates found: ${updates.length}.` : 'Installed Modrinth mods are up to date.', 'success');
 }
+
+async function applyModOffers(offers) {
+  const user = activeUser, instanceId = currentSettings?.activeInstanceId;
+  if (!offers?.length || modBatchBusy || launchActive || !user) return;
+  const message = offers.map(o => o.fileName + ' · ' + o.previous + ' → ' + o.version).join('\n');
+  const title = ({ en:'Updates available', es:'Actualizaciones disponibles' }[currentSettings.language] || 'Доступно обновлений') + ' · ' + offers.length;
+  if (!await showActionDialog({ title, message, confirmText: 'Обновить' })) return;
+  if (activeUser !== user || instanceId !== currentSettings?.activeInstanceId || launchActive || modBatchBusy) return;
+  modBatchBusy = true;
+  showModOffers();
+  try {
+    const result = await window.api.applyModrinthUpdates({nickname:user.nickname, sessionToken:user.sessionToken, instanceId, keys:offers.map(o => o.key)});
+    modOffers.delete(instanceId);
+    if (user !== activeUser || currentSettings?.activeInstanceId !== instanceId) return;
+    modUpdateStatus.textContent = result.success ? result.results.map(r => r.name + ' · ' + (r.success ? '✓' : r.error)).join(' · ') : result.error;
+    await refreshMods();
+  } catch (error) { modUpdateStatus.textContent = error.message; }
+  finally { modBatchBusy = false; showModOffers(); }
+}
+
+async function checkModrinthUpdates(manual = false) {
+  const user = activeUser, active = currentSettings?.activeInstanceId;
+  if (!user || !active || !window.api.checkModrinthUpdates || modBatchBusy || launchActive) return;
+  const instances = [active, ...(manual ? [] : buildInstances.filter(i => i.id !== active && i.engine !== 'horizon').slice(0,3).map(i => i.id))];
+  for (const instanceId of instances) {
+    if (user !== activeUser || active !== currentSettings?.activeInstanceId || launchActive ||
+        (!manual && (launcherHidden() || document.body.classList.contains('economy')))) break;
+    try {
+      const result = await window.api.checkModrinthUpdates({nickname:user.nickname, sessionToken:user.sessionToken, instanceId, force:manual});
+      if (user !== activeUser || active !== currentSettings?.activeInstanceId) return;
+      if (!result.success) throw Error(result.error);
+      const offers = result.updates;
+      modOffers.set(instanceId, offers);
+      if (instanceId !== active) continue;
+      showModOffers();
+      const title = ({ en:'Updates available', es:'Actualizaciones disponibles' }[currentSettings.language] || 'Доступно обновлений') + ' · ' + offers.length;
+      modUpdateStatus.textContent = result.skipped ? 'Modrinth · —' : title + (result.unknown?.length ? ' · ? ' + result.unknown.join(', ') : '');
+      const fingerprint = instanceId + JSON.stringify(offers.map(o => [o.fileName,o.version]));
+      if (!manual && offers.length && !promptedMods.has(fingerprint) && !document.querySelector('dialog[open]') && !launchActive && !launcherHidden()) {
+        promptedMods.add(fingerprint);
+        await applyModOffers(offers);
+      }
+    } catch (error) { if (manual) modUpdateStatus.textContent = error.message; break; }
+  }
+}
+
+updateAllMods.onclick = () => applyModOffers(modOffers.get(currentSettings?.activeInstanceId));
 
 async function loadModrinthTags() {
   if (modrinthTags || !window.api.getModrinthTags) return modrinthTags;
@@ -3454,21 +3569,49 @@ async function installModrinthPack(button) {
   );
 }
 
+function animateMods() {
+  return !document.body.matches('.economy,.reduce-motion') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+async function changeMod(button, operation) {
+  const row = button.closest('li');
+  if (!row || row.hasAttribute('aria-busy') || launchActive || modBatchBusy) return;
+  const buttons = [...row.querySelectorAll('button:not(:disabled)')];
+  row.setAttribute('aria-busy', 'true');
+  buttons.forEach(el => { el.disabled = true; });
+  try { await operation(button); }
+  catch (error) { setStatusText(modUpdateStatus, error.message, 'error'); }
+  finally {
+    row.removeAttribute('aria-busy');
+    buttons.forEach(el => { el.disabled = false; });
+  }
+}
+
 async function toggleInstalledMod(button) {
   const name = button?.dataset?.modName;
   if (!name) return;
   const enable = !button.classList.contains('active');
   const result = await window.api.setModEnabled({
+    instanceId: currentSettings.activeInstanceId,
     nickname: activeUser?.nickname || '',
     minecraftVersion: getSelectedMinecraftVersion(),
     name,
     enabled: enable
   });
   if (!result.success) {
-    setStatusText(modrinthModStatus, result.error || 'Не удалось изменить состояние мода.', 'error');
+    setStatusText(modUpdateStatus, result.error || 'Не удалось изменить состояние мода.', 'error');
     return;
   }
-  await refreshMods();
+  if (!button.isConnected) return;
+  const row = button.closest('li');
+  modOffers.delete(currentSettings?.activeInstanceId);
+  showModOffers();
+  const enabled = result.mod.enabled;
+  for (const action of row.querySelectorAll('[data-mod-name]')) action.dataset.modName = result.mod.name;
+  button.setAttribute('aria-checked', String(enabled));
+  button.classList.toggle('active', enabled);
+  row.classList.toggle('disabled-mod', !enabled);
+  row.querySelector('small span').textContent = enabled ? '' : 'disabled';
 }
 
 async function deleteInstalledMod(button) {
@@ -3477,15 +3620,18 @@ async function deleteInstalledMod(button) {
   if (!await showActionDialog({ title: 'Удалить мод?', message: name, danger: true })) return;
   const row = button.closest('li');
   const result = await window.api.scheduleModDelete({
+    instanceId: currentSettings.activeInstanceId,
     nickname: activeUser?.nickname || '',
     minecraftVersion: getSelectedMinecraftVersion(),
     name
   });
   if (!result.success) {
-    setStatusText(modrinthModStatus, result.error || 'Не удалось удалить мод.', 'error');
+    setStatusText(modUpdateStatus, result.error || 'Не удалось удалить мод.', 'error');
     return;
   }
 
+  modOffers.delete(currentSettings?.activeInstanceId);
+  showModOffers();
   row?.classList.add('pending-delete');
   const previousHtml = row?.innerHTML || '';
   if (row) {
@@ -3500,7 +3646,15 @@ async function deleteInstalledMod(button) {
 
   const timer = setTimeout(async () => {
     pendingModDeleteTimers.delete(result.token);
-    await refreshMods();
+    if (!row?.isConnected) return;
+    if (animateMods() && row.isConnected) {
+      await row.animate([
+        { height: row.offsetHeight + 'px', opacity: 1, overflow: 'hidden' },
+        { height: '0px', minHeight: 0, paddingBlock: 0, opacity: 0, overflow: 'hidden' }
+      ], { duration: 190, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {});
+    }
+    row.remove();
+    if (!pendingModDeleteTimers.size) await refreshMods();
   }, 5300);
   pendingModDeleteTimers.set(result.token, { timer, previousHtml, row });
 }
@@ -3513,24 +3667,49 @@ async function undoInstalledModDelete(button) {
     clearTimeout(pending.timer);
     pendingModDeleteTimers.delete(token);
   }
-  await window.api.undoModDelete({ token });
+  const restored = await window.api.undoModDelete({ token });
+  if (!restored.success) setStatusText(modrinthModStatus, restored.error || 'Время отмены истекло.', 'error');
   await refreshMods();
 }
 
+function spotifyPosition(sample, time) {
+  const elapsed = sample.playing ? Math.max(0, time - sample.at) : 0;
+  const correction = sample.offset * Math.max(0, 1 - elapsed / 1500);
+  return Math.min(sample.durationMs, Math.max(0, sample.progressMs + elapsed + correction));
+}
+
+function spotifySample(previous, data, time) {
+  const durationMs = Number(data?.durationMs);
+  if (!Number.isFinite(durationMs) || durationMs <= 0) return null;
+  const playing = Boolean(data.playing);
+  const key = data.url || data.text;
+  const progressMs = Math.min(durationMs, Math.max(0, Number(data.progressMs) || 0));
+  const drift = playing && previous?.playing && key && previous.key === key && previous.durationMs === durationMs
+    ? spotifyPosition(previous, time) - progressMs : 0;
+  // Ease small clock discrepancies. Seeks and track changes are authoritative.
+  const offset = Math.abs(drift) < 750 && progressMs > 0 && progressMs < durationMs ? drift : 0;
+  return { key, durationMs, progressMs, playing, at: time, offset };
+}
+
+function stopSpotifyProgress() {
+  clearTimeout(spotifyProgressTimer);
+  spotifyProgressTimer = null;
+}
+
 function renderSpotifyProgress() {
-  if (!spotifyPlayback?.durationMs) {
-    spotifyProgress?.classList.add('hidden');
-    return;
+  stopSpotifyProgress();
+  spotifyProgress?.classList.toggle('hidden', !spotifyPlayback);
+  if (!spotifyPlayback || launcherHidden() || launcherScreen.dataset.activeSection !== 'profile') return;
+  const current = spotifyPosition(spotifyPlayback, performance.now());
+  const ratio = current / spotifyPlayback.durationMs;
+  if (spotifyProgressBar) spotifyProgressBar.style.transform = 'scaleX(' + ratio + ')';
+  for (const [label, value] of [[spotifyCurrentTime, current], [spotifyDuration, spotifyPlayback.durationMs]]) {
+    if (label && label.textContent !== formatSpotifyTime(value)) label.textContent = formatSpotifyTime(value);
   }
-
-  const elapsed = spotifyPlayback.playing ? Date.now() - spotifyPlayback.updatedAt : 0;
-  const current = Math.min(spotifyPlayback.durationMs, spotifyPlayback.progressMs + elapsed);
-  const percent = Math.max(0, Math.min(100, (current / spotifyPlayback.durationMs) * 100));
-
-  spotifyProgress?.classList.remove('hidden');
-  if (spotifyProgressBar) spotifyProgressBar.style.width = `${percent}%`;
-  if (spotifyCurrentTime) spotifyCurrentTime.textContent = formatSpotifyTime(current);
-  if (spotifyDuration) spotifyDuration.textContent = formatSpotifyTime(spotifyPlayback.durationMs);
+  if (!spotifyPlayback.playing || ratio >= 1 || !spotifyRefreshTimer || launchActive ||
+      !currentProfile?.spotifyConnected || document.body.classList.contains('economy')) return;
+  const reduced = document.body.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  spotifyProgressTimer = setTimeout(renderSpotifyProgress, reduced ? 1000 : 33);
 }
 
 function setSpotifyPlayback(nowPlaying = null) {
@@ -3543,31 +3722,24 @@ function setSpotifyPlayback(nowPlaying = null) {
     if (url) { if (cover.getAttribute('src') !== url) cover.src = url; }
     else cover.removeAttribute('src');
   }
-  const durationMs = Number(nowPlaying?.durationMs || 0);
-  if (!durationMs) {
-    spotifyPlayback = null;
-    renderSpotifyProgress();
-    return;
-  }
-
-  spotifyPlayback = {
-    playing: Boolean(nowPlaying.playing),
-    progressMs: Math.max(0, Number(nowPlaying.progressMs || 0)),
-    durationMs,
-    updatedAt: Number(nowPlaying.updatedAt || Date.now())
-  };
+  spotifyPlayback = spotifySample(spotifyPlayback, nowPlaying, performance.now());
   renderSpotifyProgress();
 }
 
 function applyProfileToUi() {
-  fields.profileYoutube.value = currentProfile?.youtubeUrl || '';
-  fields.profileTwitch.value = currentProfile?.twitchUrl || '';
+  if (!linkDraft) fields.profileYoutube.value = currentProfile?.youtubeUrl || '';
+  if (!linkDraft) fields.profileTwitch.value = currentProfile?.twitchUrl || '';
   if (skinLookupNick && !skinLookupNick.value) {
     skinLookupNick.value = activeUser?.nickname || '';
   }
   profileStatus.textContent = activeUser ? activeUser.nickname : 'UNIQUE';
   if (profileModeLabel) profileModeLabel.textContent = activeUser?.guest ? 'Guest profile' : activeUser?.license ? 'Minecraft license' : 'UNIQUE account';
   updateUserIdentity(activeUser?.nickname || '');
+  applySpotifyProfileToUi();
+}
+
+function applySpotifyProfileToUi() {
+  spotifyRetryAt = 0;
   const spotifyConnected = Boolean(currentProfile?.spotifyConnected);
   spotifyStatus.textContent = spotifyConnected ? 'привязан' : 'не привязан';
   spotifyAccount.textContent = currentProfile?.spotifyDisplayName
@@ -3577,49 +3749,77 @@ function applyProfileToUi() {
   document.getElementById('refresh-spotify').classList.toggle('hidden', !spotifyConnected);
   document.getElementById('disconnect-spotify').classList.toggle('hidden', !spotifyConnected);
   if (!spotifyConnected) {
+    stopSpotifyRefresh();
     spotifyNowPlaying.textContent = 'Spotify не привязан.';
     setSpotifyPlayback(null);
+  } else {
+    startSpotifyRefresh();
   }
 }
 
 async function loadProfile() {
-  if (!activeUser) return;
-
-  const result = await window.api.getProfile({ nickname: activeUser.nickname });
-  if (result.success) {
+  const user = activeUser;
+  if (!user) return;
+  const result = await window.api.getProfile({ nickname: user.nickname });
+  if (result.success && activeUser === user) {
     currentProfile = result.profile;
+    spotifyClientInput.value = currentProfile.spotifyClientIdOverride || '';
+    document.getElementById('spotify-redirect-uri').textContent = currentProfile.spotifyRedirectUri || '';
     applyProfileToUi();
     await refreshSpotifyNowPlaying();
   }
 }
 
-async function saveProfileLinks() {
-  if (!activeUser) return;
-
-  setMessage(profileMessage, '');
-  const result = await window.api.saveProfileLinks({
-    nickname: activeUser.nickname,
-    youtubeUrl: fields.profileYoutube.value,
-    twitchUrl: fields.profileTwitch.value
-  });
-
-  if (!result.success) {
-    setMessage(profileMessage, result.error);
-    return;
+let linkDraft, linkTimer;
+let linkQueue = Promise.resolve();
+const retryLinks = document.getElementById('retry-profile-links');
+function saveProfileLinks() {
+  clearTimeout(linkTimer);
+  const draft = linkDraft;
+  if (!draft || draft.pending || draft.user !== activeUser) return linkQueue;
+  const local = (ru, en, es) => ({ru, en, es})[currentSettings?.language] || ru;
+  const valid = (value, hosts) => {
+    if (!value) return true;
+    try {
+      const url = new URL(/^https?:\/\//i.test(value) ? value : 'https://' + value);
+      return !url.username && !url.password && !url.port && url.pathname.length > 1 &&
+        !/[\s\\]/.test(value) && hosts.includes(url.hostname.replace(/^www\./, ''));
+    } catch { return false; }
+  };
+  if (!valid(draft.youtubeUrl, ['youtube.com','youtu.be']) || !valid(draft.twitchUrl, ['twitch.tv'])) {
+    setMessage(profileMessage, local('Укажите ссылку на канал YouTube или Twitch.', 'Enter a YouTube or Twitch channel URL.', 'Introduce la URL del canal de YouTube o Twitch.'));
+    return linkQueue;
   }
-
-  currentProfile = result.profile;
-  applyProfileToUi();
-  setMessage(profileMessage, 'Профиль сохранён. Кнопки Discord Activity обновлены.', 'success');
+  draft.pending = true;
+  retryLinks.hidden = true;
+  setMessage(profileMessage, local('Сохранение…','Saving…','Guardando…'));
+  linkQueue = linkQueue.then(async () => {
+    try {
+      const {youtubeUrl,twitchUrl,user} = draft;
+      const result = await window.api.saveProfileLinks({ youtubeUrl, twitchUrl, nickname:user.nickname, sessionToken:user.sessionToken });
+      if (draft !== linkDraft || user !== activeUser) return;
+      if (!result.success) throw new Error(result.error);
+      Object.assign(currentProfile || {}, { youtubeUrl:result.profile.youtubeUrl, twitchUrl:result.profile.twitchUrl });
+      linkDraft = null;
+      setMessage(profileMessage, local('Сохранено','Saved','Guardado'), 'success');
+    } catch {
+      draft.pending = false;
+      if (draft !== linkDraft || draft.user !== activeUser) return;
+      retryLinks.hidden = false;
+      setMessage(profileMessage, local('Ошибка сохранения','Save failed','Error al guardar'));
+    }
+  });
+  return linkQueue;
 }
 
 async function connectSpotify() {
-  if (!activeUser || spotifyConnectAttempt) return;
+  if (!activeUser || spotifyConnectAttempt || spotifyClientSave.disabled) return;
   const attempt = { nickname: activeUser.nickname, flowId: null };
   spotifyConnectAttempt = attempt;
   const button = document.getElementById('connect-spotify');
   const cancel = document.getElementById('cancel-spotify');
   button.disabled = true;
+  spotifyClientSave.disabled = true;
   button.setAttribute('aria-busy', 'true');
   spotifyNowPlaying.textContent = 'Открой браузер и разреши доступ Spotify...';
   try {
@@ -3636,7 +3836,7 @@ async function connectSpotify() {
     if (spotifyConnectAttempt !== attempt || activeUser?.nickname !== attempt.nickname) return;
     if (!result.success) throw new Error(result.error);
     currentProfile = result.profile;
-    applyProfileToUi();
+    applySpotifyProfileToUi();
     await refreshSpotifyNowPlaying();
   } catch (error) {
     if (spotifyConnectAttempt === attempt && activeUser?.nickname === attempt.nickname) {
@@ -3647,6 +3847,7 @@ async function connectSpotify() {
     if (spotifyConnectAttempt === attempt) {
       spotifyConnectAttempt = null;
       button.disabled = false;
+      spotifyClientSave.disabled = false;
       button.removeAttribute('aria-busy');
       cancel.classList.add('hidden');
     }
@@ -3659,6 +3860,7 @@ async function cancelSpotifyConnection() {
   spotifyConnectAttempt = null;
   const button = document.getElementById('connect-spotify');
   button.disabled = false;
+  spotifyClientSave.disabled = false;
   button.removeAttribute('aria-busy');
   document.getElementById('cancel-spotify').classList.add('hidden');
   spotifyNowPlaying.textContent = 'Привязка Spotify отменена.';
@@ -3666,31 +3868,64 @@ async function cancelSpotifyConnection() {
 }
 
 async function disconnectSpotify() {
-  if (!activeUser) return;
-
-  const result = await window.api.disconnectSpotify({ nickname: activeUser.nickname });
+  const user = activeUser;
+  if (!user) return;
+  const result = await window.api.disconnectSpotify({ nickname: user.nickname });
+  if (activeUser !== user) return;
   if (result.success) {
     currentProfile = result.profile;
-    applyProfileToUi();
+    applySpotifyProfileToUi();
   } else {
     spotifyNowPlaying.textContent = result.error;
   }
 }
 
+async function saveSpotifyClientSettings(event) {
+  event.preventDefault();
+  const user = activeUser;
+  if (!user || spotifyClientSave.disabled) return;
+
+  const wasConnected = currentProfile?.spotifyConnected;
+  spotifyClientSave.disabled = true;
+  setMessage(spotifyClientMessage, '');
+  try {
+    const result = await window.api.saveSpotifyClientId({
+      sessionToken: user.sessionToken,
+      clientId: spotifyClientInput.value
+    });
+    if (activeUser !== user) return;
+    if (!result.success) throw new Error(result.error);
+    currentProfile = result.profile;
+    spotifyClientInput.value = currentProfile.spotifyClientIdOverride;
+    applySpotifyProfileToUi();
+    const message = wasConnected && !currentProfile.spotifyConnected
+      ? 'Client ID сохранён. Подключите Spotify снова.'
+      : 'Настройки Spotify сохранены.';
+    setMessage(spotifyClientMessage, message, 'success');
+  } catch (error) {
+    if (activeUser === user) setMessage(spotifyClientMessage, error.message || 'Не удалось сохранить Client ID.');
+  } finally {
+    spotifyClientSave.disabled = false;
+  }
+}
+
+let spotifyRetryAt = 0;
 async function refreshSpotifyNowPlaying() {
+  if (Date.now() < spotifyRetryAt) return;
   if (!activeUser || !currentProfile?.spotifyConnected) return;
   if (launcherHidden()) return;
-  if (spotifyRefreshInFlight) return;
+  if (launchActive || document.body.classList.contains('economy') || spotifyRefreshInFlight) return;
 
-  const nickname = activeUser.nickname;
+  const user = activeUser;
   spotifyRefreshInFlight = true;
   try {
-    const result = await window.api.getSpotifyNowPlaying({ nickname });
-    if (activeUser?.nickname !== nickname || !currentProfile?.spotifyConnected) return;
+    const result = await window.api.getSpotifyNowPlaying({ nickname: user.nickname, sessionToken: user.sessionToken });
+    if (activeUser !== user || !currentProfile?.spotifyConnected || result.code === 'SPOTIFY_CONNECTION_CHANGED') return;
     if (!result.success) {
+      if (Number.isFinite(result.until)) spotifyRetryAt = result.until;
       if (result.code === 'SPOTIFY_RECONNECT_REQUIRED' && result.profile) {
         currentProfile = result.profile;
-        applyProfileToUi();
+        applySpotifyProfileToUi();
       }
       spotifyNowPlaying.textContent = result.error;
       setSpotifyPlayback(null);
@@ -3703,7 +3938,7 @@ async function refreshSpotifyNowPlaying() {
       ? (result.nowPlaying.playing ? 'слушает' : 'пауза')
       : 'не привязан';
   } catch (error) {
-    if (activeUser?.nickname === nickname && currentProfile?.spotifyConnected) {
+    if (activeUser === user && currentProfile?.spotifyConnected) {
       spotifyNowPlaying.textContent = error.message || 'Не удалось обновить Spotify.';
       setSpotifyPlayback(null);
     }
@@ -3713,15 +3948,9 @@ async function refreshSpotifyNowPlaying() {
 }
 
 function startSpotifyRefresh() {
-  if (spotifyRefreshTimer) {
-    clearInterval(spotifyRefreshTimer);
-  }
-  if (spotifyProgressTimer) {
-    clearInterval(spotifyProgressTimer);
-  }
-
+  if (launchActive || document.body.classList.contains('economy') || spotifyRefreshTimer || !currentProfile?.spotifyConnected || launcherHidden()) return;
   spotifyRefreshTimer = setInterval(refreshSpotifyNowPlaying, SPOTIFY_REFRESH_INTERVAL_MS);
-  spotifyProgressTimer = setInterval(() => { if (!launcherHidden()) renderSpotifyProgress(); }, 1000);
+  renderSpotifyProgress();
 }
 
 function stopSpotifyRefresh() {
@@ -3729,11 +3958,7 @@ function stopSpotifyRefresh() {
     clearInterval(spotifyRefreshTimer);
     spotifyRefreshTimer = null;
   }
-  if (spotifyProgressTimer) {
-    clearInterval(spotifyProgressTimer);
-    spotifyProgressTimer = null;
-  }
-  setSpotifyPlayback(null);
+  stopSpotifyProgress();
 }
 
 function creationEngine() {
@@ -3853,7 +4078,6 @@ async function loadAppState() {
     loadProfile(),
     loadModrinthTags().catch(() => null)
   ]);
-  startSpotifyRefresh();
 }
 
 async function refreshAccountSwitcher() {
@@ -3865,14 +4089,29 @@ async function refreshAccountSwitcher() {
   syncCustomSelect(select);
 }
 async function enterLauncher(user) {
+  await saveProfileLinks();
+  linkDraft = null;
+  retryLinks.hidden = true;
+  setMessage(profileMessage, '');
+  void cancelSpotifyConnection();
+  currentProfile = null;
+  spotifyClientInput.value = '';
+  document.getElementById('spotify-redirect-uri').textContent = '';
+  setMessage(spotifyClientMessage, '');
   document.getElementById('skin-album').replaceChildren();
   document.getElementById('skin-album').classList.add('hidden');
   activeUser = user;
   updateUserIdentity(activeUser.nickname);
+  applySpotifyProfileToUi();
   refreshAccountSwitcher().catch(() => {});
   authScreen.classList.add('hidden');
   launcherScreen.classList.remove('hidden');
+  modOffers.clear();
+  promptedMods.clear();
+  modUpdateStatus.textContent = '';
   await loadAppState();
+  setTimeout(() => { if (user === activeUser) void checkModrinthUpdates(); }, 3500);
+  offerSeason();
   startUpdateChecks();
 }
 
@@ -4125,6 +4364,7 @@ async function launchMinecraft() {
   }
 
   const instance = getActiveBuildInstance();
+  if (modBatchBusy) return;
   if (instance?.engine === 'horizon') return launchHorizon(instance);
   const advice = instanceAdvice(instance);
   if (advice && ['security', 'warning', 'preview'].includes(advice.level)) {
@@ -4301,8 +4541,11 @@ function renderLaunchButton() {
 function setLaunchActive(active, running = false) {
   const changed = launchActive !== active;
   launchActive = active;
-  if (changed) { wallpaperEngine.sync(); updateWallpaperPlayback(); }
+  if (changed) { wallpaperEngine.sync(); updateWallpaperPlayback(); if (active) stopSpotifyRefresh(); else startSpotifyRefresh(); }
   gameRunning = active && running;
+  document.body.dataset.gameRunning = String(gameRunning);
+  if (changed || gameRunning) experiments.syncMeter();
+  if (changed) showModOffers();
   renderLaunchButton();
   if (active && !launchPollTimer) launchPollTimer = setInterval(refreshLaunchState, 2000);
   if (!active && launchPollTimer) { clearInterval(launchPollTimer); launchPollTimer = null; }
@@ -4519,8 +4762,11 @@ async function analyzeCrash() {
 
 window.addEventListener('focus', refreshSpotifyNowPlaying);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
-    refreshSpotifyNowPlaying();
+  if (launcherHidden()) {
+    stopSpotifyRefresh();
+  } else {
+    startSpotifyRefresh();
+    void refreshSpotifyNowPlaying();
   }
 });
 
@@ -4551,8 +4797,10 @@ activeUserLabel?.addEventListener('keydown', (event) => {
 document.getElementById('logout-button').addEventListener('click', async () => {
   closeReleaseNotes();
   await cancelSpotifyConnection();
+  await saveProfileLinks();
   await window.api.logout({ sessionToken: activeUser?.sessionToken });
   stopSpotifyRefresh();
+  setSpotifyPlayback(null);
   stopServerRegistryRefresh();
   stopApiHealthRefresh();
   activeUser = null;
@@ -4564,7 +4812,7 @@ document.getElementById('logout-button').addEventListener('click', async () => {
 });
 document.getElementById('refresh-mods').addEventListener('click', refreshMods);
 document.getElementById('refresh-mods-panel')?.addEventListener('click', refreshContentManager);
-checkModrinthUpdatesButton?.addEventListener('click', checkModrinthUpdates);
+checkModrinthUpdatesButton?.addEventListener('click', () => checkModrinthUpdates(true));
 document.getElementById('refresh-content')?.addEventListener('click', async () => {
   await refreshLauncherContent();
   await refreshRegisteredServers();
@@ -4756,17 +5004,17 @@ modrinthContentResults?.addEventListener('click', async (event) => {
   list.addEventListener('click', async (event) => {
     const toggle = event.target.closest('.mod-toggle');
     if (toggle) {
-      await toggleInstalledMod(toggle);
+      await changeMod(toggle, toggleInstalledMod);
       return;
     }
     const deleteButton = event.target.closest('.mod-delete');
     if (deleteButton) {
-      await deleteInstalledMod(deleteButton);
+      await changeMod(deleteButton, deleteInstalledMod);
       return;
     }
     const undoButton = event.target.closest('.mod-delete-undo');
     if (undoButton) {
-      await undoInstalledModDelete(undoButton);
+      await changeMod(undoButton, undoInstalledModDelete);
     }
   });
 });
@@ -4833,11 +5081,23 @@ javaInstallButton.addEventListener('click', () => installJava(
   Number(document.getElementById('java-runtime').value), document.getElementById('java-install-status')
 ));
 document.getElementById('select-java').addEventListener('click', selectJava);
-document.getElementById('save-profile-links').addEventListener('click', saveProfileLinks);
+retryLinks.addEventListener('click', saveProfileLinks);
+for (const input of [fields.profileYoutube, fields.profileTwitch]) {
+  input.addEventListener('input', () => {
+    if (!activeUser) return;
+    clearTimeout(linkTimer);
+    retryLinks.hidden = true;
+    setMessage(profileMessage, '');
+    linkDraft = { user: activeUser, youtubeUrl: fields.profileYoutube.value.trim(), twitchUrl: fields.profileTwitch.value.trim() };
+    linkTimer = setTimeout(saveProfileLinks, 650);
+  });
+  input.addEventListener('blur', saveProfileLinks);
+}
 document.getElementById('connect-spotify').addEventListener('click', connectSpotify);
 document.getElementById('cancel-spotify').addEventListener('click', cancelSpotifyConnection);
 document.getElementById('disconnect-spotify').addEventListener('click', disconnectSpotify);
 document.getElementById('refresh-spotify').addEventListener('click', refreshSpotifyNowPlaying);
+document.getElementById('spotify-client-form').addEventListener('submit', saveSpotifyClientSettings);
 document.getElementById('check-updates')?.addEventListener('click', () => checkUpdates());
 document.getElementById('show-current-release').addEventListener('click', showCurrentRelease);
 document.getElementById('update-notification').addEventListener('click', () => { if (launcherUpdateState.release) showReleaseNotes(launcherUpdateState.release, true); });
@@ -4886,7 +5146,15 @@ async function changeGameStorage(useDefault) {
   try {
     const folder = useDefault ? null : await window.api.chooseDirectory();
     if (!useDefault && !folder) return;
-    const result = await window.api.changeGameStorage({ useDefault, path: folder?.path });
+    const info = await window.api.getGameStorage();
+    const destination = useDefault ? info.defaultRoot : (typeof folder === 'string' ? folder : folder?.path);
+    if (!destination) return;
+    const preview = await window.api.changeGameStorage({useDefault, path:destination, preview:true});
+    if (!preview.success) throw Error(preview.error);
+    if (!await showActionDialog({ title: 'Папка игры', message: Math.ceil(preview.bytes / 1048576) + ' MiB · ' + info.root + ' → ' + destination + '\n' +
+      ({en:'Files will be copied on restart. The original folder will be kept.',es:'Los archivos se copiarán al reiniciar. Se conservará la carpeta original.'}[currentSettings?.language] ||
+        'После перезапуска файлы будут скопированы. Исходная папка сохранится.'), confirmText: 'Продолжить' })) return;
+    const result = await window.api.changeGameStorage({ useDefault, path: destination });
     if (!result.success) throw new Error(result.error);
     await refreshGameStorage();
   } catch (error) { document.getElementById('game-storage-status').textContent = error.message; }
@@ -4922,7 +5190,7 @@ contentManagerList?.addEventListener('click', async event => {
   } catch (error) { setStatusText(modrinthModStatus, error.message, 'error'); }
   finally { button.disabled = false; }
 });
-document.getElementById('account-switch')?.addEventListener('change', async (event) => { await cancelSpotifyConnection(); const result = await window.api.switchAccount({ sessionToken: event.target.value }); if (result.success) await enterLauncher(result.user); });
+document.getElementById('account-switch')?.addEventListener('change', async (event) => { await saveProfileLinks(); await cancelSpotifyConnection(); const result = await window.api.switchAccount({ sessionToken: event.target.value }); if (result.success) await enterLauncher(result.user); });
 document.getElementById('add-account')?.addEventListener('click', () => { launcherScreen.classList.add('hidden'); authScreen.classList.remove('hidden'); setAuthMode('login'); });
 checkButton.addEventListener('click', checkSelectedBuild);
 launchButton.addEventListener('click', launchMinecraft);
@@ -4941,7 +5209,11 @@ fields.showSnapshots?.addEventListener('change', () => saveSettings());
 fields.useUniqueMods?.addEventListener('change', () => saveSettings());
 fields.snowSpeed.addEventListener('input', () => applyAppearance(getAppearanceFromFields()));
 fields.snowSpeed.addEventListener('change', () => saveSettings());
-fields.seasonTheme.addEventListener('change', () => saveSettings());
+fields.seasonTheme.addEventListener('change', () => {
+  currentSettings.appearance.season = fields.seasonTheme.value;
+  document.getElementById('season-offer').hidden = true;
+  saveSettings();
+});
 fields.appearanceTheme?.addEventListener('change', () => saveSettings());
 fields.accentColor?.addEventListener('input', () => applyAppearance(getAppearanceFromFields()));
 fields.accentColor?.addEventListener('change', () => saveSettings());
@@ -5036,7 +5308,24 @@ function renderDownloadProgress(data) {
   if (percent >= 100) { activeDownloads.delete(id); if (!activeDownloads.size) downloadHideTimer = setTimeout(() => { banner.hidden = true; }, 1200); }
 }
 window.api.onDownloadProgress?.(renderDownloadProgress);
-window.api.onLaunchProgress((data) => {
+window.api.onLaunchProgress(async (data) => {
+  if (data.stage === 'logging-risk') {
+    const { risk, nonce } = data;
+    const sessionToken = activeUser?.sessionToken;
+    const local = (ru, en, es) => ({ ru, en, es })[currentSettings?.language] || ru;
+    const message = risk.level === 'affected'
+      ? local('В метаданных указана уязвимая версия', 'Metadata lists an affected version', 'Los metadatos indican una versión vulnerable') +
+        ' Log4j Core ' + risk.version + ' (' + risk.cve + '). '
+      : local('Не удалось однозначно определить версию Log4j Core. ', 'Log4j Core version is uncertain. ', 'No se pudo determinar la versión de Log4j Core. ');
+    const accept = await showActionDialog({
+      title: risk.cve === 'CVE-2021-44228' ? 'Log4Shell' : 'Log4j Core',
+      message: message + local('Риск зависит от конфигурации. Отмените запуск и обновите игру, загрузчик и моды из официальных источников.',
+        'Risk depends on configuration. Cancel and update the game, loader and mods from official sources.',
+        'El riesgo depende de la configuración. Cancela y actualiza el juego, el cargador y los mods desde fuentes oficiales.'),
+      confirmText: local('Всё равно запустить', 'Launch anyway', 'Iniciar de todos modos'), danger: true
+    });
+    return window.api.answerLoggingRisk({ sessionToken, nonce, accept: accept && sessionToken === activeUser?.sessionToken });
+  }
   if (data.total > 0 || Number.isFinite(data.percent)) renderDownloadProgress({ ...data, received: data.received });
   if (data?.name) {
     const progress = Number.isFinite(data.percent) ? ` · ${Math.max(0, Math.min(100, Math.round(data.percent)))}%` : '';
@@ -5060,6 +5349,17 @@ window.api.onLaunchClosed((code) => {
   renderDownloadProgress({ id: 'minecraft', state: 'done' });
   launchStatus.textContent = `Minecraft завершился с кодом ${code}`;
   setLaunchActive(false);
+});
+window.api.onSetupExit?.(async () => {
+  if (launchActive || installUpdateButton?.disabled && launcherUpdateState?.state === 'available') return;
+  await saveProfileLinks();
+  if (linkDraft || (activeUser && currentSettings && !await saveSettings())) return;
+  if (!(await window.api.getLaunchState()).active && !launchActive) await controlWindow('close');
+});
+window.api.onUpdateProgress?.(percent => {
+  const label = currentSettings?.language === 'en' ? 'Updating' : currentSettings?.language === 'es' ? 'Actualizando' : 'Обновление';
+  updateMessage.textContent = label + ' · ' + percent + '%';
+  document.getElementById('release-error').textContent = updateMessage.textContent;
 });
 window.api.onWindowMaximizedState(setWindowMaximizeButton);
 window.api.onUpdateStatus(renderUpdateStatus);
@@ -5225,7 +5525,7 @@ window.addEventListener('pagehide', () => { fileDrops.dispose(); clearTimeout(dr
 const starBackground = new window.AmbientBackground(document.getElementById('space-canvas'), () => {
   const color = document.body.style.getPropertyValue('--accent-rgb').trim() || '128, 206, 134';
   return [color, color];
-}, () => document.body.dataset.starBackground === 'true' && !document.body.dataset.wallpaperEngine);
+}, () => !document.body.classList.contains('economy') && document.body.dataset.starBackground === 'true' && !document.body.dataset.wallpaperEngine);
 starBackground.start();
 window.addEventListener('pagehide', () => starBackground.dispose(), { once: true });
 
@@ -5241,13 +5541,15 @@ for (const [buttonId, setting, inputId] of [
   document.getElementById(buttonId).addEventListener('click', async () => {
     const status = document.getElementById('horizon-status');
     try {
+      const slot = document.getElementById('horizon-slot').value;
       const file = setting === 'horizonExecutable'
         ? await window.api.chooseFile({ filters: [{ name: 'Horizon client', extensions: ['exe'] }] })
         : await window.api.chooseDirectory();
       const selected = typeof file === 'string' ? file : file?.path;
       if (!selected) return;
-      await saveSettings({ [setting]: selected });
-      document.getElementById(inputId).value = selected;
+      const pairs = currentSettings.horizonInstallations || {};
+      await saveSettings(slot ? { horizonInstallations: { ...pairs, [slot]: { ...pairs[slot], [setting]: selected } } } : { [setting]: selected });
+      showHorizonSlot();
       await refreshVersions();
       status.textContent = 'Сохранено.';
     } catch (error) { status.textContent = error.message; }

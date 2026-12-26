@@ -1,5 +1,5 @@
 use serde_json::{json, Value};
-use std::os::windows::io::AsRawHandle;
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 
 fn browser_url(payload: &Value) -> Result<url::Url, String> {
     payload
@@ -47,7 +47,7 @@ use tao::{platform::windows::WindowExtWindows, window::Window};
 use windows::{
     core::PCWSTR,
     Win32::{
-        Foundation::{CloseHandle, HANDLE, HWND},
+        Foundation::{HANDLE, HWND},
         Graphics::Gdi::{EnumDisplaySettingsW, DEVMODEW, ENUM_CURRENT_SETTINGS},
         Media::Audio::{
             eConsole, eRender, Endpoints::IAudioMeterInformation, IMMDeviceEnumerator,
@@ -121,6 +121,17 @@ fn memory_budget(total: u64) -> u64 {
 
 fn hwnd(window: &Window) -> HWND {
     HWND(window.hwnd() as *mut _)
+}
+
+// Only opt in after WebView initialization. Legacy hosts must be closed manually.
+pub fn enable_setup_exit(window: &Window) {
+    use windows::Win32::UI::WindowsAndMessaging::SetPropW;
+    let _ = unsafe { SetPropW(hwnd(window), windows::core::w!("Unique.SafeExit.v1"), Some(HANDLE(1 as *mut _))) };
+}
+
+pub fn setup_exit_requested(window: &Window) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::RemovePropW;
+    unsafe { RemovePropW(hwnd(window), windows::core::w!("Unique.ExitRequested.v1")) }.is_ok()
 }
 
 pub fn streamer_mode(window: &Window, enabled: bool) -> Value {
@@ -219,29 +230,29 @@ pub fn path_result(path: Option<PathBuf>) -> Value {
         "ext":path.extension().map(|s| format!(".{}", s.to_string_lossy().to_lowercase())).unwrap_or_default()})).unwrap_or(Value::Null)
 }
 
-pub struct ProcessJob(HANDLE);
+pub struct ProcessJob {
+    _handle: OwnedHandle,
+}
 impl ProcessJob {
     pub fn new(child: &Child) -> Result<Self, String> {
         unsafe {
-            let job = Self(CreateJobObjectW(None, None).map_err(|e| e.to_string())?);
+            let handle = CreateJobObjectW(None, None).map_err(|e| e.to_string())?;
+            let job = Self {
+                _handle: OwnedHandle::from_raw_handle(handle.0),
+            };
             let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
             info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
             SetInformationJobObject(
-                job.0,
+                handle,
                 JobObjectExtendedLimitInformation,
                 &info as *const _ as *const _,
                 std::mem::size_of_val(&info) as u32,
             )
             .map_err(|e| e.to_string())?;
-            AssignProcessToJobObject(job.0, HANDLE(child.as_raw_handle()))
+            AssignProcessToJobObject(handle, HANDLE(child.as_raw_handle()))
                 .map_err(|e| e.to_string())?;
             Ok(job)
         }
-    }
-}
-impl Drop for ProcessJob {
-    fn drop(&mut self) {
-        let _ = unsafe { CloseHandle(self.0) };
     }
 }
 
@@ -276,5 +287,40 @@ mod tests {
     #[test]
     fn cancelled_picker_returns_null() {
         assert!(path_result(None).is_null());
+    }
+
+    #[test]
+    fn closing_process_job_unblocks_a_waiting_child() {
+        use std::{
+            os::windows::process::CommandExt,
+            process::{Command, Stdio},
+        };
+        use windows::Win32::{
+            Foundation::WAIT_OBJECT_0,
+            System::Threading::{WaitForSingleObject, CREATE_NO_WINDOW},
+        };
+
+        let mut child = Command::new("cmd.exe")
+            .args(["/d", "/q", "/k"])
+            .creation_flags(CREATE_NO_WINDOW.0)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let job = ProcessJob::new(&child);
+        if job.is_err() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        let job = job.unwrap();
+        assert!(child.try_wait().unwrap().is_none());
+        std::thread::spawn(move || drop(job)).join().unwrap();
+        let result = unsafe { WaitForSingleObject(HANDLE(child.as_raw_handle()), 3000) };
+        if result != WAIT_OBJECT_0 {
+            let _ = child.kill();
+        }
+        let _ = child.wait();
+        assert_eq!(result, WAIT_OBJECT_0);
     }
 }

@@ -68,7 +68,7 @@ pub fn validate_pack(path: String, kind: String) -> Result<()> {
     if kind == "resourcepack" && !zip.by_name("pack.mcmeta").is_ok_and(|f| f.is_file()) {
         return Err(Error::from_reason("В корне текстур-пака нет pack.mcmeta."));
     }
-    if kind == "shader" && !zip.file_names().any(|n| n.starts_with("shaders/")) {
+    if kind == "shader" && !zip.file_names().any(|n| n.is_ok_and(|s| s.starts_with("shaders/"))) {
         return Err(Error::from_reason("В архиве нет папки shaders."));
     }
     Ok(())
@@ -218,11 +218,13 @@ impl Task for World {
         if zip.len() > 100000 {
             return Err(Error::from_reason("Слишком много файлов в архиве."));
         }
-        let levels: Vec<_> = zip
-            .file_names()
-            .filter(|n| *n == "level.dat" || n.ends_with("/level.dat"))
-            .map(str::to_owned)
-            .collect();
+        let mut levels = Vec::new();
+        for name in zip.file_names() {
+            let name = name.map_err(zip_err)?;
+            if name == "level.dat" || name.ends_with("/level.dat") {
+                levels.push(name.into_owned());
+            }
+        }
         if levels.len() != 1 {
             return Err(Error::from_reason(
                 "ZIP должен содержать ровно один мир с level.dat.",
@@ -232,11 +234,12 @@ impl Task for World {
         let mut left = WORLD_LIMIT;
         for i in 0..zip.len() {
             let f = zip.by_index(i).map_err(zip_err)?;
-            relative_path(f.name())?;
+            let name = f.name().map_err(zip_err)?;
+            relative_path(&name)?;
             if f.is_symlink() {
                 return Err(Error::from_reason("Ссылки в ZIP не поддерживаются."));
             }
-            let Some(rel) = f.name().strip_prefix(prefix) else {
+            let Some(rel) = name.strip_prefix(prefix) else {
                 continue;
             };
             if f.is_dir() {

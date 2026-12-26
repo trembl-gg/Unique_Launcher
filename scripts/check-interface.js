@@ -7,9 +7,9 @@ const assert = require('node:assert/strict');
 
 (async () => {
   const root = path.resolve(__dirname, '..');
-  const profile = fs.mkdtempSync(path.join(root, '.tools/interface-qa-'));
   const output = path.join(root, '.tools/interface-qa');
   fs.mkdirSync(output, { recursive: true });
+  const profile = fs.mkdtempSync(path.join(root, '.tools/interface-qa-'));
   fs.mkdirSync(path.join(profile, 'roaming/minecraft-launcher/minecraft'), { recursive: true });
   fs.writeFileSync(path.join(profile, 'roaming/minecraft-launcher/launcher-data.json'),
     JSON.stringify({ gameStorageRoot: path.join(profile, 'roaming/minecraft-launcher/minecraft') }));
@@ -19,6 +19,7 @@ const assert = require('node:assert/strict');
       APPDATA: path.join(profile, 'roaming'), LOCALAPPDATA: path.join(profile, 'local')
     }
   });
+  const backendClosed = new Promise(resolve => backend.once('close', resolve));
   backend.stderr.resume();
   let page, browser, ready;
   const started = new Promise(resolve => { ready = resolve; });
@@ -34,11 +35,16 @@ const assert = require('node:assert/strict');
     await Promise.race([started, new Promise((_, reject) => setTimeout(() => reject(Error('Backend startup timed out')), 15000).unref())]);
     browser = await chromium.launch({ executablePath: process.env.UNIQUE_BROWSER || 'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe', headless: true });
     await require('./check-microsoft-auth').checkMicrosoft(browser);
-    page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page = await browser.newPage({ deviceScaleFactor: Number(process.env.UNIQUE_TEST_DPI || 1), viewport: { width: 1440, height: 900 } });
     page.on('pageerror', error => errors.push(error.message));
     await page.exposeFunction('nativeInvoke', async text => {
       const message = JSON.parse(text);
       const reply = result => page.evaluate(({ id, result }) => window.__uniqueDispatch({ type: 'invoke-result', id, ok: true, result }), { id: message.id, result });
+      if (message.channel === 'mod-set-enabled' && message.payload?.name?.startsWith('fixture.jar')) {
+        const enabled = message.payload.enabled;
+        return reply({success:true,mod:{enabled,name:enabled ? 'fixture.jar' : 'fixture.jar.disabled'}});
+      }
+      if (message.channel === 'mod-delete-schedule' && message.payload?.name === 'fixture.jar') return reply({success:true,token:'qa-delete'});
       if (message.channel === 'auth-current-session') return reply({ success: false });
       if (message.channel === 'window-is-maximized') return reply(false);
       if (message.channel === 'get-hardware-info') return reply({ totalMemoryMb: 16384 });
@@ -95,12 +101,59 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('.instance-rail-name').first().textContent(), 'Лесной мир');
     await page.locator('[data-section="main"]:visible').first().click();
     await capture('home');
+    if (process.argv.includes('--dropdowns')) {
+      const geometry = () => page.evaluate(() => [...document.querySelectorAll('.window-titlebar,.window-drag-region,.window-controls,.window-controls button')].map(el => {
+        const {x,y,width,height} = el.getBoundingClientRect();
+        return [x,y,width,height];
+      }));
+      for (const width of [1920, 1440, 1120, 1000]) {
+        await page.setViewportSize({ width, height: width === 1920 ? 1080 : width === 1440 ? 900 : width === 1120 ? 720 : 650 });
+        for (const [section, select] of [['settings','java-runtime'],['profile','skin-model']]) {
+          await page.evaluate(name => setLauncherSection(name), section);
+          if (section === 'settings') await page.click('[data-settings-tab="game"]');
+          const button = page.locator('[data-select-id="' + select + '"] .custom-select-button');
+          await button.scrollIntoViewIfNeeded();
+          await page.waitForTimeout(400);
+          if (section === 'profile') {
+            for (const name of ['ОченьДлинноеИмяСкина','SkinWithAnExtremelyLongName']) {
+              assert(await page.locator('#skin-name').evaluate((label, name) => {
+                label.textContent = name.repeat(4) + '.png';
+                const r = label.getBoundingClientRect(), parent = label.parentElement.getBoundingClientRect();
+                return r.left >= parent.left && r.right <= parent.right && r.bottom <= parent.bottom;
+              }, name));
+            }
+            await button.scrollIntoViewIfNeeded();
+          }
+          const before = await geometry();
+          const anchor = await button.boundingBox();
+          await capture(select + width + '-before');
+          await button.click();
+          await page.waitForTimeout(300);
+          await capture(select + width + '-after');
+          console.log(select, width, JSON.stringify(before), JSON.stringify(await geometry()));
+          assert.deepEqual(await geometry(), before);
+          assert.deepEqual(await button.boundingBox(), anchor);
+          await page.evaluate(() => closeCustomSelects());
+        }
+      }
+      return;
+    }
+    const calendar = await page.evaluate(() => [[2026,9,16],[2026,9,17],[2026,10,2],[2026,10,3],[2026,11,1],[2027,0,10],[2027,0,11]].map(args => seasonAt(new Date(...args))));
+    assert.deepEqual(calendar.map(value => value.name), ['normal','halloween','halloween','normal','winter','winter','normal']);
+    assert.equal(calendar[4].key, calendar[5].key);
+    await page.click('#active-user');
+    await page.fill('#profile-twitch', 'https://twitch.tv.evil.invalid/test');
+    await page.locator('#profile-twitch').blur();
+    assert(await page.locator('#profile-message').textContent());
+    await page.fill('#profile-twitch', 'https://twitch.tv/test_fixture');
+    await page.waitForFunction(() => currentProfile?.twitchUrl === 'https://twitch.tv/test_fixture');
+    assert.equal((await page.evaluate(() => window.api.getProfile({nickname:activeUser.nickname}))).profile.twitchUrl,'https://twitch.tv/test_fixture');
     const changeSeason = async value => {
       await page.click('[data-section="settings"]:visible');
-      await page.click('[data-settings-tab="game"]');
+      await page.click('[data-settings-tab="custom"]');
       await page.click('[data-select-id="season-theme"] .custom-select-button');
       await page.click(`[data-select-id="season-theme"] [data-value="${value}"]`);
-      await page.waitForFunction(theme => document.body.dataset.theme === theme, value === 'winter' ? 'winter' : 'cosmic');
+      await page.waitForFunction(season => document.body.dataset.season === season, value);
       const saved = await page.evaluate(() => window.api.getSettings({ nickname: activeUser.nickname }));
       assert.equal(saved.appearance.newYear, value === 'winter');
       if (value === 'winter') {
@@ -112,7 +165,16 @@ const assert = require('node:assert/strict');
       }
       await page.locator('[data-section="main"]:visible').first().click();
     };
+    await changeSeason('halloween');
     await changeSeason('winter');
+    await page.evaluate(() => {
+      const current = getAppearanceFromFields();
+      for (const theme of ['deep','oled','contrast','light','cosmic']) {
+        applyAppearance({ ...current, theme });
+        if (document.body.dataset.theme !== theme || document.body.dataset.season !== 'winter') throw Error(theme);
+      }
+      applyAppearance(current);
+    });
     const logo = () => page.locator('.titlebar-icon-wrap img:visible').evaluate(img => getComputedStyle(img).content);
     assert.match(await logo(), /unique-winter\.svg/);
     await page.waitForTimeout(1250);
@@ -144,6 +206,17 @@ const assert = require('node:assert/strict');
       const row = canvas.getContext('2d').getImageData(x * scale, (y - 1) * scale, width * scale, 1).data;
       return row.filter((v, i) => i % 4 === 3 && v > 150).length;
     }, hero);
+    await page.mouse.move(hero.x + 30, hero.y - 2);
+    await page.mouse.down();
+    await page.mouse.move(hero.x + 230, hero.y - 2, {steps:32});
+    await page.mouse.up();
+    await page.waitForTimeout(650);
+    await capture('sculpted');
+    assert(await snow.evaluate((canvas,hero) => {
+      const s = canvas.width / innerWidth;
+      const data = canvas.getContext('2d').getImageData(hero.x*s,(hero.y-48)*s,hero.width*s,48*s).data;
+      return data.some((v,i) => i%4===0 && v>180 && data[i+1]<110 && data[i+2]<130);
+    },hero), 'snowman scarf is visible');
     const beforeBrush = await depth();
     assert(beforeBrush > 40, 'snow on top of the card');
     await page.mouse.move(hero.x, hero.y);
@@ -243,6 +316,20 @@ const assert = require('node:assert/strict');
     await page.click('#home-instance-content');
     await page.locator('.mods-panel').waitFor({ state: 'visible' });
     await capture('content');
+    await page.evaluate(() => renderInstalledModsList(modrinthInstalledMods,[{name:'fixture.jar',sizeMb:1,enabled:true}]));
+    const testToggle = page.locator('#modrinth-installed-mods .mod-toggle').first();
+    for (const enabled of [false,true]) {
+      await testToggle.click();
+      await page.waitForFunction(value => document.querySelector('#modrinth-installed-mods .mod-toggle')?.getAttribute('aria-checked') === String(value),enabled);
+      await page.waitForTimeout(180);
+    }
+    await page.click('#modrinth-installed-mods .mod-delete');
+    await page.click('#action-dialog-confirm');
+    await page.waitForSelector('#modrinth-installed-mods .pending-delete');
+    await page.waitForSelector('#modrinth-installed-mods .pending-delete',{state:'detached',timeout:8500});
+    await page.click('#browse-content-catalog');
+    await capture('modrinth-overlay');
+    await page.click('#close-content-catalog');
     await page.click('[data-section="settings"]:visible');
     await page.click('[data-settings-tab="game"]');
     const indicatorFrames = await page.evaluate(() => {
@@ -259,6 +346,8 @@ const assert = require('node:assert/strict');
     assert.match(indicatorFrames.right, /translate\(-/);
     assert.match(indicatorFrames.left, /translate\([1-9]/);
     await capture('settings');
+    await page.click('[data-settings-tab="custom"]');
+    await capture('custom');
     await page.check('#star-background');
     await page.waitForFunction(() => currentSettings.appearance.starBackground === true && document.querySelector('#space-canvas').width > 0);
     const saved = await page.evaluate(() => window.api.getSettings({ nickname: activeUser.nickname }));
@@ -302,7 +391,7 @@ const assert = require('node:assert/strict');
       id: input.id, position: Number(input.parentNode.style.getPropertyValue('--position')),
       appearance: getComputedStyle(input).appearance
     })));
-    assert.equal(sliders.length, 12);
+    assert.equal(sliders.length, 13);
     await page.locator('#panel-radius').press('End');
     await page.waitForFunction(() => currentSettings.personalization.radius === 24);
     await page.check('#economy');
@@ -356,6 +445,22 @@ const assert = require('node:assert/strict');
     await page.waitForFunction(() => document.querySelector('#active-user').getBoundingClientRect().width > 80);
     await page.click('#active-user');
     await capture('profile');
+    await page.locator('.spotify-client-settings summary').click();
+    const spotifyRedirect = page.locator('#spotify-redirect-uri');
+    assert.match(await spotifyRedirect.textContent(), /^http:\/\/(?:127\.0\.0\.1|\[::1\]):/);
+    assert.equal(await spotifyRedirect.evaluate(code => getComputedStyle(code).userSelect), 'text');
+    await page.fill('#spotify-client-id', 'invalid');
+    await page.click('#spotify-client-save');
+    await page.waitForFunction(() => document.getElementById('spotify-client-message').textContent.includes('32'));
+    const spotifyClientId = 'c'.repeat(32);
+    await page.fill('#spotify-client-id', spotifyClientId);
+    await page.click('#spotify-client-save');
+    await page.waitForFunction(id => currentProfile?.spotifyClientIdOverride === id, spotifyClientId);
+    await page.evaluate(() => loadProfile());
+    assert.equal(await page.inputValue('#spotify-client-id'), spotifyClientId);
+    await page.fill('#spotify-client-id', '');
+    await page.click('#spotify-client-save');
+    await page.waitForFunction(() => currentProfile?.spotifyClientIdOverride === '');
     await page.click('[data-section="settings"]:visible');
     await page.click('[data-settings-tab="game"]');
     await page.evaluate(() => applyAppearance({ theme: 'light', accent: 'emerald' }));
@@ -437,10 +542,14 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('[data-section="settings"] .rail-label').textContent(), 'Ajustes');
     assert.deepEqual(errors, []);
     fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify({ checks, errors, contrast: '5 accents >= 4.5:1' }, null, 2));
-    console.log('PASS: actual backend, offline login, instance creation/editor/content/deletion, custom dialog cancel/Escape/focus/confirm, OLED + transparency + sidebar persistence, account badge rotation, rapid navigation/reduced-motion, 25 viewport/view checks, 5 accent contrasts, localization, star background/native-hide pause, no JS errors');
+    console.log('PASS: actual backend, offline login, Spotify Client ID validation/save/reload/reset, instance creation/editor/content/deletion, custom dialogs, interface preferences, navigation, viewport checks, localization, native-hide pause, no JS errors');
   } finally {
-    if (browser) await browser.close();
-    lines.close();
-    backend.kill();
+    try { await browser?.close(); }
+    finally {
+      lines.close();
+      backend.kill();
+      await backendClosed;
+      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    }
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });

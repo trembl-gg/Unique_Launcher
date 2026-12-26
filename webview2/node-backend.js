@@ -89,7 +89,7 @@ function handleEvents(request, response) {
   response.write(': connected\n\n');
   events.connect(response, Number(request.headers['last-event-id']) || 0);
   const heartbeat = setInterval(() => response.write(': heartbeat\n\n'), 15000);
-  request.on('close', () => { clearInterval(heartbeat); events.disconnect(response); });
+  response.once('close', () => { clearInterval(heartbeat); events.disconnect(response); });
 }
 
 function startHttpServer() {
@@ -120,8 +120,12 @@ server.listen(port, '127.0.0.1', () => {
   process.stdout.write(`UNIQUE WebView2 backend listening on 127.0.0.1:${port}\n`);
 });
 
-process.on('SIGTERM', () => server.close(() => process.exit(0)));
-process.on('SIGINT', () => server.close(() => process.exit(0)));
+const shutdown = () => {
+  server.close(() => process.exit(0));
+  server.closeAllConnections();
+};
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 }
 
 if (stdioTransport) {

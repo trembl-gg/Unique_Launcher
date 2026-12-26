@@ -102,10 +102,9 @@ const MICROSOFT_OAUTH_SCOPE = 'XboxLive.signin offline_access';
 // Register this exact URI in Azure App Registration -> Authentication -> Mobile and desktop applications.
 const MICROSOFT_REDIRECT_URI = process.env.MICROSOFT_REDIRECT_URI || 'http://localhost:53682/callback';
 const SPOTIFY_CLIENT_ID = process.env.SPOTIFY_CLIENT_ID || process.env.UNIQUE_SPOTIFY_CLIENT_ID || '';
-const SPOTIFY_CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET || process.env.UNIQUE_SPOTIFY_CLIENT_SECRET || '';
 const SPOTIFY_REDIRECT_PORT = Number(process.env.SPOTIFY_REDIRECT_PORT || 48128);
 const SPOTIFY_REDIRECT_URI = process.env.SPOTIFY_REDIRECT_URI || `http://127.0.0.1:${SPOTIFY_REDIRECT_PORT}/spotify/callback`;
-const SPOTIFY_SCOPES = ['user-read-currently-playing', 'user-read-playback-state'];
+const SPOTIFY_SCOPES = ['user-read-currently-playing'];
 const PROJECT_TPS_URL = process.env.PROJECT_TPS_URL || '';
 const DEFAULT_UNIQUE_API_URL = '';
 const UNIQUE_API_URL = ''.replace(/\/+$/, ''); // Remote UNIQUE API disabled by default
@@ -676,11 +675,23 @@ function getProjectServerFromCache(projectId) {
 }
 
 function getProfiles() {
-  return store.get(PROFILES_KEY, {});
+  const profiles = structuredClone(store.get(PROFILES_KEY, {}));
+  for (const profile of Object.values(profiles)) {
+    if (typeof profile?.spotify?.sealed !== 'string') continue;
+    try { profile.spotify = JSON.parse(core.spotifyVault(profile.spotify.sealed, false)); }
+    catch { /* Preserve inaccessible ciphertext until the owner explicitly reconnects. */ }
+  }
+  return profiles;
 }
 
 function saveProfiles(profiles) {
-  store.set(PROFILES_KEY, profiles);
+  const stored = structuredClone(profiles);
+  for (const profile of Object.values(stored)) {
+    if (profile?.spotify?.accessToken || profile?.spotify?.refreshToken) {
+      profile.spotify = { sealed: core.spotifyVault(JSON.stringify(profile.spotify), true) };
+    }
+  }
+  store.set(PROFILES_KEY, stored);
 }
 
 function getUserProfile(nickname) {
@@ -698,7 +709,9 @@ function sanitizeProfile(profile) {
     youtubeUrl: profile.youtubeUrl || '',
     twitchUrl: profile.twitchUrl || '',
     spotifyConnected: Boolean(profile.spotify?.refreshToken || profile.spotify?.accessToken),
-    spotifyDisplayName: profile.spotify?.displayName || ''
+    spotifyDisplayName: profile.spotify?.displayName || '',
+    spotifyClientIdOverride: profile.spotifyClientIdOverride || '',
+    spotifyRedirectUri: SPOTIFY_REDIRECT_URI
   };
 }
 
@@ -719,7 +732,8 @@ function normalizeSocialUrl(value, allowedHosts) {
   }
 
   const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
-  const allowed = allowedHosts.some((allowedHost) => host === allowedHost || host.endsWith(`.${allowedHost}`));
+  const allowed = allowedHosts.includes(host) && !parsed.username && !parsed.password && !parsed.port &&
+    parsed.pathname.length > 1 && !/[\s\\]/.test(trimmed);
   if (!allowed) {
     throw new Error(`Ссылка должна вести на ${allowedHosts.join(' или ')}.`);
   }
@@ -728,14 +742,14 @@ function normalizeSocialUrl(value, allowedHosts) {
   return parsed.href;
 }
 
-function saveUserProfileLinks(nickname, payload) {
+function saveUserProfileLinks(nickname, payload, sync = true) {
   const profiles = getProfiles();
   const profile = getUserProfile(nickname);
   profile.youtubeUrl = normalizeSocialUrl(payload.youtubeUrl, ['youtube.com', 'youtu.be']);
   profile.twitchUrl = normalizeSocialUrl(payload.twitchUrl, ['twitch.tv']);
   profiles[nickname] = profile;
   saveProfiles(profiles);
-  syncRemoteProfile(nickname, {
+  if (sync) syncRemoteProfile(nickname, {
     youtubeUrl: profile.youtubeUrl,
     twitchUrl: profile.twitchUrl
   });
@@ -1048,7 +1062,8 @@ function parseHttpJson(status, data, parsed) {
     try {
       parsedBody = JSON.parse(data);
     } catch (err) {
-      throw new Error(`Invalid JSON from ${parsed.hostname}`);
+      if (status >= 400) parsedBody = null;
+      else throw new Error(`Invalid JSON from ${parsed.hostname}`);
     }
   }
 
@@ -1096,19 +1111,32 @@ async function requestJsonOnce(method, candidate, options = {}) {
       }
     }, (response) => {
       let data = '';
+      let bytes = 0;
       response.on('error', reject);
       response.setEncoding('utf8');
-      response.on('data', (chunk) => { data += chunk; });
+      response.on('data', (chunk) => {
+        bytes += Buffer.byteLength(chunk);
+        if (bytes > 32 * 1024 * 1024) {
+          request.destroy(new Error('Server response exceeds size limit'));
+          return;
+        }
+        data += chunk;
+      });
       response.on('end', () => {
-        try { resolve(parseHttpJson(response.statusCode, data, parsed)); } catch (error) { reject(error); }
+        try { resolve(parseHttpJson(response.statusCode, data, parsed)); }
+        catch (error) {
+          error.retryAfter = response.headers['retry-after'];
+          reject(error);
+        }
       });
     });
 
-    request.setTimeout(timeoutMs, () => {
+    const deadline = setTimeout(() => {
       const err = new Error('Request timed out');
       err.code = 'ETIMEDOUT';
       request.destroy(err);
-    });
+    }, timeoutMs);
+    request.once('close', () => clearTimeout(deadline));
     request.on('error', reject);
     if (body) request.write(body);
     request.end();
@@ -1231,47 +1259,24 @@ async function getModrinthProjectDependencies(projectId) {
   };
 }
 
-async function checkModrinthInstalledUpdates(payload = {}) {
-  const settings = applySelectedInstanceToSettings(payload.nickname, getSettings(payload.nickname));
-  const minecraftVersion = String(payload.minecraftVersion || settings.minecraftVersion || '1.20.1');
-  const loader = getModrinthLoaderFilter(payload.loader || settings.modLoader || 'fabric');
-  const modsDir = getUserModsPath(minecraftVersion);
-  if (!fs.existsSync(modsDir)) {
-    return { updates: [], hashes: [] };
-  }
+const { ModUpdates } = require('./lib/mod-updates');
+const modUpdates = new ModUpdates((route, body) => requestJson('POST', MODRINTH_API_URL + route, {
+  timeoutMs: 15000, headers: { ...getModrinthHeaders(), 'Content-Type': 'application/json' },
+  body: JSON.stringify(body)
+}), downloadVerifiedFile);
 
-  const files = fs.readdirSync(modsDir)
-    .filter((name) => name.toLowerCase().endsWith('.jar'))
-    .map((name) => ({ name, path: path.join(modsDir, name), sha1: hashFile(path.join(modsDir, name), 'sha1') }));
-  if (!files.length) {
-    return { updates: [], hashes: [] };
-  }
+function updateContext(payload) {
+  const session = activeSessions.get(payload.sessionToken);
+  if (!session || session.nickname !== payload.nickname) throw Error('Invalid session');
+  const instance = findBuildInstance(session.nickname, payload.instanceId);
+  if (!instance || instance.id !== payload.instanceId) throw Error('Unknown instance');
+  const dir = path.join(instancePaths.root(session.nickname, instance.id), 'mods');
+  return { dir, instance };
+}
 
-  const body = {
-    hashes: files.map((file) => file.sha1),
-    algorithm: 'sha1',
-    loaders: loader ? [loader] : [],
-    game_versions: [minecraftVersion]
-  };
-  const result = await requestJson('POST', `${MODRINTH_API_URL}/version_files/update`, {
-    timeoutMs: 15000,
-    headers: {
-      ...getModrinthHeaders(),
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(body)
-  });
-  const updates = [];
-  for (const [hash, version] of Object.entries(result || {})) {
-    const file = files.find((entry) => entry.sha1 === hash);
-    if (!file || !version || (version.files || []).some(candidate => candidate.hashes?.sha1 === hash)) continue;
-    updates.push({
-      fileName: file.name,
-      hash,
-      version: normalizeModrinthVersion(version)
-    });
-  }
-  return { updates, hashes: files.map((file) => file.sha1) };
+async function checkModrinthInstalledUpdates(payload) {
+  const { dir, instance } = updateContext(payload);
+  return modUpdates.scan(dir, instance, getModrinthLoaderFilter(instance.loader), payload.force === true);
 }
 
 function getModrinthLoaderFilter(loader) {
@@ -2207,11 +2212,8 @@ async function getLauncherPublicConfig() {
   }
 }
 
-async function getSpotifyClientId(profile = null) {
-  if (profile?.spotify?.clientId) return String(profile.spotify.clientId).trim();
-  if (SPOTIFY_CLIENT_ID) {
-    return SPOTIFY_CLIENT_ID;
-  }
+async function getDefaultSpotifyClientId() {
+  if (SPOTIFY_CLIENT_ID.trim()) return SPOTIFY_CLIENT_ID.trim();
 
   const config = await getLauncherPublicConfig();
   const remoteClientId = String(config.spotifyClientId || config.spotify?.clientId || '').trim();
@@ -2224,10 +2226,6 @@ async function getSpotifyClientId(profile = null) {
   } catch {
     return '';
   }
-}
-
-function spotifyAuthHeader(clientId, clientSecret) {
-  return `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`;
 }
 
 function base64Url(buffer) {
@@ -2257,18 +2255,37 @@ function isSpotifyCredentialError(err) {
     || message.includes('invalid authorization');
 }
 
-function clearSpotifyProfile(nickname) {
+function clearSpotifyProfile(nickname, profile = getUserProfile(nickname)) {
   const profiles = getProfiles();
-  const profile = getUserProfile(nickname);
+  const wasConnected = Boolean(profile.spotify);
   profile.spotify = null;
   profiles[nickname] = profile;
   saveProfiles(profiles);
-  writeMinecraftMusicStatus(nickname, { connected: false });
-  syncRemoteProfile(nickname, {
-    spotifyConnected: false,
-    music: { nickname, displayText: '', playing: false, updatedAt: Date.now() }
-  });
+  if (wasConnected) {
+    try { writeMinecraftMusicStatus(nickname, { connected: false }); }
+    catch (err) { console.warn('Cannot update Minecraft music status:', err.message); }
+    syncRemoteProfile(nickname, { spotifyConnected: false });
+  }
   return sanitizeProfile(profile);
+}
+
+function saveSpotifyClientId(nickname, value) {
+  const clientId = typeof value === 'string' ? value.trim() : null;
+  if (clientId === null || (clientId && !/^[a-f0-9]{32}$/i.test(clientId))) {
+    throw new Error('Вставьте Client ID приложения Spotify из 32 шестнадцатеричных символов.');
+  }
+  const profile = getUserProfile(nickname);
+  if (clientId === (profile.spotifyClientIdOverride || '')) return sanitizeProfile(profile);
+
+  cancelSpotifyAuth(nickname);
+  profile.spotifyClientIdOverride = clientId;
+  return clearSpotifyProfile(nickname, profile);
+}
+
+function spotifyConnectionChanged() {
+  const err = new Error('Подключение Spotify изменилось.');
+  err.code = 'SPOTIFY_CONNECTION_CHANGED';
+  return err;
 }
 
 function markSpotifyReconnectRequired(err, nickname) {
@@ -2278,24 +2295,16 @@ function markSpotifyReconnectRequired(err, nickname) {
   return err;
 }
 
-async function requestSpotifyToken(params, options = {}) {
-  const clientId = await getSpotifyClientId(options.profile);
+async function requestSpotifyToken(params, { clientId }) {
   if (!clientId) {
-    const err = new Error('Spotify Client ID не настроен. Укажи SPOTIFY_CLIENT_ID в API или локальном .env.');
+    const err = new Error('Укажите свой Client ID в настройках Spotify в профиле.');
     err.code = 'SPOTIFY_CLIENT_ID_MISSING';
     throw err;
   }
 
-  const clientSecret = options.clientSecret ?? SPOTIFY_CLIENT_SECRET;
-  const usePkce = options.authMode === 'pkce' || !clientSecret;
-  const bodyParams = {
-    ...params,
-    ...(usePkce ? { client_id: clientId } : {})
-  };
-
+  const bodyParams = { ...params, client_id: clientId };
   return requestJson('POST', 'https://accounts.spotify.com/api/token', {
     headers: {
-      ...(usePkce ? {} : { Authorization: spotifyAuthHeader(clientId, clientSecret) }),
       'Content-Type': 'application/x-www-form-urlencoded'
     },
     body: new URLSearchParams(bodyParams).toString()
@@ -2309,43 +2318,51 @@ async function getSpotifyUser(accessToken) {
 }
 
 async function refreshSpotifyToken(nickname, profile) {
-  if (!profile.spotify?.refreshToken) {
+  const previous = profile.spotify;
+  if (!previous?.refreshToken) {
     throw new Error('Spotify не привязан.');
   }
 
+  const currentProfile = () => {
+    const current = getUserProfile(nickname);
+    if (current.spotify?.refreshToken !== previous.refreshToken || current.spotify.accessToken !== previous.accessToken) {
+      throw spotifyConnectionChanged();
+    }
+    return current;
+  };
+  const clientId = previous.clientId || profile.spotifyClientIdOverride || await getDefaultSpotifyClientId();
+  const authMode = 'pkce';
   let token = null;
   try {
     token = await requestSpotifyToken({
       grant_type: 'refresh_token',
-      refresh_token: profile.spotify.refreshToken
-    }, {
-      profile,
-      authMode: profile.spotify.authMode || (!SPOTIFY_CLIENT_SECRET ? 'pkce' : 'authorization_code')
-    });
+      refresh_token: previous.refreshToken
+    }, { clientId, authMode });
   } catch (err) {
-    if (isSpotifyCredentialError(err)) {
+    currentProfile();
+    if (isSpotifyCredentialError(err) || err.code === 'SPOTIFY_CLIENT_ID_MISSING') {
       markSpotifyReconnectRequired(err, nickname);
     }
     throw err;
   }
 
+  const nextProfile = currentProfile();
+  if (!token?.access_token) throw new Error('Spotify не вернул токены. Повторите привязку.');
   const profiles = getProfiles();
-  const nextProfile = getUserProfile(nickname);
   nextProfile.spotify = {
     ...nextProfile.spotify,
     accessToken: token.access_token,
-    refreshToken: token.refresh_token || nextProfile.spotify.refreshToken,
+    refreshToken: token.refresh_token || previous.refreshToken,
     expiresAt: Date.now() + (Number(token.expires_in || 3600) * 1000) - 60000,
-    authMode: nextProfile.spotify.authMode || (!SPOTIFY_CLIENT_SECRET ? 'pkce' : 'authorization_code'),
-    clientId: nextProfile.spotify.clientId || await getSpotifyClientId(nextProfile)
+    authMode,
+    clientId
   };
   profiles[nickname] = nextProfile;
   saveProfiles(profiles);
   return nextProfile.spotify.accessToken;
 }
 
-async function getSpotifyAccessToken(nickname) {
-  const profile = getUserProfile(nickname);
+async function getSpotifyAccessToken(nickname, profile) {
   if (!profile.spotify?.accessToken) {
     return refreshSpotifyToken(nickname, profile);
   }
@@ -2402,25 +2419,54 @@ function writeMinecraftMusicStatus(nickname, nowPlaying) {
   });
 }
 
+const spotifyPauses = new Map();
 async function getSpotifyNowPlaying(nickname) {
+  const profile = getUserProfile(nickname);
+  const key = profile.spotify?.clientId || profile.spotifyClientIdOverride || 'default';
+  const pause = spotifyPauses.get(key);
+  if (pause?.until > Date.now()) throw pause.error;
+  spotifyPauses.delete(key);
+  try { return await readSpotifyTrack(nickname); }
+  catch (error) {
+    const quota = error.code === 'QUOTA_EXCEEDED' || error.responseBody?.error?.reason === 'QUOTA_EXCEEDED';
+    if (quota || error.statusCode === 429 || error.statusCode === 403) {
+      const seconds = Number(error.retryAfter);
+      const delay = seconds > 0 ? seconds * 1000 : Date.parse(error.retryAfter) - Date.now();
+      const until = Date.now() + Math.max(1000, delay || (quota ? 3600000 : error.statusCode === 403 ? 300000 : 60000));
+      const safe = Object.assign(new Error(quota ? 'Spotify: QUOTA_EXCEEDED' : error.statusCode === 403 ?
+        'Spotify 403: проверьте доступ аккаунта в Dashboard.' : 'Spotify 429: повторим позже.'), { code: 'SPOTIFY_PAUSED', until });
+      spotifyPauses.set(key, { until, error: safe });
+      throw safe;
+    }
+    throw error;
+  }
+}
+
+async function readSpotifyTrack(nickname) {
   const profile = getUserProfile(nickname);
   if (!profile.spotify?.refreshToken && !profile.spotify?.accessToken) {
     return { connected: false, playing: false, text: 'Spotify не привязан.' };
   }
 
-  const requestNowPlaying = (accessToken) => requestJson('GET', 'https://api.spotify.com/v1/me/player?additional_types=track,episode', {
+  const requestNowPlaying = (accessToken) => requestJson('GET', 'https://api.spotify.com/v1/me/player/currently-playing', {
     headers: { Authorization: `Bearer ${accessToken}` },
     timeoutMs: 3000
+  }).finally(() => {
+    if (getUserProfile(nickname).spotify?.accessToken !== accessToken) throw spotifyConnectionChanged();
   });
-  const accessToken = await getSpotifyAccessToken(nickname);
+  const accessToken = await getSpotifyAccessToken(nickname, profile);
   let body = null;
   try {
     body = await requestNowPlaying(accessToken);
   } catch (err) {
     if (err.statusCode === 401 && profile.spotify?.refreshToken) {
-      body = await requestNowPlaying(await refreshSpotifyToken(nickname, getUserProfile(nickname)));
+      try { body = await requestNowPlaying(await refreshSpotifyToken(nickname, getUserProfile(nickname))); }
+      catch (retry) {
+        if (retry.statusCode === 401) throw markSpotifyReconnectRequired(retry, nickname);
+        throw retry;
+      }
     } else {
-      if (isSpotifyCredentialError(err)) {
+      if (err.statusCode === 401 || isSpotifyCredentialError(err)) {
         markSpotifyReconnectRequired(err, nickname);
       }
       throw err;
@@ -2434,21 +2480,23 @@ function finishSpotifyAuth(flow, result) {
   if (flow.finished) return;
   flow.finished = true;
   clearTimeout(flow.timer);
-  if (flow.server.listening) flow.server.close();
+  flow.server.close();
   flow.resolve(result);
 }
 
 async function connectSpotify(nickname) {
-  const clientId = await getSpotifyClientId(getUserProfile(nickname));
+  const override = getUserProfile(nickname).spotifyClientIdOverride || '';
+  const clientId = override || await getDefaultSpotifyClientId();
   if (!clientId) {
     return {
       success: false,
-      error: 'Spotify Client ID не настроен. Добавьте SPOTIFY_CLIENT_ID в .env и пересоберите лаунчер.'
+      error: 'Укажите свой Client ID в настройках Spotify в профиле.'
     };
   }
 
+  if ((getUserProfile(nickname).spotifyClientIdOverride || '') !== override) throw spotifyConnectionChanged();
   const redirectUrl = new URL(SPOTIFY_REDIRECT_URI);
-  if (redirectUrl.protocol !== 'http:' || !['127.0.0.1', '[::1]'].includes(redirectUrl.hostname) || !redirectUrl.port || redirectUrl.username || redirectUrl.password || redirectUrl.search || redirectUrl.hash) {
+  if (redirectUrl.protocol !== 'http:' || redirectUrl.hostname !== '127.0.0.1' || !Number(redirectUrl.port) || redirectUrl.username || redirectUrl.password || redirectUrl.search || redirectUrl.hash) {
     return { success: false, error: 'Для Spotify нужен локальный callback, например http://127.0.0.1:48128/spotify/callback. Зарегистрируйте тот же адрес в Spotify Dashboard.' };
   }
   if (spotifyAuthFlow) finishSpotifyAuth(spotifyAuthFlow, { success: false, error: 'Привязка Spotify отменена.' });
@@ -2467,10 +2515,10 @@ async function connectSpotify(nickname) {
   const flow = { id: crypto.randomBytes(18).toString('hex'), nickname, finished: false, processing: false };
   flow.completion = new Promise(resolve => { flow.resolve = resolve; });
   spotifyAuthFlow = flow;
-  flow.server = http.createServer(async (request, response) => {
+  flow.server = http.createServer({ headersTimeout: 5000, requestTimeout: 10000, connectionsCheckingInterval: 1000 }, async (request, response) => {
       const reply = (status, code) => sendAuthCallback(response, { provider: 'Spotify', status, code, language: getSettings(nickname).language });
-      const requestUrl = new URL(request.url, SPOTIFY_REDIRECT_URI);
-      if (requestUrl.pathname !== redirectUrl.pathname) {
+      const requestUrl = URL.canParse(request.url, redirectUrl) ? new URL(request.url, redirectUrl) : null;
+      if (request.method !== 'GET' || requestUrl?.origin !== redirectUrl.origin || requestUrl.pathname !== redirectUrl.pathname) {
         reply('notfound', 404);
         return;
       }
@@ -2504,12 +2552,8 @@ async function connectSpotify(nickname) {
           code,
           redirect_uri: SPOTIFY_REDIRECT_URI,
           code_verifier: pkce.verifier
-        }, {
-          authMode: 'pkce',
-          clientSecret: '',
-          profile: { spotify: { clientId } }
-        });
-        if (!token.access_token || !token.refresh_token) throw new Error('Spotify не вернул токены. Повторите привязку.');
+        }, { clientId, authMode: 'pkce' });
+        if (!token?.access_token || !token.refresh_token) throw new Error('Spotify не вернул токены. Повторите привязку.');
         const spotifyUser = await getSpotifyUser(token.access_token);
         if (flow.finished) {
           reply('expired', 410);
@@ -2523,7 +2567,7 @@ async function connectSpotify(nickname) {
           expiresAt: Date.now() + (Number(token.expires_in || 3600) * 1000) - 60000,
           authMode: 'pkce',
           clientId,
-          displayName: spotifyUser.display_name || spotifyUser.id || 'Spotify'
+          displayName: spotifyUser?.display_name || spotifyUser?.id || 'Spotify'
         };
         profiles[nickname] = profile;
         saveProfiles(profiles);
@@ -2544,22 +2588,22 @@ async function connectSpotify(nickname) {
     });
 
   flow.timer = setTimeout(() => {
-    finishSpotifyAuth(flow, { success: false, error: 'Spotify не ответил за 2 минуты. Повторите привязку.' });
+    finishSpotifyAuth(flow, { success: false, error: 'Spotify не ответил за 2 минуты. Проверьте Redirect URI и Client ID приложения.' });
     if (spotifyAuthFlow === flow) spotifyAuthFlow = null;
   }, 120000);
-  flow.server.on('error', err => finishSpotifyAuth(flow, { success: false, error: `Не удалось открыть callback Spotify (${SPOTIFY_REDIRECT_URI}): ${err.message}` }));
-  try {
-    await new Promise((resolve, reject) => {
-      flow.server.once('listening', resolve);
-      flow.server.once('error', reject);
-      flow.server.listen(Number(redirectUrl.port), redirectUrl.hostname.replace(/^\[|\]$/g, ''));
-    });
-    return { success: true, flowId: flow.id, authorizationUrl: authUrl.toString() };
-  } catch (err) {
-    finishSpotifyAuth(flow, { success: false, error: err.message });
-    if (spotifyAuthFlow === flow) spotifyAuthFlow = null;
-    return { success: false, error: err.code === 'EADDRINUSE' ? 'Порт Spotify занят. Завершите другую привязку или перезапустите лаунчер.' : err.message };
-  }
+  flow.server.on('error', err => finishSpotifyAuth(flow, {
+    success: false,
+    error: err.code === 'EADDRINUSE' ? 'Порт Spotify занят. Завершите другую привязку или перезапустите лаунчер.' : err.message
+  }));
+  const listening = new Promise(resolve => flow.server.once('listening', () => resolve({
+    success: true,
+    flowId: flow.id,
+    authorizationUrl: authUrl.toString()
+  })));
+  flow.server.listen(Number(redirectUrl.port), redirectUrl.hostname.replace(/^\[|\]$/g, ''));
+  const result = await Promise.race([listening, flow.completion]);
+  if (!result.success && spotifyAuthFlow === flow) spotifyAuthFlow = null;
+  return result;
 }
 
 async function completeSpotifyAuth(nickname, flowId) {
@@ -2693,14 +2737,8 @@ function setUserModEnabled(minecraftVersion, fileName, enabled) {
 
   if (!enabled && !currentlyDisabled) {
     const targetPath = `${sourcePath}.disabled`;
-    if (fs.existsSync(targetPath)) {
-      fs.rmSync(targetPath, { force: true });
-    }
+    if (fs.existsSync(targetPath)) throw new Error('A disabled copy of this mod already exists.');
     fs.renameSync(sourcePath, targetPath);
-    const gameModPath = path.join(getGameRoot(), 'mods', path.basename(sourcePath));
-    if (fs.existsSync(gameModPath)) {
-      fs.rmSync(gameModPath, { force: true });
-    }
     return { name: path.basename(targetPath), enabled: false };
   }
 
@@ -2717,6 +2755,7 @@ function scheduleUserModDelete(minecraftVersion, fileName) {
   const token = crypto.randomBytes(12).toString('hex');
   const trash = path.join(path.dirname(targetPath), '.trash');
   ensureDir(trash);
+  if (fs.lstatSync(trash).isSymbolicLink()) throw Error('Linked trash folder');
   const removedPath = path.join(trash, token);
   fs.renameSync(targetPath, removedPath);
   const entry = {
@@ -3553,7 +3592,12 @@ function syncRemoteProfile(nickname, data = {}) {
 function saveAccountSession(session) {
   if (!session?.nickname || !session?.sessionToken) return;
   const accounts = listSavedAccounts();
-  store.set(ACCOUNTS_KEY, [{ ...session, savedAt: Date.now() }, ...accounts.filter((item) => item.nickname !== session.nickname)].slice(0, 8));
+  const saved = [{ ...session, savedAt: Date.now() }, ...accounts.filter((item) => item.nickname !== session.nickname)].slice(0, 8);
+  store.set(ACCOUNTS_KEY, saved);
+  const savedTokens = new Set(saved.map(account => account.sessionToken));
+  for (const token of activeSessions.keys()) {
+    if (!savedTokens.has(token) && !activeLaunches.has(token)) activeSessions.delete(token);
+  }
 }
 function listSavedAccounts() {
   const accounts = store.get(ACCOUNTS_KEY, []);
@@ -3596,6 +3640,8 @@ function getStoredSession() {
 }
 
 // Capture the instance once per request; async downloads must not follow later UI selection changes.
+let updatingMods = false, activeWriters = 0;
+const contentWriter = /^(?:mod-|modrinth-(?:install|import)|content-import|game-content-(?:set|delete)|build-instance-|launch-|save-settings)/;
 const registerHandler = ipcMain.handle.bind(ipcMain);
 ipcMain.handle = (channel, handler) => registerHandler(channel, (event, payload) => {
   // Both native bridges send null for calls without arguments; default parameters only handle undefined.
@@ -3606,7 +3652,12 @@ ipcMain.handle = (channel, handler) => registerHandler(channel, (event, payload)
     instancePaths.root(owner, instanceId, fs.existsSync(path.join(gameStorage.root, 'mods')) || fs.existsSync(path.join(gameStorage.root, 'saves')) || fs.existsSync(path.join(app.getPath('userData'), 'user-mods')));
     store.set('instanceIsolationInitialized', true);
   }
-  return instanceContext.run({ owner, instanceId }, () => handler(event, payload));
+  const invoke = () => instanceContext.run({ owner, instanceId }, () => handler(event, payload));
+  if (!contentWriter.test(channel)) return invoke();
+  if (updatingMods) return { success: false, error: 'Дождитесь завершения обновления модов.' };
+  activeWriters++;
+  try { return Promise.resolve(invoke()).finally(() => { activeWriters--; }); }
+  catch (error) { activeWriters--; throw error; }
 });
 
 ipcMain.handle('auth-guest', async (event, payload = {}) => {
@@ -3706,7 +3757,7 @@ ipcMain.handle('auth-microsoft-device-complete', async (event, payload = {}) => 
 });
 
 ipcMain.handle('auth-logout', async (event, payload = {}) => {
-  const token = payload.sessionToken || store.get(`${SESSION_KEY}.sessionToken`);
+  const token = payload.sessionToken || store.get(SESSION_KEY, null)?.sessionToken;
   if (UNIQUE_API_URL && token && !String(token).startsWith('guest-')) {
     requestJson('POST', `${UNIQUE_API_URL}/auth/logout`, {
       timeoutMs: 3000,
@@ -4044,7 +4095,22 @@ ipcMain.handle('modrinth-version', async (event, payload = {}) => {
   }
 });
 
-ipcMain.handle('modrinth-check-updates', async (event, payload = {}) => {
+registerHandler('modrinth-apply-updates', async (_, payload = {}) => {
+  if (updatingMods || activeWriters || activeLaunches.size || pendingUserModDeletes.size) return { success:false, error:'Сборка занята.' };
+  updatingMods = true;
+  try {
+    const {dir, instance} = updateContext(payload);
+    const guard = () => {
+      if (activeLaunches.size || !activeSessions.has(payload.sessionToken) ||
+          getSettings(payload.nickname).activeInstanceId !== instance.id) throw Error('Сборка изменилась.');
+    };
+    guard();
+    return { success:true, results:await modUpdates.apply(dir, instance, payload.keys, guard) };
+  } catch (error) { return { success:false, error:error.message }; }
+  finally { updatingMods = false; }
+});
+
+registerHandler('modrinth-check-updates', async (event, payload = {}) => {
   try {
     return { success: true, ...(await checkModrinthInstalledUpdates(payload)) };
   } catch (err) {
@@ -4618,7 +4684,9 @@ ipcMain.handle('updates-install', async () => {
   }
   installingUpdate = true;
   try {
-    const installer = await launcherUpdates.download();
+    const installer = await launcherUpdates.download(fetch, percent => {
+      for (const win of BrowserWindow.getAllWindows()) win.webContents.send('update-progress', percent);
+    });
     return { success: true, installer };
   } catch (error) {
     return { success: false, error: error.message };
@@ -4699,11 +4767,13 @@ ipcMain.handle('choose-directory', async () => {
 });
 
 ipcMain.handle('game-storage-info', () => gameStorage.info());
-ipcMain.handle('game-storage-change', (event, payload = {}) => {
+ipcMain.handle('game-storage-change', async (event, payload = {}) => {
   try {
     if (activeLaunches.size) throw new Error('Close Minecraft before changing the game folder.');
     if (!payload.path && !payload.useDefault) throw new Error('Choose a folder.');
-    return { success: true, ...gameStorage.schedule(payload.useDefault ? gameStorage.defaultRoot : String(payload.path)) };
+    const target = payload.useDefault ? gameStorage.defaultRoot : String(payload.path);
+    if (payload.preview) return { success:true, ...await gameStorage.preview(target) };
+    return { success: true, ...gameStorage.schedule(target) };
   } catch (error) { return { success: false, error: error.message }; }
 });
 
@@ -4829,7 +4899,8 @@ ipcMain.handle('profile-save-links', async (event, payload = {}) => {
       return { success: false, error: 'Профиль не найден.' };
     }
 
-    const profile = saveUserProfileLinks(nickname, payload);
+    if (activeSessions.get(payload.sessionToken)?.nickname !== nickname) throw new Error('Invalid session');
+    const profile = saveUserProfileLinks(nickname, payload, !activeSessions.get(payload.sessionToken).guest);
     if (getDiscordService().rpcContext) {
       const context = getDiscordService().rpcContext;
       updateDiscordRpc({ ...context, nickname: context.nickname || nickname });
@@ -4859,6 +4930,15 @@ ipcMain.handle('spotify-connect', async (event, payload = {}) => {
 
 ipcMain.handle('spotify-connect-complete', (event, payload = {}) => completeSpotifyAuth(String(payload.nickname || '').trim(), payload.flowId));
 ipcMain.handle('spotify-connect-cancel', (event, payload = {}) => cancelSpotifyAuth(String(payload.nickname || '').trim(), payload.flowId));
+ipcMain.handle('spotify-client-save', (event, payload = {}) => {
+  try {
+    const session = getStoredSession();
+    if (!session || session.sessionToken !== payload.sessionToken) throw new Error('Аккаунт изменился. Повторите действие для текущего аккаунта.');
+    return { success: true, profile: saveSpotifyClientId(session.nickname, payload.clientId) };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
 
 ipcMain.handle('spotify-disconnect', async (event, payload = {}) => {
   const nickname = String(payload.nickname || '').trim();
@@ -4877,12 +4957,14 @@ ipcMain.handle('spotify-now-playing', async (event, payload = {}) => {
       return { success: false, error: 'Профиль не найден.' };
     }
 
+    if (activeSessions.get(payload.sessionToken)?.nickname !== nickname) throw new Error('Invalid session');
     const nowPlaying = await getSpotifyNowPlaying(nickname);
     writeMinecraftMusicStatus(nickname, nowPlaying);
     return { success: true, nowPlaying };
   } catch (err) {
     return {
       success: false,
+      until: err.until || 0,
       error: err.message || String(err),
       code: err.code || '',
       profile: err.profile || null
@@ -4899,6 +4981,7 @@ registerHandler('check-build', async (_, payload) => {
   return checkBuild({
     instance, settings: getSettings(session.nickname), session,
     root: instancePaths.root(session.nickname, instance.id),
+    sharedRoot: gameStorage.root,
     cacheRoot: path.join(gameStorage.root, 'horizon', 'resources'),
     resolveJava: resolveJava17,
     manifestUrl: MOJANG_VERSION_MANIFEST_URL,
@@ -5111,6 +5194,31 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
     event.sender.send('launch-progress', { stage: 'java', name: 'Checking Java' });
     launchState.setStage('java-and-auth');
     const versionMetadata = JSON.parse(fs.readFileSync(path.join(root, 'versions', settings.minecraftVersion, `${settings.minecraftVersion}.json`), 'utf8'));
+    if (versionMetadata.id !== settings.minecraftVersion) throw new Error('Minecraft metadata ID mismatch');
+    const sources = [versionMetadata];
+    if (loader?.id) {
+      if (!/^[a-z0-9][a-z0-9._+-]*$/i.test(loader.id)) throw new Error('Invalid loader ID');
+      const file = path.join(root, 'versions', loader.id, loader.id + '.json');
+      sources.push(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null);
+    }
+    const risk = require('./lib/minecraft-runtime').loggingRisk(...sources);
+    if (risk.level !== 'patched') {
+      const nonce = require('node:crypto').randomUUID();
+      const accepted = await new Promise(resolve => {
+        const timer = setTimeout(() => resolve(false), 120000);
+        launchState.answerRisk = (id, yes) => {
+          if (nonce !== id) return;
+          clearTimeout(timer);
+          resolve(yes === true);
+        };
+        launchState.cancelRisk = () => launchState.answerRisk(nonce, false);
+        event.sender.send('launch-progress', { stage: 'logging-risk', nonce, risk });
+      });
+      delete launchState.answerRisk;
+      delete launchState.cancelRisk;
+      if (!accepted) throw Object.assign(new Error('Launch cancelled'), { code: 'LAUNCH_CANCELLED' });
+      launchState.checkpoint();
+    }
     const requiredJava = Number(versionMetadata.javaVersion?.majorVersion) || 17;
     const java = resolveJava17(settings.javaPath, requiredJava);
     const auth = await getSessionMinecraftAuth(user.sessionToken, user.nickname);
@@ -5118,10 +5226,11 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
     launchState.checkpoint();
 
     const { loggingOptions, prepareAssetIndex, verifyAssets, createClient } = require('./lib/minecraft-runtime');
-    const assetIndex = await prepareAssetIndex(root, versionMetadata, loader?.id, downloadFile);
+    const assetBase = require('./lib/minecraft-runtime').assetStorage(root, gameStorage.root);
+    const assetIndex = await prepareAssetIndex(assetBase, versionMetadata, loader?.id, downloadFile);
     launchState.checkpoint();
     const launcher = createClient(getMinecraftLauncher().Client, () => verifyAssets(
-      root, assetIndex, downloadFile, () => launchState.checkpoint(),
+      assetBase, assetIndex, downloadFile, () => launchState.checkpoint(),
       percent => event.sender.send('launch-progress', { stage: 'assets', name: 'Проверка ресурсов', percent })
     ));
     detachLauncher = gameLogs.listenToLauncher(launcher);
@@ -5131,8 +5240,9 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
       overrides: {
         detached: false,
         assetIndex,
+        assetRoot: path.join(assetBase, 'assets'),
         versionJson: path.join(root, 'versions', versionMetadata.id, versionMetadata.id + '.json'),
-        ...loggingOptions(versionMetadata, [...(loader?.jvmArgs || []), ...customLaunch.jvm])
+        ...loggingOptions({ ...versionMetadata, libraries: sources.flatMap(source => source?.libraries || []) }, [...(loader?.jvmArgs || []), ...customLaunch.jvm])
       },
       customLaunchArgs: customLaunch.game,
       root,
@@ -5236,6 +5346,11 @@ ipcMain.handle('get-launch-state', async () => {
   return { active: Boolean(state && !state.finished), running: Boolean(state?.process && !state.finished), pid: state?.process?.pid || null, engine: state?.engine || 'java' };
 });
 
+ipcMain.handle('answer-logging-risk', (_, payload = {}) => {
+  activeLaunches.get(payload.sessionToken)?.answerRisk?.(payload.nonce, payload.accept);
+  return true;
+});
+
 ipcMain.handle('stop-minecraft', async (event, payload = {}) => {
   const launchKey = payload.sessionToken;
   const launchState = activeLaunches.get(launchKey);
@@ -5243,6 +5358,7 @@ ipcMain.handle('stop-minecraft', async (event, payload = {}) => {
   if (!launchState) {
     return { success: true, stopped: true };
   }
+  launchState.cancelRisk?.();
   return launchState.stop();
 });
 

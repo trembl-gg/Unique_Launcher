@@ -205,7 +205,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round
 .window-drag-region strong { white-space: nowrap; }
 .download-caption { padding: 0 0 3px; gap: 8px; font-size: 11px; white-space: nowrap; }
 #download-amount { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-body:not([data-theme="winter"]) .snow-setting { display: none; }
+body:not([data-season="winter"]) .snow-setting { display: none; }
 #java-install-status { overflow-wrap: anywhere; }
 #java-install-status:empty { display: none; }
 #download-amount { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -503,7 +503,7 @@ body[data-wallpaper-engine] .instance-home-tabs { width: fit-content; max-width:
 body[data-wallpaper-engine] .launcher-screen:not([data-active-section="main"]) { background-image: linear-gradient(var(--bg) 24px, transparent 200px); }
 body[data-wallpaper-engine] .log-panel:has(#launch-log:empty) { background: linear-gradient(var(--surface) 36px, transparent 180px) padding-box; border-color: transparent; }
 body[data-wallpaper-engine] #launch-log:empty { background: transparent; border-color: transparent; }
-body[data-wallpaper-engine]:not([data-theme="winter"]) .wallpaper-preview:not(.has-wallpaper) { background: linear-gradient(90deg, var(--surface) 25%, transparent 100%) padding-box; }
+body[data-wallpaper-engine]:not([data-season="winter"]) .wallpaper-preview:not(.has-wallpaper) { background: linear-gradient(90deg, var(--surface) 25%, transparent 100%) padding-box; }
 .content-manager-tabs .tiny-button.active, .content-manager-tabs .tiny-button:hover { background: var(--raised-surface); }
 .settings-tabbar { position: relative; isolation: isolate; }
 .settings-tabbar .settings-tab { position: relative; z-index: 1; }
@@ -525,7 +525,17 @@ body[data-wallpaper-engine]:not([data-theme="winter"]) .wallpaper-preview:not(.h
 .installed-mods-panel > .section-head { justify-content: flex-start; }
 .installed-mods-panel > .section-head h3 { margin-right: auto; }
 .content-catalog { width: min(1000px, calc(100vw - 48px)); max-height: calc(100vh - 80px); padding: 24px; overflow: auto; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--panel); color: var(--text); }
-.content-catalog::backdrop { background: #0009; }
+.content-catalog::backdrop { background: rgb(0 0 0 / 24%); }
+dialog.content-catalog { background: color-mix(in srgb, var(--panel) calc(84% + 16% * var(--surface-opacity, 1)), transparent); }
+.asset-grid .asset-tile { min-width: 0; grid-template-columns: minmax(0, 1fr); height: auto; padding-bottom: 18px; }
+.asset-grid .asset-tile small, .skin-album-item span, #skin-apply-status {
+  min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; overflow: visible;
+}
+body.economy *, body.economy *::before, body.economy *::after {
+  transition: none !important; animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) { .mod-toggle span { transition: none; } }
+body.reduce-motion .mod-toggle span { transition: none; }
 .content-catalog > .section-head { align-items: center; }
 .content-catalog h2 { margin: 0; font-size: 24px; }
 .content-catalog > .panel-section { padding: 0; border: 0; background: transparent; }
@@ -563,33 +573,22 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 }
 
 /* Полярная ночь */
-body[data-theme="winter"] {
-  --bg: #141124;
-  --bg-2: #1b1730;
-  --panel: #211d39;
-  --panel-2: #31294e;
-  --text: #f5f4ff;
-  --muted: #c8c4df;
-  --faint: #aaa5c9;
-  --border: #c9c4ff24;
-  --border-strong: #c9c4ff45;
-}
-body[data-theme="winter"] :is(.titlebar-icon-wrap img, .nav-brand img, img[src="../unique.png"]) {
+
+body[data-season="winter"] :is(.titlebar-icon-wrap img, .nav-brand img, img[src="../unique.png"]) {
   content: url("./unique-winter.svg");
 }
-body[data-theme="winter"] .window-titlebar {
+body[data-season="winter"] .window-titlebar {
   background-image: radial-gradient(ellipse at 60% -30%, #53ebd341, transparent 48%),
                     radial-gradient(ellipse at 40% 115%, #8866ff45, transparent 50%);
 }
-body[data-theme="winter"] .wallpaper-preview:not(.has-wallpaper)::after {
-  background: linear-gradient(90deg, #211d39 0%, #211d39e6 22%, transparent 78%),
+body[data-season="winter"] .wallpaper-preview:not(.has-wallpaper)::after {
+  background: linear-gradient(90deg, var(--panel) 0%, var(--panel) 22%, transparent 78%),
               url("./aurora.svg") center / 110% 100% no-repeat,
               linear-gradient(170deg, #171535, #383172 65%, #251d48);
   animation: northern-lights 16s ease-in-out infinite alternate;
 }
-body[data-theme="winter"] #launch-button:not(.danger) {
-  background: #88f4d9;
-  color: #10152a;
+body[data-season="winter"] #launch-button:not(.danger) {
+
   box-shadow: 0 0 22px #64fcd328;
 }
 #winter-snow {
@@ -681,3 +680,23 @@ body[data-window-hidden="true"] *, body[data-window-hidden="true"] *::before, bo
 @media (max-width: 900px) {
   .sound-controls:not([hidden]), .scene-controls, #scene-settings:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
 }
+
+body [data-select-id="account-switch"] .custom-select-button,
+body .main-build-picker .custom-select-button,
+body .main-build-picker, body #active-user { border-radius: var(--picker-radius, 12px); }
+
+#season-offer:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13px; }
+body[data-season="halloween"] .window-titlebar {
+  background-image: radial-gradient(ellipse at 42% 100%, #ec873c33, transparent 56%);
+}
+body[data-season="halloween"] .wallpaper-preview:not(.has-wallpaper) {
+  background-image: radial-gradient(circle at 83% 30%, #ffb553 0 26px, #ffa03338 27px, transparent 90px),
+                    linear-gradient(120deg, var(--panel) 40%, #7736ac44);
+}
+body[data-season="halloween"] .titlebar-icon-wrap::after { content: "🎃"; position:absolute; bottom:0; right:-5px; font-size:12px; }
+
+.settings-panel .settings-tabbar { flex-wrap: wrap; }
+.settings-panel .settings-tab { padding-inline: 10px; }
+
+#mod-update-status { overflow-wrap: anywhere; }
+#action-dialog-message { white-space: pre-line; overflow-wrap: anywhere; max-height: 45vh; overflow-y: auto; }

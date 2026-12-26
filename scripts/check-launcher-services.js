@@ -56,6 +56,16 @@ async function run() {
   const withScene = makeSettings().getSettings('Scene');
   assert.deepEqual(withScene.wallpaperEngine, scene);
   assert.equal(withScene.appearance.newYear, true);
+  const horizonInstallations = { '26.4.1':{horizonExecutable:'C:/qa/horizon-client.exe',horizonResources:'C:/qa/assets'} };
+  settings.saveSettings({ appearance:{ season:'auto', seasonOffer:'winter-2026', theme:'oled', snowSpeed:0 },
+    personalization:{pickerRadius:22}, horizonInstallations }, 'Calendar');
+  const reopened = makeSettings().getSettings('Calendar');
+  assert.equal(reopened.appearance.season,'auto');
+  assert.equal(reopened.appearance.seasonOffer,'winter-2026');
+  assert.equal(reopened.appearance.theme,'oled');
+  assert.equal(reopened.appearance.snowSpeed,0);
+  assert.equal(reopened.personalization.pickerRadius,22);
+  assert.deepEqual(reopened.horizonInstallations,horizonInstallations);
   assert.equal(withScene.wallpaper, 'banner.png');
   assert.deepEqual(makeSettings().getSettings('Other').wallpaperEngine, { ...quiet, enabled: false, sceneId: '', dim: 35 });
   settings.saveSettings({ wallpaperEngine: { dim: 999 } }, 'Scene');

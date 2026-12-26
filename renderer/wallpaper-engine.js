@@ -149,7 +149,7 @@ class WallpaperEngineBackground {
     else if (reduced) message = 'Чтобы включить живой фон, отключите «Уменьшить анимации».';
     else if (this.failure) message = this.failure;
 
-    if (hidden || message || !this.sceneId) {
+    if (document.body.classList.contains('economy') || hidden || message || !this.sceneId) {
       this.stop();
       this.status.textContent = message;
       return;

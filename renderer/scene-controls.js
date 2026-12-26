@@ -47,7 +47,11 @@ class SceneControls {
   }
 
   commit() {
-    if (this.id) this.onChange(this.id, { rate: this.rate.valueAsNumber, properties: { ...this.overrides } });
+    if (!this.id) return;
+    const settings = { rate: this.rate.valueAsNumber, properties: { ...this.overrides } };
+    // These controls already show the local edit. Keep them mounted when sync echoes it.
+    if (this.definitions) this.signature = JSON.stringify([this.id, settings, this.language]);
+    this.onChange(this.id, settings);
   }
 
   async show(id, settings, language) {
@@ -56,10 +60,11 @@ class SceneControls {
     this.signature = signature;
     const changed = id !== this.id;
     this.id = id;
+    this.language = language;
     this.panel.hidden = !id;
     this.fields.replaceChildren();
     this.filter = null;
-    this.search.value = '';
+    if (changed) this.search.value = '';
     this.search.hidden = true;
     this.status.textContent = '';
     this.overrides = { ...settings?.properties };

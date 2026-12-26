@@ -31,6 +31,7 @@ enum HostEvent {
     Drop(Vec<std::path::PathBuf>, (i32, i32)),
     BackendStopped,
     SplashLoaded,
+    RestoreRenderer,
 }
 
 fn dispatch(webview: &WebView, message: Value) {
@@ -92,17 +93,25 @@ fn run() -> Result<(), String> {
     let ipc_proxy = proxy.clone();
     let drop_proxy = proxy.clone();
     let load_proxy = proxy.clone();
+    // The bootstrap document is the only permitted about:blank navigation.
+    let bootstrap = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let loading_splash = bootstrap.clone();
     let builder = WebViewBuilder::new_with_web_context(&mut context)
         .with_html("<html style='background:#090611;color:white;font:18px system-ui'><body>UNIQUE LAUNCHER…</body></html>")
         .with_on_page_load_handler(move |event, url| {
             if matches!(event, wry::PageLoadEvent::Finished) && url == "about:blank" {
-                let _ = load_proxy.send_event(HostEvent::SplashLoaded);
+                if loading_splash.swap(false, Ordering::AcqRel) {
+                    let _ = load_proxy.send_event(HostEvent::SplashLoaded);
+                } else {
+                    let _ = load_proxy.send_event(HostEvent::RestoreRenderer);
+                }
             }
         })
         .with_background_color((9, 6, 17, 255))
         .with_devtools(cfg!(debug_assertions))
         .with_custom_protocol("unique".into(), move |_, request| assets::respond(&asset_root, request))
-        .with_navigation_handler(|url| url == "about:blank" || assets::is_renderer_url(&url))
+        .with_navigation_handler(move |url| assets::is_renderer_url(&url)
+            || (url == "about:blank" && bootstrap.load(Ordering::Acquire)))
         .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
         .with_initialization_script("window.__UNIQUE_RUST__ = true;")
         .with_ipc_handler(move |request| {
@@ -120,6 +129,7 @@ fn run() -> Result<(), String> {
         None => builder,
     };
     let webview = builder.build(&window).map_err(|e| e.to_string())?;
+    native::enable_setup_exit(&window);
     let mut audio = native::AudioMeter::default();
     let game_icons = game_icon::GameIcons::new(&root);
     let mut wallpaper = wallpaper_engine::Player::default();
@@ -136,7 +146,13 @@ fn run() -> Result<(), String> {
         *control = if ready { ControlFlow::Wait } else { ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(250)) };
         match event {
             Event::LoopDestroyed => wallpaper.shutdown(),
-            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => *control = ControlFlow::Exit,
+            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
+                if native::setup_exit_requested(&window) {
+                    if ready && !game_active {
+                        dispatch(&webview, protocol::event("setup-exit", json!(true)));
+                    }
+                } else { *control = ControlFlow::Exit; }
+            }
             Event::WindowEvent { event: WindowEvent::Resized(_) | WindowEvent::Moved(_) | WindowEvent::Focused(true), .. } => {
                 let _ = webview.set_memory_usage_level(if low_memory || !window.is_focused() { MemoryUsageLevel::Low } else { MemoryUsageLevel::Normal });
                 dispatch(&webview, protocol::event("window-maximized-state", json!(window.is_maximized())));
@@ -237,6 +253,17 @@ fn run() -> Result<(), String> {
                     "window-control" => { window_action(&window, request.payload.as_str().unwrap_or(""), control); Some(Ok(json!(true))) }
                     "window-is-maximized" => Some(Ok(json!(window.is_maximized()))),
                     "window-drag" => Some(window.drag_window().map(|_| json!(true)).map_err(|e| e.to_string())),
+                    #[cfg(debug_assertions)]
+                    "get-hardware-info" if std::env::var_os("UNIQUE_UI_TEST_PORT").is_some() => {
+                        let mut info = native::hardware(&window);
+                        let client = window.inner_size();
+                        info["clientPixels"] = json!([client.width, client.height]);
+                        if let Ok(rect) = webview.bounds() {
+                            let size = rect.size.to_physical::<u32>(window.scale_factor());
+                            info["viewPixels"] = json!([size.width, size.height]);
+                        }
+                        Some(Ok(info))
+                    }
                     "get-hardware-info" => Some(Ok(native::hardware(&window))),
                     "open-external-url" => Some(native::open_external(&request.payload)),
                     "open-directory" => Some(native::open_directory(&request.payload)),
@@ -261,6 +288,9 @@ fn run() -> Result<(), String> {
                 if let Some(result) = result { dispatch(&webview, protocol::reply(id, result)); }
             }
             Event::UserEvent(HostEvent::SplashLoaded) => splash_loaded = true,
+            Event::UserEvent(HostEvent::RestoreRenderer) if ready => {
+                if let Err(error) = webview.load_url(index_url) { error_dialog(&error.to_string()); }
+            }
             Event::MainEventsCleared if !ready && !stopped => {
                 // Navigate only after the asynchronous splash navigation has finished.
                 if splash_loaded && backend.ready.load(Ordering::Acquire) {

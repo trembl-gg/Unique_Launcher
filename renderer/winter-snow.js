@@ -4,7 +4,7 @@
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const rail = document.querySelector('.app-rail');
   const launcher = document.getElementById('launcher-screen');
-  const selector = '.wallpaper-preview, .log-panel, .panel-section, .instance-card, .modrinth-card, .profile-hero-card, .auth-card, .app button:not(.custom-select-option, .rail-toggle, .rail-button:not(.active))';
+  const selector = '.wallpaper-preview, .log-panel, .panel-section, .instance-card, .modrinth-card, .profile-hero-card, .app input:not([type=hidden]), .auth-card, .app button:not(.custom-select-option, .rail-toggle, .rail-button:not(.active))';
   const visited = new Set();
   let section = '';
   const step = 3;
@@ -50,13 +50,13 @@
       // Ignore cards clipped by scroll containers or covered by a dialog.
       if (!el.contains(document.elementFromPoint(left + width / 2, top + 2))) continue;
       const count = Math.floor((width - 20) / step);
-      const bank = banks.get(el) || { snow: [], limit: [] };
+      const bank = banks.get(el) || { snow: [], limit: [], figure: { mass: 0, pos: .5 } };
       extendDrift(bank, count, el.matches('button'), fresh || reduced);
       banks.set(el, bank);
       ledges.push({ x: Math.round(left + 10), y: Math.round(top), count, ...bank, sidebar: rail.contains(el) });
     }
     if (ledges.length) visited.add(section);
-    for (const el of document.querySelectorAll('#download-banner, .game-launch-buttons, .window-controls, #launch-instance-name')) {
+    for (const el of document.querySelectorAll('#download-banner, .game-launch-buttons, .window-controls, #launch-instance-name, .app input, .app textarea, .custom-select-button, .app-rail, .app button')) {
       if (el.offsetWidth) protectedAreas.push(el.getBoundingClientRect());
     }
   }
@@ -72,6 +72,51 @@
     }
   }
 
+  // Drag along a ledge to roll loose snow into three stacked balls.
+  function sculpt(bank, i, start) {
+    if (bank.count < 18 || bank.y < 62 || i < 0 || i >= bank.count) return;
+    const figure = bank.figure;
+    if (figure.mass >= 96) return;
+    for (let j = Math.max(0, Math.min(start, i) - 3); j <= Math.min(bank.count - 1, Math.max(start, i) + 3); j++) {
+      figure.mass = Math.min(96, figure.mass + bank.snow[j]);
+      bank.snow[j] = 0;
+    }
+    figure.pos = i / bank.count;
+  }
+
+  function drawFigure({ x, y, count, figure }, dt) {
+    if (!figure.mass || count < 18 || y < 62) return;
+    figure.size = reduced ? figure.mass : Math.min(figure.mass, (figure.size || 0) + dt * 220);
+    const cx = x + Math.max(14, Math.min(count * step - 14, figure.pos * count * step));
+    const scale = Math.min(1, (y - 41) / 46);
+    ctx.save();
+    ctx.translate(cx, y);
+    ctx.scale(scale, scale);
+    ctx.translate(-cx, -y);
+    function dot(dx, dy, r, color) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(cx + dx, y - dy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    for (const [offset, radius, threshold] of [[10, 11, 0], [26, 8, 32], [38, 6, 64]]) {
+      const r = radius * Math.sqrt(Math.min(1, Math.max(0, figure.size - threshold) / 32));
+      if (!r) break;
+      dot(0, offset, r, '#9ccfe7');
+      dot(-r * .1, offset + r * .12, r * .87, '#f3fcff');
+    }
+    if (figure.size >= 96) {
+      for (const dx of [-2, 2]) dot(dx, 39, 1, '#213346');
+      dot(1, 36, 1.5, '#ed8727');
+      dot(0, 25, 1.4, '#213346');
+      ctx.fillStyle = '#d74455';
+      ctx.fillRect(cx - 7, y - 34, 14, 3);
+      ctx.fillRect(cx + 3, y - 32, 3, 8);
+    }
+    ctx.restore();
+  }
+
   let previousPointer;
   function brush(event) {
     if (!canvas.width || reduced) return;
@@ -81,7 +126,8 @@
       if (Math.abs(event.clientY - bank.y) > 14) continue;
       const i = Math.floor((event.clientX - bank.x) / step);
       const start = Math.abs(previous.clientY - bank.y) <= 14 ? Math.floor((previous.clientX - bank.x) / step) : i;
-      dislodge(bank, Math.min(i, start) - 4, Math.max(i, start) + 5);
+      if (event.buttons === 1 && !event.target.closest('button,input,textarea,select,a,[role=button]')) sculpt(bank, i, Math.abs(start - i) > 40 ? i : start);
+      else dislodge(bank, Math.min(i, start) - 4, Math.max(i, start) + 5);
     }
   }
 
@@ -102,7 +148,7 @@
   function draw(now) {
     frame = 0;
     if (!reduced) frame = requestAnimationFrame(draw);
-    if (!dirty && now - last < (document.body.classList.contains('economy') ? 66 : 32)) return;
+    if (!reduced && now - last < 33) return;
     const dt = reduced ? 0 : Math.min(.08, (now - last) / 1000);
     last = now;
     if (dirty) measure();
@@ -136,6 +182,7 @@
       ctx.globalAlpha = .9 * (1 - f.age / 1.2);
       ctx.fillRect(Math.round(f.x), Math.round(f.y), f.size, f.size);
     }
+    for (const bank of ledges) drawFigure(bank, dt);
     for (const rect of protectedAreas) ctx.clearRect(rect.left, rect.top, rect.width, rect.height);
   }
 
@@ -164,11 +211,14 @@
   const sizes = new ResizeObserver(invalidate);
   function sync() {
     const body = document.body;
-    const enabled = body.dataset.theme === 'winter' && !document.hidden && body.dataset.windowHidden !== 'true';
+    const enabled = body.dataset.season === 'winter' && body.dataset.snowSpeed !== '0' &&
+      !body.classList.contains('economy') && body.dataset.gameRunning !== 'true' && !document.hidden && body.dataset.windowHidden !== 'true';
     if (!enabled) {
       if (!canvas.width && !frame) return;
+      last = 0;
       cancelAnimationFrame(frame);
       frame = canvas.width = canvas.height = 0;
+      previousPointer = null;
       ledges = [];
       loose.length = flakes.length = 0;
       banks = new WeakMap();
@@ -200,7 +250,7 @@
     }
     invalidate();
   }
-  new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['data-theme', 'class', 'data-window-hidden'] });
+  new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['data-season', 'data-snow-speed', 'data-game-running', 'class', 'data-window-hidden'] });
   motion.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
   sync();

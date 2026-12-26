@@ -3,7 +3,7 @@ mod engine;
 mod properties;
 pub(super) mod worker;
 
-use crate::{protocol, HostEvent};
+use crate::{native::ProcessJob, protocol, HostEvent};
 use capture::{Apartment, Frame};
 use engine::Popout;
 use serde_json::{json, Value};
@@ -66,6 +66,7 @@ struct Session {
     token: String,
     requests: SyncSender<u64>,
     cancelled: Arc<AtomicBool>,
+    capture_process: Arc<Mutex<Option<ProcessJob>>>,
     buffer: Option<(ICoreWebView2SharedBuffer, usize)>,
 }
 
@@ -76,7 +77,10 @@ impl Session {
         unsafe {
             if self.buffer.as_ref().is_none_or(|(_, len)| *len != size) {
                 let environment = webview.environment().cast::<ICoreWebView2Environment12>()?;
-                self.buffer = Some((environment.CreateSharedBuffer(size as u64)?, size));
+                let buffer = environment.CreateSharedBuffer(size as u64)?;
+                if let Some((previous, _)) = self.buffer.replace((buffer, size)) {
+                    let _ = previous.Close();
+                }
             }
             let (buffer, _) = self.buffer.as_ref().ok_or(E_POINTER)?;
             let mut destination = std::ptr::null_mut();
@@ -103,6 +107,10 @@ impl Session {
 impl Drop for Session {
     fn drop(&mut self) {
         self.cancelled.store(true, Ordering::Relaxed);
+        // Closing the job interrupts a capture blocked waiting on the GPU.
+        if let Ok(mut process) = self.capture_process.lock() {
+            process.take();
+        }
         if let Some((buffer, _)) = self.buffer.take() {
             let _ = unsafe { buffer.Close() };
         }
@@ -115,6 +123,7 @@ struct Job {
     scene: String,
     token: String,
     cancelled: Arc<AtomicBool>,
+    capture_process: Arc<Mutex<Option<ProcessJob>>>,
     requests: Receiver<u64>,
 }
 
@@ -154,6 +163,7 @@ impl Player {
             .as_nanos();
         let token = format!("UniqueLauncher-{}-{nonce}", process::id());
         let cancelled = Arc::new(AtomicBool::new(false));
+        let capture_process = Arc::new(Mutex::new(None));
         let (sender, requests) = mpsc::sync_channel(1);
         let scene = scene.to_owned();
         let economy = settings["economy"].as_bool().unwrap_or(false);
@@ -164,6 +174,7 @@ impl Player {
             economy,
             token: token.clone(),
             cancelled: cancelled.clone(),
+            capture_process: capture_process.clone(),
             requests,
         })
         .map_err(|e| e.to_string())?;
@@ -171,6 +182,7 @@ impl Player {
             updates,
             token: token.clone(),
             cancelled,
+            capture_process,
             requests: sender,
             buffer: None,
         });
@@ -223,6 +235,9 @@ impl Job {
         };
         let mut pending = Some(first);
         let result = self.stream(proxy, &mut pending);
+        if let Ok(mut process) = self.capture_process.lock() {
+            process.take();
+        }
         let reason = result.err().unwrap_or("closed");
         for id in pending.into_iter().chain(self.requests.try_iter()) {
             let _ = proxy.send_event(HostEvent::Message(protocol::reply(id, Err(reason.into()))));
@@ -250,7 +265,8 @@ impl Job {
             Ok(())
         };
         apply(&mut window)?;
-        let mut capture = worker::Worker::start(&self.token).map_err(|_| "capture")?;
+        let mut capture = worker::Worker::start(&self.token, &self.cancelled, &self.capture_process)
+            .map_err(|_| "capture")?;
         window.hide_taskbar_tab();
         let mut last_change = Instant::now();
         let mut previous = None;

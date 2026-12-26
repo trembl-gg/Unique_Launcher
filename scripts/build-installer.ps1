@@ -50,8 +50,11 @@ try {
   }
   # Generated manifest, not project source.
   [IO.File]::WriteAllLines($manifest, $lines, [Text.UTF8Encoding]::new($true))
+  $apply = Join-Path $scratch 'apply.exe'
+  & rustc --edition=2021 -O (Join-Path $root 'scripts/apply-update.rs') -o $apply
+  if ($LASTEXITCODE) { throw 'Cannot compile the transaction helper.' }
   $publishedIcon = Join-Path $stage 'launcher.ico'
-  & $NsisPath /INPUTCHARSET UTF8 "/DAPP_VERSION=$version" "/DAPP_DIR=$stage" "/DAPP_ICON=$publishedIcon" "/DOUTPUT_EXE=$output" "/DWEBVIEW_BOOTSTRAPPER=$bootstrap" "/DUNINSTALL_MANIFEST=$manifest" (Join-Path $root 'build/webview2-installer.nsi')
+  & $NsisPath /INPUTCHARSET UTF8 "/DAPPLY_EXE=$apply" "/DAPP_VERSION=$version" "/DAPP_DIR=$stage" "/DAPP_ICON=$publishedIcon" "/DOUTPUT_EXE=$output" "/DWEBVIEW_BOOTSTRAPPER=$bootstrap" "/DUNINSTALL_MANIFEST=$manifest" (Join-Path $root 'build/webview2-installer.nsi')
   if ($LASTEXITCODE -ne 0) { throw 'NSIS compilation failed.' }
   Write-Host "Installer ready: $output"
   $hashAlgorithm = [Security.Cryptography.SHA256]::Create()

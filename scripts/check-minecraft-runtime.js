@@ -47,6 +47,16 @@ async function argumentsFor(root, id, custom) {
 (async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'unique runtime '));
   try {
+    const { loggingRisk } = require('../lib/minecraft-runtime');
+    const source = version => ({ libraries: [{ name: 'org.apache.logging.log4j:log4j-core:' + version }] });
+    for (const version of ['2.0-beta9','2.3','2.8.1','2.12.1','2.14.1']) assert.equal(loggingRisk(source(version)).cve, 'CVE-2021-44228');
+    for (const version of ['2.3.1','2.12.3','2.17.0','2.23.1']) assert.equal(loggingRisk(source(version)).level, 'patched');
+    for (const version of ['2.12.2','2.15.0']) assert.equal(loggingRisk(source(version)).cve, 'CVE-2021-45046');
+    assert.equal(loggingRisk(source('2.16.0')).cve, 'CVE-2021-45105');
+    assert.equal(loggingRisk(source('2.16.0-custom')).level, 'unknown');
+    assert.equal(loggingRisk(source('2.17.1'), source('2.8.1')).level, 'unknown');
+    assert.equal(loggingRisk({libraries:[]}).level, 'unknown');
+    await assert.rejects(prepareAssetIndex(root, {}, '../escape'), /alias/);
     const xml = path.resolve(__dirname, '../lib/log4j2_112-116.xml');
     const sha1 = data => createHash('sha1').update(data).digest('hex');
     assert.equal(sha1(fs.readFileSync(xml)), '02937d122c86ce73319ef9975b58896fc1b491d1');
@@ -77,6 +87,16 @@ async function argumentsFor(root, id, custom) {
     await assets();
     await assets();
     assert.equal(transfers, 2);
+    const {assetStorage} = require('../lib/minecraft-runtime');
+    const fresh = path.join(root,'instances','new');
+    const shared = assetStorage(fresh, root);
+    assert.equal(shared, root);
+    await prepareAssetIndex(shared, metadata, '', download);
+    await verifyAssets(shared, '34', download, () => {}, () => {});
+    assert.equal(transfers,2);
+    assert(!fs.existsSync(path.join(fresh,'assets')));
+    fs.mkdirSync(path.join(fresh,'assets','indexes'), {recursive:true});
+    assert.equal(assetStorage(fresh,root),fresh);
     fs.writeFileSync(path.join(root, 'assets', 'objects', hash.slice(0, 2), hash), 'wrong');
     await assets();
     assert.equal(transfers, 3);
