@@ -28,7 +28,7 @@ class Localizer {
       for (const pattern of window.translationPatterns || []) {
         const match = source.match(pattern.match);
         if (match) {
-          const template = pattern[this.language()] || pattern.ru;
+          const template = pattern[this.language()] || pattern.en || pattern.ru;
           const output = template.replace(/\{(\d+)\}/g, (_, index) => match[Number(index)] || '');
           state[field] = { source, output }; this.sources.set(target, state);
           return output;
@@ -36,7 +36,7 @@ class Localizer {
       }
       return value;
     }
-    const result = this.language() === 'ru' ? (entry.ru || source) : (entry[this.language()] || source);
+    const result = this.language() === 'ru' ? (entry.ru || source) : (entry[this.language()] || entry.en || source);
     const output = value.replace(value.trim(), result);
     state[field] = { source, output }; this.sources.set(target, state);
     return output;

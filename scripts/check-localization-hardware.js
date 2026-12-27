@@ -37,5 +37,9 @@ const settings = new SettingsService({ store: { get: (key, fallback) => data.get
 settings.saveSettings({ language: 'es' }, 'Player');
 assert.equal(settings.getSettings().language, 'es', 'auth screen uses device language');
 assert.equal(settings.getSettings('Other').language, 'es', 'language survives account switch');
+for(const language of ['de','fr','nl','kk','uk','en','es','ru']){
+  assert.equal(settings.saveSettings({language},'Player').language,language);
+  assert.equal(settings.getSettings('Other').language,language);
+}
 assert(settings.saveSettings({ memory: { max: 9999999 } }).memory.max <= memoryBudget());
 console.log('PASS: RU/EN/ES round trips, cloned labels, dynamic statuses, device language and RAM limits');

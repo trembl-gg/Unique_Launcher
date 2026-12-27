@@ -941,6 +941,28 @@ const staticTranslations = {
   'Миры': { en: 'Worlds', es: 'Mundos' }
 };
 
+const betaLanguages=['de','fr','nl','kk','uk'];
+const navigationLabels={
+  Back:['Zurück','Retour','Terug','Артқа','Назад'],
+  Instances:['Instanzen','Instances','Instanties','Жинақтар','Збірки'],
+  'Modrinth instances':['Modrinth-Instanzen','Instances Modrinth','Modrinth-instanties','Modrinth жинақтары','Збірки Modrinth'],
+  'Find instances':['Instanzen suchen','Rechercher des instances','Instanties zoeken','Жинақтарды іздеу','Шукати збірки'],
+  Settings:['Einstellungen','Paramètres','Instellingen','Баптаулар','Налаштування'],
+  Select:['Auswählen','Sélectionner','Selecteren','Таңдау','Вибрати'],
+  'Force close':['Beenden erzwingen','Forcer la fermeture','Geforceerd sluiten','Мәжбүрлеп жабу','Завершити примусово'],
+  Mods:['Mods','Mods','Mods','Модтар','Моди'],
+  Textures:['Texturen','Textures','Texturen','Текстуралар','Текстури'],
+  Shaders:['Shader','Shaders','Shaders','Шейдерлер','Шейдери'],
+  Worlds:['Welten','Mondes','Werelden','Әлемдер','Світи']
+};
+for(const [key,row] of Object.entries(window.languageDrafts))Object.assign(window.extraTranslations[key],row);
+for(const pattern of window.translationPatterns)Object.assign(pattern,window.patternDrafts[pattern.en]);
+const byEnglish=new Map(Object.values(window.extraTranslations).map(row=>[row.en,row]));
+for(const [i,lang] of betaLanguages.entries()){
+  const translate=en=>navigationLabels[en]?.[i]||byEnglish.get(en)?.[lang]||en;
+  for(const row of Object.values(staticTranslations))row[lang]=translate(row.en);
+  languageStrings[lang]=Object.fromEntries(Object.entries(languageStrings.en).map(([key,en])=>[key,translate(en)]));
+}
 const localizer = new window.Localizer({ ...staticTranslations, ...window.extraTranslations }, () => document.documentElement.lang || 'ru');
 function translateStaticLabels(language) { localizer.refresh(); }
 function applyLanguage(language) {
@@ -952,7 +974,7 @@ function applyLanguage(language) {
     en: 'Excludes the launcher from supported Windows 10 2004+ / Windows 11 capture methods. Not guaranteed in every recorder. Check your preview before streaming. Minecraft and external windows are not hidden.',
     es: 'Oculta el launcher en los métodos de captura compatibles de Windows 10 2004+ / Windows 11. No se garantiza en todos los grabadores. Comprueba la vista previa. Minecraft y las ventanas externas no se ocultan.'
   };
-  document.getElementById('streamer-hint').textContent = streamerHints[language] || streamerHints.ru;
+  document.getElementById('streamer-hint').textContent = streamerHints[language] || streamerHints.en;
   renderSystemMemory();
   try { localStorage.setItem('unique-language', language); } catch { }
   const libraryButton = document.getElementById('open-build-library');

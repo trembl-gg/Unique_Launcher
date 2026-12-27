@@ -1,6 +1,6 @@
 'use strict';
 (function(scope){
-  // Draft locales are tested here before becoming selectable in the launcher.
+  // Keep this order aligned with each message row.
   const languages=['ru','en','es','de','fr','nl','kk','uk'];
   const catalog={
     updates:[

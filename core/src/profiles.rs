@@ -104,6 +104,11 @@ pub fn prepare_settings(v: Value, loader: String, budget: u32) -> Value {
     out["language"] = json!(match text(&v, "language").to_ascii_lowercase().as_str() {
         "en" => "en",
         "es" => "es",
+        "de" => "de",
+        "fr" => "fr",
+        "nl" => "nl",
+        "kk" => "kk",
+        "uk" => "uk",
         _ => "ru",
     });
     out["hideLauncherDuringGame"] = json!(v["hideLauncherDuringGame"] == true);

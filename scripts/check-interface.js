@@ -79,18 +79,16 @@ const assert = require('node:assert/strict');
     };
     await capture('auth');
     if(process.argv.includes('--packs')){
-      await page.addScriptTag({url:'http://unique.localhost/renderer/language-drafts.js'});
       const report=await page.evaluate(async()=>{
         const el=document.getElementById('guest-button');
         const original=document.documentElement.lang;
-        for(const [key,row] of Object.entries(window.languageDrafts))Object.assign(localizer.dictionary[key],row);
-        for(const pattern of window.translationPatterns)Object.assign(pattern,window.patternDrafts[pattern.en]);
         const seen=[];
-        for(const lang of ['de','fr','nl','kk','uk']){
+        for(const lang of ['de','fr','nl','kk','uk','ru','en','es']){
           document.documentElement.lang=lang;
           localizer.refresh();
           await new Promise(resolve=>requestAnimationFrame(resolve));
-          const expected=Object.entries(window.extraTranslations).find(([,row])=>row.en==='Play offline')[1][lang];
+          const [key,row]=Object.entries(window.extraTranslations).find(([,row])=>row.en==='Play offline');
+          const expected=row[lang]||key;
           if(!el.textContent.includes(expected)||el.scrollWidth>el.clientWidth+1)throw Error(lang+' '+el.textContent);
           seen.push(lang);
         }
@@ -106,6 +104,17 @@ const assert = require('node:assert/strict');
     page.on('dialog', async dialog => { errors.push(`Unexpected native dialog: ${dialog.message()}`); await dialog.dismiss(); });
     await page.waitForFunction(() => currentSettings && systemInfo);
     if(process.argv.includes('--packs')){
+      const initial=await page.evaluate(()=>currentSettings.language);
+      for(const lang of ['de','fr','nl','kk','uk','en','es','ru',initial]){
+        await page.evaluate(lang=>{
+          const select=document.getElementById('language-select');
+          select.value=lang;
+          select.dispatchEvent(new Event('change',{bubbles:true}));
+        },lang);
+        await page.waitForFunction(async lang=>document.documentElement.lang===lang &&
+          (await window.api.getSettings({nickname:activeUser.nickname})).language===lang,lang,{timeout:4000});
+      }
+      console.log('PASS eight languages through settings and backend');
       const failures=await page.evaluate(async()=>{
         for(let i=0;i<25;i++)await new Promise(resolve=>requestAnimationFrame(resolve));
         const original=structuredClone(currentSettings), failures=[];
