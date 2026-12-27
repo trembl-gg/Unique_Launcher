@@ -5509,6 +5509,30 @@ window.api.onUpdateStatus(renderUpdateStatus);
 window.api.onGameCrashed?.(data => {
   document.getElementById('game-crash-code').textContent = String(data.code);
   const dialog = document.getElementById('game-crash-screen');
+  const t=uiText;
+  const d=data.diagnosis;
+  const advice={
+    memory:t('Недостаточно памяти. Проверьте свободную память и лимит Java.','Out of memory. Check free RAM and the Java limit.','Memoria insuficiente. Revisa la RAM y el límite de Java.'),
+    java:t('Версия Java несовместима. Проверьте версию для сборки.','Incompatible Java. Check the required runtime.','Java incompatible. Revisa la versión necesaria.'),
+    dependency:t('Проверьте зависимости и совместимость модов.','Check mod dependencies and compatibility.','Comprueba las dependencias y la compatibilidad.'),
+    mixin:t('Ошибка Mixin. Сравните версии модов и загрузчика.','Mixin failure. Compare mods and loader versions.','Error de Mixin. Compara los mods y el cargador.'),
+    archive:t('Проверьте целостность архивов и модов.','Check archives and mod integrity.','Verifica los archivos y los mods.'),
+    graphics:t('Проверьте поддержку OpenGL и драйвер видеокарты.','Check OpenGL support and graphics drivers.','Revisa OpenGL y los controladores gráficos.'),
+    native:t('Нарушение доступа к памяти. Модуль в кадре не обязательно является причиной.','Access violation. The module in the frame may not be the cause.','Infracción de acceso. El módulo del marco podría no ser la causa.')
+  };
+  const label=d?.confidence==='confirmed'?t('Зафиксированная ошибка','Observed error','Error registrado'):t('Возможная причина','Possible cause','Posible causa');
+  document.getElementById('crash-details').textContent=[
+    advice[d?.kind]?label+' · '+advice[d.kind]:t('Причина неизвестна. Проверьте журнал.','Unknown cause. Review the log.','Causa desconocida. Revisa el registro.'),
+    d?.signature,d?.module,data.repeated?t('Повторный сбой. Проверьте сборку перед запуском.','Repeated crash. Check the instance before retrying.','Fallo repetido. Comprueba la instancia.'):null
+  ].filter(Boolean).join('\n');
+  const check=document.getElementById('crash-check');
+  check.hidden=!data.instanceId || data.instanceId!==currentSettings?.activeInstanceId;
+  check.textContent=t('Проверить сборку','Check instance','Verificar instancia');
+  check.onclick=()=>{
+    if(data.instanceId!==currentSettings?.activeInstanceId)return;
+    dialog.close();
+    document.getElementById('check-build').click();
+  };
   if (!dialog.open) dialog.showModal();
 });
 document.getElementById('close-game-crash').addEventListener('click', () => document.getElementById('game-crash-screen').close());

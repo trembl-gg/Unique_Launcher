@@ -10,6 +10,7 @@ const { sendAuthCallback, sendMicrosoftStart } = require('./lib/auth-callback');
 const { checkBuild } = require('./lib/build-check');
 const { ensureHorizonResources } = require('./lib/horizon-resources');
 const { syncHorizonInstance } = require('./lib/horizon-instance');
+const { reportCrash } = require('./lib/crash-review');
 const { GameLogs } = require('./lib/game-logs');
 const { LauncherUpdates, RELEASES_URL } = require('./lib/launcher-updates');
 const releaseNotes = require('./lib/release-notes.json');
@@ -5073,8 +5074,8 @@ ipcMain.handle('launch-horizon', async (event, payload = {}) => {
     onFinish: code => {
       activeLaunches.delete(key);
       event.sender.send('launch-closed', code);
-      if (state.process && code !== 0 && !state.stopRequested) event.sender.send('game-crashed', { code: code ?? 'UNKNOWN' });
-      void logs.collect(code, state.stopRequested).catch(() => {});
+      void reportCrash({state,code,logs,store,analyze:core.analyzeCrash,instanceId:instance.id,
+        send:data=>event.sender.send('game-crashed',data)}).catch(()=>{});
     }
   });
   activeLaunches.set(key, state);
@@ -5172,8 +5173,8 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
       activeLaunches.delete(user.sessionToken);
       stopPlayingDiscordRpc();
       event.sender.send('launch-closed', code);
-      if (launchState.process && code !== 0 && !launchState.stopRequested && !launchState.cancelled) event.sender.send('game-crashed', { code: code ?? 'UNKNOWN' });
-      gameLogs.collect(code, launchState.stopRequested).catch(error => event.sender.send('launch-log', `Log collection: ${error.message}`));
+      void reportCrash({state:launchState,code,logs:gameLogs,store,analyze:core.analyzeCrash,instanceId:settings.activeInstanceId,
+        send:data=>event.sender.send('game-crashed',data)}).catch(()=>{});
     }
   });
   activeLaunches.set(user.sessionToken, launchState);

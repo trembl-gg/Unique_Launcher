@@ -700,3 +700,5 @@ body[data-season="halloween"] .titlebar-icon-wrap::after { content: "🎃"; posi
 
 #mod-update-status { overflow-wrap: anywhere; }
 #action-dialog-message { white-space: pre-line; overflow-wrap: anywhere; max-height: 45vh; overflow-y: auto; }
+
+#crash-details { white-space: pre-line; overflow-wrap: anywhere; max-width: 54ch; }

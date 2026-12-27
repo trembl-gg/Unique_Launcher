@@ -1,5 +1,6 @@
 mod auth;
 mod catalog;
+mod crash;
 mod content;
 mod files;
 mod game_config;
