@@ -172,6 +172,8 @@
     getModrinthProjectDependencies: (payload) => invoke('modrinth-project-dependencies', payload),
     getModrinthVersion: (payload) => invoke('modrinth-version', payload),
     applyModrinthUpdates: (payload) => invoke('modrinth-apply-updates', payload),
+    discoverProfiles: (payload) => invoke('profile-discover', payload),
+    compareProfiles: (payload) => invoke('profile-compare', payload),
     packVersions: (payload) => invoke('pack-versions', payload),
     packApply: (payload) => invoke('pack-apply', payload),
     checkModrinthUpdates: (payload) => invoke('modrinth-check-updates', payload),

@@ -1228,6 +1228,7 @@ function renderInstanceList() {
         <div class="instance-content-actions" aria-label="Управление содержимым сборки">
           <button class="tiny-button instance-edit" type="button" data-instance-id="${escapeHtml(instance.id)}">Настройки сборки</button>
           ${instance.source === 'modrinth' && instance.modrinthProjectId ? '<button type="button" class="tiny-button pack-versions" data-instance-id="'+escapeHtml(instance.id)+'">'+packLabel(instance.id)+'</button>' : ''}
+          ${buildInstances.length>1?'<button type="button" class="tiny-button instance-compare" data-instance-id="'+escapeHtml(instance.id)+'">'+uiText('Сравнить','Compare','Comparar')+'</button>':''}
           <button class="tiny-button instance-favorite" type="button" data-instance-id="${escapeHtml(instance.id)}" aria-pressed="${Boolean(instance.favorite)}">${instance.favorite ? '★ В избранном' : '☆ В избранное'}</button>
           <button class="tiny-button instance-content" type="button" data-instance-id="${escapeHtml(instance.id)}" data-content="mods">Моды</button>
           <button class="tiny-button instance-content" type="button" data-instance-id="${escapeHtml(instance.id)}" data-content="resourcepack">Текстуры</button>
@@ -1442,16 +1443,65 @@ async function createBuildInstance() {
   } finally { createInstanceButton.disabled = false; }
 }
 
-async function importExistingInstance() {
-  if (!window.api.chooseDirectory || !window.api.importExistingBuildInstance) return;
-  const folder = await window.api.chooseDirectory();
-  if (!folder) return;
-  if (buildLibraryStatus) buildLibraryStatus.textContent = `Importing ${folder.name}...`;
-  const result = await window.api.importExistingBuildInstance({
-    nickname: activeUser?.nickname || '',
-    sourcePath: folder.path,
-    name: folder.name
+function choiceRow(label, input) {
+  const row=infoRow(''), wrap=document.createElement('label');
+  wrap.append(input,' '+label);
+  row.append(wrap);
+  return row;
+}
+async function compareInstance(id) {
+  const user=activeUser, current=buildInstances.find(i=>i.id===id);
+  if(!user || !current) return;
+  const others=buildInstances.filter(i=>i.id!==id);
+  let other=others[0];
+  const rows=others.map(item=>{
+    const radio=document.createElement('input');
+    radio.type='radio';radio.name='compare-to';radio.checked=other===item;radio.onchange=()=>{other=item;};
+    return choiceRow(item.name+' · '+item.minecraftVersion+' · '+item.loader,radio);
   });
+  const compare=uiText('Сравнить','Compare','Comparar');
+  if(!await showActionDialog({title:current.name,message:uiText('Выберите вторую сборку','Choose another instance','Elige otra instancia'),rows,confirmText:compare}) || activeUser!==user) return;
+  const result=await window.api.compareProfiles({...instancePayload(user,id),left:id,right:other.id});
+  if(user!==activeUser) return;
+  const details=[current,other].map((item,i)=>[item.name,item.minecraftVersion,item.engine,item.loader,item.loaderVersion,
+    result.success?new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1}).format(result.sizes[i]/1048576)+' MiB':''].join(' · '));
+  const changes=(result.changes||[]).map(item=>infoRow(item.kind+' '+item.name+(item.disabled?' · '+uiText('Отключён','Disabled','Desactivado'):'')+
+    (item.hash?' · '+(item.previous?item.previous.slice(0,12)+' → ':'')+item.hash.slice(0,12):'')));
+  await showActionDialog({title:compare,notice:true,confirmText:'OK',message:result.success?
+    uiText('Моды, ресурспаки, шейдеры и параметры. + добавлено, − удалено, ~ изменено','Mods, resource packs, shaders and options. + added, − removed, ~ changed','Mods, recursos, shaders y opciones. + añadido, − eliminado, ~ cambiado'):
+    uiText('Не удалось прочитать файлы.','Could not read files.','Error al leer archivos.'),
+    rows:[...details.map(infoRow),...changes]});
+}
+
+async function importExistingInstance() {
+  const user=activeUser;
+  if(!user || !window.api.discoverProfiles) return;
+  const folder=await window.api.chooseDirectory();
+  if(!folder?.path || activeUser!==user) return;
+  const payload={...instancePayload(user),sourcePath:folder.path};
+  const answer=await window.api.discoverProfiles(payload);
+  if(activeUser!==user) return;
+  const list=answer.profiles||[];
+  let index=list.findIndex(p=>p.supported);
+  const rows=list.map((p,n)=>{
+    const input=document.createElement('input');
+    input.type='radio';input.disabled=!p.supported;input.name='import-profile';input.checked=n===index;
+    input.onchange=()=>{index=n;};
+    return choiceRow([p.name,p.kind,p.version,p.loader,!p.supported?uiText('Не поддерживается','Unsupported','No compatible'):''].filter(Boolean).join(' · '),input);
+  });
+  const worlds=document.createElement('input'),prefs=document.createElement('input');
+  worlds.type=prefs.type='checkbox';
+  if(index>=0) rows.push(choiceRow(uiText('Копировать миры','Copy worlds','Copiar mundos'),worlds),
+    choiceRow(uiText('Копировать основные настройки','Copy basic options','Copiar ajustes básicos'),prefs));
+  const confirmed=await showActionDialog({title:uiText('Импорт сборки','Import instance','Importar instancia'),rows,
+    message:index<0?uiText('Совместимых сборок не найдено.','No compatible instances found.','No hay instancias compatibles.'):
+    uiText('Новая копия модов, ресурспаков и шейдеров. Конфигурации модов и аккаунты исключены. Используйте только доверенные файлы.',
+      'Copies mods, packs and shaders into a new profile. Accounts and mod configs excluded. Only import trusted files.',
+      'Copia mods, recursos y shaders en un perfil nuevo. Sin cuentas ni configuración de mods. Usa solo archivos fiables.'),
+    notice:index<0,confirmText:index<0?'OK':uiText('Импортировать','Import','Importar')});
+  if(!confirmed || index<0 || activeUser!==user) return;
+  const result=await window.api.importExistingBuildInstance({...payload,...list[index],index,worlds:worlds.checked,options:prefs.checked});
+  if(activeUser!==user)return;
   if (!result.success) {
     if (buildLibraryStatus) buildLibraryStatus.textContent = result.error || 'Import failed.';
     return;
@@ -4934,6 +4984,8 @@ document.getElementById('pack-import-url-button').addEventListener('click', asyn
   finally { button.disabled = false; }
 });
 instanceList?.addEventListener('click', async (event) => {
+  const compareButton=event.target.closest('.instance-compare');
+  if(compareButton)return compareInstance(compareButton.dataset.instanceId);
   const packButton=event.target.closest('.pack-versions');
   if (packButton) return managePack(packButton);
   const edit = event.target.closest('.instance-edit');

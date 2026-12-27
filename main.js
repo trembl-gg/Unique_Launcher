@@ -1799,87 +1799,26 @@ async function importModrinthProject(payload = {}) {
   return { type, project, ...result };
 }
 
-function copyDirectoryContents(sourceDir, targetDir, filter = () => true) {
-  if (!fs.existsSync(sourceDir)) return [];
-  ensureDir(targetDir);
-  const copied = [];
-  for (const entry of fs.readdirSync(sourceDir, { withFileTypes: true })) {
-    const source = path.join(sourceDir, entry.name);
-    const target = path.join(targetDir, entry.name);
-    if (!filter(source, entry)) continue;
-    if (entry.isDirectory()) {
-      fs.cpSync(source, target, { recursive: true, force: true });
-      copied.push(entry.name);
-    } else if (entry.isFile()) {
-      fs.copyFileSync(source, target);
-      copied.push(entry.name);
-    }
-  }
-  return copied;
+const profileTools = require('./lib/profile-tools');
+function localOwner(payload) {
+  const session=activeSessions.get(payload.sessionToken);
+  if (!session || session.nickname!==payload.nickname) throw Error('Invalid session');
+  return session.nickname;
 }
-
-function detectInstanceVersion(sourcePath) {
-  const versionsDir = path.join(sourcePath, 'versions');
-  if (!fs.existsSync(versionsDir)) return '1.20.1';
-  const versions = fs.readdirSync(versionsDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .filter(Boolean);
-  const vanilla = versions.find((version) => /^\d+\.\d+(\.\d+)?$/.test(version));
-  return vanilla || versions[0] || '1.20.1';
-}
-
-function detectInstanceLoader(sourcePath) {
-  const versionsDir = path.join(sourcePath, 'versions');
-  const candidates = [];
-  if (fs.existsSync(versionsDir)) {
-    candidates.push(...fs.readdirSync(versionsDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name.toLowerCase()));
-  }
-  const modsDir = path.join(sourcePath, 'mods');
-  if (fs.existsSync(modsDir)) {
-    candidates.push(...fs.readdirSync(modsDir).map((name) => name.toLowerCase()));
-  }
-  const joined = candidates.join(' ');
-  if (joined.includes('neoforge')) return 'neoforge';
-  if (joined.includes('forge')) return 'forge';
-  if (joined.includes('quilt')) return 'quilt';
-  if (joined.includes('fabric')) return 'fabric';
-  return 'vanilla';
-}
-
-function importExistingMinecraftBuild(payload = {}) {
+async function importExistingMinecraftBuild(payload) {
+  const owner=localOwner(payload);
+  const profile=profileTools.discover(payload.sourcePath)[payload.index];
+  if (!profile?.supported || profile.name!==payload.name || profile.version!==payload.version || profile.loader!==payload.loader ||
+    activeLaunches.size || activeWriters>1) throw Error('Import unavailable. Check the selected instance.');
   beginImportedInstance();
-  const sourcePath = String(payload.sourcePath || '').trim();
-  if (!sourcePath || !fs.existsSync(sourcePath) || !fs.statSync(sourcePath).isDirectory()) {
-    throw new Error('Select a valid Minecraft instance folder.');
-  }
-
-  const minecraftVersion = String(payload.minecraftVersion || detectInstanceVersion(sourcePath) || '1.20.1');
-  const loader = normalizeModLoader(payload.loader || detectInstanceLoader(sourcePath));
-  const root = getGameRoot();
-  ensureDir(root);
-  const copied = {
-    mods: copyDirectoryContents(path.join(sourcePath, 'mods'), getUserModsPath(minecraftVersion), (source, entry) => entry.isFile() && entry.name.toLowerCase().endsWith('.jar')),
-    resourcepacks: copyDirectoryContents(path.join(sourcePath, 'resourcepacks'), path.join(root, 'resourcepacks')),
-    shaderpacks: copyDirectoryContents(path.join(sourcePath, 'shaderpacks'), path.join(root, 'shaderpacks')),
-    config: copyDirectoryContents(path.join(sourcePath, 'config'), path.join(root, 'config'))
-  };
-
-  const instance = upsertBuildInstance(payload.nickname, {
-    name: payload.name || path.basename(sourcePath) || `Imported ${minecraftVersion}`,
-    minecraftVersion,
-    loader,
-    source: 'imported'
-  }, true);
-
-  return {
-    instance,
-    copied,
-    minecraftVersion,
-    loader
-  };
+  const copied=await profileTools.copyProfile(profile,getGameRoot(),payload.worlds===true,payload.options===true);
+  const names=new Set(getBuildInstances(owner).map(item=>item.name));
+  let name=profile.name, suffix=2;
+  while (names.has(name)) name=profile.name.slice(0,60)+' ('+(suffix++)+')';
+  const instance=upsertBuildInstance(owner,{
+    name,minecraftVersion:profile.version,loader:profile.loader,loaderVersion:profile.loaderVersion||'latest',source:'imported'
+  },true);
+  return {instance,copied};
 }
 
 async function checkApiHealth() {
@@ -3978,9 +3917,28 @@ ipcMain.handle('build-instance-delete', async (event, payload = {}) => {
   }
 });
 
+registerHandler('profile-discover', (_,payload={})=>{
+  try {
+    localOwner(payload);
+    return {success:true,profiles:profileTools.discover(payload.sourcePath).map(({root,...info})=>info)};
+  } catch {return {success:false};}
+});
+registerHandler('profile-compare', async (_,payload={})=>{
+  try {
+    const owner=localOwner(payload);
+    const results=[];
+    for (const id of [payload.left,payload.right]) {
+      const item=findBuildInstance(owner,id);
+      if (!item || item.id!==id) throw Error('Profile not found');
+      const snap=await profileTools.snapshot(instancePaths.root(owner,id));
+      results.push(snap);
+    }
+    return {success:true,sizes:results.map(r=>r.bytes),changes:profileTools.compare(...results)};
+  } catch {return {success:false};}
+});
 ipcMain.handle('build-instance-import-existing', async (event, payload = {}) => {
   try {
-    const result = importExistingMinecraftBuild(payload);
+    const result = await importExistingMinecraftBuild(payload);
     return {
       success: true,
       ...result,

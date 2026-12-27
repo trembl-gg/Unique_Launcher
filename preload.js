@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('api', {
   getModrinthProjectDependencies: (payload) => ipcRenderer.invoke('modrinth-project-dependencies', payload),
   getModrinthVersion: (payload) => ipcRenderer.invoke('modrinth-version', payload),
   applyModrinthUpdates: (payload) => ipcRenderer.invoke('modrinth-apply-updates', payload),
+  discoverProfiles: (payload) => ipcRenderer.invoke('profile-discover', payload),
+  compareProfiles: (payload) => ipcRenderer.invoke('profile-compare', payload),
   packVersions: (payload) => ipcRenderer.invoke('pack-versions', payload),
   packApply: (payload) => ipcRenderer.invoke('pack-apply', payload),
   checkModrinthUpdates: (payload) => ipcRenderer.invoke('modrinth-check-updates', payload),
