@@ -1113,6 +1113,7 @@ function renderInstanceRail() {
   }).join('');
 }
 const packOffers = new Map();
+const messageForUI=(key,params)=>window.launcherMessages.message(currentSettings?.language,key,params);
 const uiText = (ru,en,es) => ({ru,en,es})[currentSettings?.language] || en;
 function packLabel(id) {
   return packOffers.get(id)?.versions?.length
@@ -1228,9 +1229,9 @@ function renderInstanceList() {
         <div class="instance-content-actions" aria-label="Управление содержимым сборки">
           <button class="tiny-button instance-edit" type="button" data-instance-id="${escapeHtml(instance.id)}">Настройки сборки</button>
           ${instance.source === 'modrinth' && instance.modrinthProjectId ? '<button type="button" class="tiny-button pack-versions" data-instance-id="'+escapeHtml(instance.id)+'">'+packLabel(instance.id)+'</button>' : ''}
-          ${buildInstances.length>1?'<button type="button" class="tiny-button instance-compare" data-instance-id="'+escapeHtml(instance.id)+'">'+uiText('Сравнить','Compare','Comparar')+'</button>':''}
-          ${instance.engine!=='horizon'?'<button type="button" class="tiny-button instance-share" data-instance-id="'+escapeHtml(instance.id)+'">'+uiText('Общие настройки Minecraft','Shared Minecraft settings','Ajustes compartidos de Minecraft')+'</button>':''}
-          ${instance.engine!=='horizon'?'<button type="button" class="tiny-button instance-favorite" data-instance-id="'+escapeHtml(instance.id)+'">'+uiText('Сервер','Server','Servidor')+'</button>':''}
+          ${buildInstances.length>1?'<button type="button" class="tiny-button instance-compare" data-instance-id="'+escapeHtml(instance.id)+'">'+messageForUI('compare')+'</button>':''}
+          ${instance.engine!=='horizon'?'<button type="button" class="tiny-button instance-share" data-instance-id="'+escapeHtml(instance.id)+'">'+messageForUI('shared')+'</button>':''}
+          ${instance.engine!=='horizon'?'<button type="button" class="tiny-button instance-favorite" data-instance-id="'+escapeHtml(instance.id)+'">'+messageForUI('server')+'</button>':''}
           <button class="tiny-button instance-favorite" type="button" data-instance-id="${escapeHtml(instance.id)}" aria-pressed="${Boolean(instance.favorite)}">${instance.favorite ? '★ В избранном' : '☆ В избранное'}</button>
           <button class="tiny-button instance-content" type="button" data-instance-id="${escapeHtml(instance.id)}" data-content="mods">Моды</button>
           <button class="tiny-button instance-content" type="button" data-instance-id="${escapeHtml(instance.id)}" data-content="resourcepack">Текстуры</button>
@@ -1457,10 +1458,10 @@ async function configureServer(id) {
   const request=extra=>window.api.favoriteServer({...instancePayload(user,id),...extra});
   const {success,server}=await request({});
   if(user!==activeUser)return;
-  const title=target.name+' · '+uiText('Сервер','Server','Servidor');
+  const title=target.name+' · '+messageForUI('server');
   if(!success)return showActionDialog({title,message:uiText('Доступно для Java 1.16–1.21.','Available for Java 1.16–1.21.','Disponible en Java 1.16–1.21.')});
   const action=document.createElement('select');
-  if(server)action.add(new Option(uiText('Играть на сервере','Play on server','Jugar en servidor'),'play'));
+  if(server)action.add(new Option(messageForUI('playServer'),'play'));
   action.add(new Option(uiText('Сохранить','Save','Guardar'),'save'));
   if(server)action.add(new Option(uiText('Удалить','Remove','Eliminar'),'remove'));
   const rows=[choiceRow(uiText('Действие','Action','Acción'),action)],fields={};
@@ -1486,7 +1487,7 @@ async function configureShared(id) {
   const request=extra=>window.api.sharedOptions({...instancePayload(user,id),...extra});
   const state=await request({});
   if(user!==activeUser)return;
-  const title=target.name+' · '+uiText('Общие настройки Minecraft','Shared Minecraft settings','Ajustes compartidos');
+  const title=target.name+' · '+messageForUI('shared');
   const error=()=>showActionDialog({title,message:uiText('Проверьте совместимость, изменения в игре и наличие options.txt.','Check compatibility, in-game edits and options.txt.','Comprueba compatibilidad, cambios y options.txt.')});
   if(!state.success)return error();
   const sources=buildInstances.filter(i=>i.id!==id&&i.engine!=='horizon'&&i.minecraftVersion===target.minecraftVersion&&i.loader===target.loader&&(i.loaderVersion||'')===(target.loaderVersion||''));
@@ -1496,11 +1497,11 @@ async function configureShared(id) {
   if(sources.length)action.add(new Option(uiText('Создать снимок','Capture template','Crear plantilla'),'save'));
   if(state.source){
     action.add(new Option(uiText('Отключить','Disable','Desactivar'),'disable'));
-    action.add(new Option(uiText('Восстановить и отключить','Restore and disable','Restaurar y desactivar'),'restore'));
+    action.add(new Option(messageForUI('restore'),'restore'));
   }
   if(!action.length)return showActionDialog({title,message:uiText('Нужна вторая Java-сборка той же версии и загрузчика.','Add another Java instance with matching version and loader.','Añade otra instancia Java con la misma versión y cargador.')});
   const rows=[choiceRow(uiText('Действие','Action','Acción'),action)];
-  if(sources.length)rows.push(choiceRow(uiText('Источник','Source','Origen'),select));
+  if(sources.length)rows.push(choiceRow(messageForUI('source'),select));
   const fields={};
   for(const [key,label] of Object.entries({graphics:uiText('Графика','Graphics','Gráficos'),sound:uiText('Звук','Sound','Sonido'),controls:uiText('Управление','Controls','Controles'),language:uiText('Язык','Language','Idioma'),game:uiText('Игра','Gameplay','Juego')})){
     const input=fields[key]=document.createElement('input');
@@ -1520,7 +1521,7 @@ async function compareInstance(id) {
     radio.type='radio';radio.name='compare-to';radio.checked=other===item;radio.onchange=()=>{other=item;};
     return choiceRow(item.name+' · '+item.minecraftVersion+' · '+item.loader,radio);
   });
-  const compare=uiText('Сравнить','Compare','Comparar');
+  const compare=messageForUI('compare');
   if(!await showActionDialog({title:current.name,message:uiText('Выберите вторую сборку','Choose another instance','Elige otra instancia'),rows,confirmText:compare}) || activeUser!==user) return;
   const result=await window.api.compareProfiles({...instancePayload(user,id),left:id,right:other.id});
   if(user!==activeUser) return;
@@ -3479,7 +3480,7 @@ async function applyModOffers(offers) {
   const user = activeUser, instanceId = currentSettings?.activeInstanceId;
   if (!offers?.length || modBatchBusy || launchActive || !user) return;
   const message = offers.map(o => o.fileName + ' · ' + o.previous + ' → ' + o.version).join('\n');
-  const title = ({ en:'Updates available', es:'Actualizaciones disponibles' }[currentSettings.language] || 'Доступно обновлений') + ' · ' + offers.length;
+  const title = messageForUI('updates',{count:offers.length});
   if (!await showActionDialog({ title, message, confirmText: 'Обновить' })) return;
   if (activeUser !== user || instanceId !== currentSettings?.activeInstanceId || launchActive || modBatchBusy) return;
   modBatchBusy = true;
@@ -3509,7 +3510,7 @@ async function checkModrinthUpdates(manual = false) {
       modOffers.set(instanceId, offers);
       if (instanceId !== active) continue;
       showModOffers();
-      const title = ({ en:'Updates available', es:'Actualizaciones disponibles' }[currentSettings.language] || 'Доступно обновлений') + ' · ' + offers.length;
+      const title = messageForUI('updates',{count:offers.length});
       modUpdateStatus.textContent = result.skipped ? 'Modrinth · —' : title + (result.unknown?.length ? ' · ? ' + result.unknown.join(', ') : '');
       const fingerprint = instanceId + JSON.stringify(offers.map(o => [o.fileName,o.version]));
       if (!manual && offers.length && !promptedMods.has(fingerprint) && !document.querySelector('dialog[open]') && !launchActive && !launcherHidden()) {
