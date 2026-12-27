@@ -1136,11 +1136,10 @@ function renderInstanceRail() {
 }
 const packOffers = new Map();
 const messageForUI=(key,params)=>window.launcherMessages.message(currentSettings?.language,key,params);
-const uiText = (ru,en,es) => ({ru,en,es})[currentSettings?.language] || en;
 function packLabel(id) {
   return packOffers.get(id)?.versions?.length
-    ? uiText('Обновить сборку','Update pack','Actualizar paquete')
-    : uiText('Версии сборки','Pack versions','Versiones del paquete');
+    ? messageForUI('updatePack')
+    : messageForUI('packVersions');
 }
 function instancePayload(user, instanceId) {
   return { nickname:user.nickname, sessionToken:user.sessionToken, instanceId };
@@ -1173,17 +1172,16 @@ async function managePack(button) {
   if (!user || !instance || launchActive || button.disabled) return;
   const payload=instancePayload(user,id);
   button.disabled=true;
-  const t=uiText;
   const title=instance.name;
   const notice=message=>showActionDialog({title,message,notice:true,confirmText:'OK'});
   const failure=code=>({
-    unknown:t('Для этой сборки нет проверенных данных о версии.','This pack has no verified version information.','No hay datos de versión verificados.'),
-    conflict:t('Локальные изменения конфликтуют с обновлением. Проверьте моды и настройки.','Local changes conflict with this update. Review mods and settings.','Hay cambios locales en conflicto. Revisa los mods y ajustes.'),
-    incompatible:t('Не совпадает версия игры или загрузчика, либо отсутствуют файлы.','Game or loader mismatch, or files are missing.','Versión o cargador incompatible, o faltan archivos.'),
-    busy:t('Дождитесь завершения игры и операций с файлами.','Finish the game and pending file operations first.','Espera al fin de la partida y las operaciones de archivos.'),
-    limit:t('Достигнут лимит Modrinth. Повторите позже.','Modrinth rate limit reached. Try later.','Límite de Modrinth alcanzado. Inténtalo más tarde.'),
-    recovery:t('Откат не завершён. Сохраните папки .backup-* и обратитесь за помощью.','Rollback incomplete. Keep .backup-* folders and seek assistance.','Restauración incompleta. Conserva las carpetas .backup-*.')
-  })[code] || t('Операция не завершена. Проверьте соединение, файлы и место на диске.','Operation failed. Check network, files and disk space.','Error. Revisa la conexión, los archivos y el espacio disponible.');
+    unknown:messageForUI('unknownPack'),
+    conflict:messageForUI('localConflict'),
+    incompatible:messageForUI('incompatible'),
+    busy:messageForUI('packBusy'),
+    limit:messageForUI('rateLimit'),
+    recovery:messageForUI('rollbackError')
+  })[code] || messageForUI('packError');
   try {
     const data=await window.api.packVersions({...payload,manual:true});
     if (activeUser!==user) return;
@@ -1191,12 +1189,12 @@ async function managePack(button) {
     packOffers.set(id,data);
     button.textContent=packLabel(id);
     const choices=data.versions.slice();
-    if (data.rollback) choices.push({rollback:true,label:t('Вернуть','Restore','Restaurar')+' '+data.rollback});
+    if (data.rollback) choices.push({rollback:true,label:messageForUI('rollback')+' '+data.rollback});
     const heading=[data.label,data.channel,'Minecraft '+data.game,data.loader].join(' · ');
-    if (!choices.length) return notice(data.error ? failure(data.error) : heading+'\n'+t('Нет совместимых обновлений.','No compatible updates.','Sin actualizaciones compatibles.'));
+    if (!choices.length) return notice(data.error ? failure(data.error) : heading+'\n'+messageForUI('noUpdates'));
     let selection=choices[0];
     const notes=infoRow('');
-    const preview=()=>{notes.textContent=selection.notes || (selection.rollback ? t('Вернутся файлы предыдущей версии.','Restore the previous files.','Restaurar los archivos anteriores.') : t('Списка изменений нет.','No changelog.','Sin notas.'));};
+    const preview=()=>{notes.textContent=selection.notes || (selection.rollback ? messageForUI('restoreFiles') : messageForUI('noChanges'));};
     preview();
     const rows=choices.map(item=>{
       const row=infoRow('');
@@ -1207,15 +1205,15 @@ async function managePack(button) {
       label.append(radio,' '+item.label); row.append(label);return row;
     });
     if (data.error) rows.unshift(infoRow(failure(data.error)));
-    const message=heading+'\n'+t('Предыдущие файлы сохранятся. При конфликте обновление остановится.','Previous files will be backed up. Conflicts stop the update.','Se guardará una copia. Los conflictos detienen la actualización.');
-    if (!await showActionDialog({title,message,rows:[...rows,notes],confirmText:t('Применить','Apply','Aplicar')})) return;
+    const message=heading+'\n'+messageForUI('backupWarning');
+    if (!await showActionDialog({title,message,rows:[...rows,notes],confirmText:messageForUI('apply')})) return;
     if (activeUser!==user || launchActive || !buildInstances.some(i=>i.id===id)) return;
     const result=await window.api.packApply({...payload,from:data.version,to:selection.version,rollback:!!selection.rollback});
     if (activeUser!==user) return;
     if (!result.success) return notice(failure(result.error));
     packOffers.delete(id);
     button.textContent=packLabel(id);
-    return notice(t('Файлов изменено: ','Files changed: ','Archivos modificados: ')+result.count);
+    return notice(messageForUI('filesChanged')+window.launcherMessages.number(currentSettings.language,result.count));
   } catch { if (user===activeUser) return notice(failure()); }
   finally {button.disabled=false;}
 }
@@ -1495,7 +1493,7 @@ document.getElementById('shared-manager').addEventListener('click',async()=>{
   if(!user||launchActive)return;
   const java=items.filter(i=>i.engine!=='horizon');
   const notice=(message,rows=[])=>showActionDialog({title,message,rows,notice:true,confirmText:'OK'});
-  if(java.length<2)return notice(uiText('Нужны две Java-сборки.','Two Java instances are required.','Se necesitan dos instancias Java.'));
+  if(java.length<2)return notice(messageForUI('needTwo'));
   const request=(id,extra={})=>window.api.sharedOptions({...instancePayload(user,id),...extra});
   const states=new Map();
   for(const item of java){
@@ -1524,8 +1522,8 @@ document.getElementById('shared-manager').addEventListener('click',async()=>{
       const self=item.id===src.id;
       check.disabled=self||!state?.success||src.minecraftVersion!==item.minecraftVersion||
         src.loader!==item.loader||(src.loaderVersion||'')!==(item.loaderVersion||'');
-      status.textContent=self?messageForUI('source'):check.disabled?uiText('Недоступно','Unavailable','No disponible'):
-        state.source?uiText('Включено','Enabled','Activado'):uiText('Отключено','Disabled','Desactivado');
+      status.textContent=self?messageForUI('source'):check.disabled?messageForUI('unavailable'):
+        state.source?messageForUI('enabled'):messageForUI('disabled');
     }
   };
   source.onchange();
@@ -1534,22 +1532,22 @@ document.getElementById('shared-manager').addEventListener('click',async()=>{
     const box=groups[key]=document.createElement('input');
     box.type='checkbox';box.dataset.syncGroup=key;rows.push(choiceRow(label,box));
   }
-  const message=uiText('Выберите получателей и категории. Заменятся только шаблоны и точки возврата отмеченных сборок.','Choose targets and categories. Only checked instances will replace their templates and restore points.','Elige destinos y categorías. Solo se reemplazarán las plantillas y puntos de restauración de las instancias marcadas.');
-  if(!await showActionDialog({title,rows,message,confirmText:uiText('Создать снимок','Capture template','Crear plantilla')}))return;
+  const message=messageForUI('syncPrompt');
+  if(!await showActionDialog({title,rows,message,confirmText:messageForUI('captureTemplate')}))return;
   const selected=targets.filter(t=>t.check.checked&&!t.check.disabled);
   const categories=Object.keys(groups).filter(k=>groups[k].checked);
   if(activeUser!==user)return;
-  if(!selected.length||!categories.length)return notice(uiText('Выберите сборки и категории.','Select instances and categories.','Selecciona instancias y categorías.'));
+  if(!selected.length||!categories.length)return notice(messageForUI('chooseTargets'));
   const results=[];
   for(const {item} of selected){
     if(activeUser!==user||launchActive)return;
     const result=await request(item.id,{action:'save',source:source.value,groups:categories});
-    results.push(infoRow(item.name+' · '+(result.success?uiText('Сохранено','Saved','Guardado'):uiText('Проверьте options.txt','Check options.txt','Comprueba options.txt'))));
+    results.push(infoRow(item.name+' · '+(result.success?messageForUI('saved'):messageForUI('checkOptions'))));
   }
-  if(activeUser===user)return notice(uiText('Результаты','Results','Resultados'),results);
+  if(activeUser===user)return notice(messageForUI('results'),results);
 });
 function syncLabels(){
-  return {graphics:uiText('Графика','Graphics','Gráficos'),sound:uiText('Звук','Sound','Sonido'),controls:uiText('Управление','Controls','Controles'),language:uiText('Язык','Language','Idioma'),game:uiText('Игра','Gameplay','Juego')};
+  return {graphics:messageForUI('graphics'),sound:messageForUI('sound'),controls:messageForUI('controls'),language:messageForUI('language'),game:messageForUI('gameplay')};
 }
 async function configureServer(id) {
   const user=activeUser,target=buildInstances.find(i=>i.id===id);
@@ -1558,19 +1556,19 @@ async function configureServer(id) {
   const {success,server}=await request({});
   if(user!==activeUser)return;
   const title=target.name+' · '+messageForUI('server');
-  if(!success)return showActionDialog({title,notice:true,confirmText:'OK',message:uiText('Доступно для Java 1.16–1.21.','Available for Java 1.16–1.21.','Disponible en Java 1.16–1.21.')});
+  if(!success)return showActionDialog({title,notice:true,confirmText:'OK',message:messageForUI('serverVersions')});
   const action=document.createElement('select');
   if(server)action.add(new Option(messageForUI('playServer'),'play'));
-  action.add(new Option(uiText('Сохранить','Save','Guardar'),'save'));
-  if(server)action.add(new Option(uiText('Удалить','Remove','Eliminar'),'remove'));
-  const rows=[choiceRow(uiText('Действие','Action','Acción'),action)],fields={};
-  for(const [key,label] of Object.entries({name:uiText('Название','Name','Nombre'),host:uiText('Адрес','Address','Dirección'),port:uiText('Порт','Port','Puerto')})){
+  action.add(new Option(messageForUI('save'),'save'));
+  if(server)action.add(new Option(messageForUI('remove'),'remove'));
+  const rows=[choiceRow(messageForUI('action'),action)],fields={};
+  for(const [key,label] of Object.entries({name:messageForUI('name'),host:messageForUI('address'),port:messageForUI('port')})){
     const input=fields[key]=document.createElement('input');
     input.value=server?.[key]??(key==='port'?'25565':'');
     input.oninput=()=>{action.value='save';};
     rows.push(choiceRow(label,input));
   }
-  if(!await showActionDialog({title,rows,confirmText:uiText('Подтвердить','Confirm','Confirmar'),message:uiText('Подключение выполняет Minecraft при запуске.','Minecraft connects when launched.','Minecraft se conecta al iniciarse.')})||activeUser!==user||launchActive)return;
+  if(!await showActionDialog({title,rows,confirmText:messageForUI('confirm'),message:messageForUI('serverJoin')})||activeUser!==user||launchActive)return;
   if(action.value==='play'){
     if(['name','host','port'].some(k=>String(server[k])!==fields[k].value))return configureServer(id);
     await selectBuildInstance(id);
@@ -1578,7 +1576,7 @@ async function configureServer(id) {
     return;
   }
   const result=await request({action:action.value,name:fields.name.value,host:fields.host.value,port:fields.port.value});
-  if(!result.success&&user===activeUser)return showActionDialog({title,notice:true,confirmText:'OK',message:uiText('Проверьте название, адрес и порт.','Check name, address and port.','Comprueba nombre, dirección y puerto.')});
+  if(!result.success&&user===activeUser)return showActionDialog({title,notice:true,confirmText:'OK',message:messageForUI('checkServer')});
 }
 async function configureShared(id) {
   const user=activeUser, target=buildInstances.find(i=>i.id===id);
@@ -1587,26 +1585,26 @@ async function configureShared(id) {
   const state=await request({});
   if(user!==activeUser)return;
   const title=target.name+' · '+messageForUI('shared');
-  const error=()=>showActionDialog({title,notice:true,confirmText:'OK',message:uiText('Проверьте совместимость, изменения в игре и наличие options.txt.','Check compatibility, in-game edits and options.txt.','Comprueba compatibilidad, cambios y options.txt.')});
+  const error=()=>showActionDialog({title,notice:true,confirmText:'OK',message:messageForUI('syncError')});
   if(!state.success)return error();
   const sources=buildInstances.filter(i=>i.id!==id&&i.engine!=='horizon'&&i.minecraftVersion===target.minecraftVersion&&i.loader===target.loader&&(i.loaderVersion||'')===(target.loaderVersion||''));
   const select=document.createElement('select');
   for(const item of sources)select.add(new Option(item.name,item.id,false,item.id===state.source));
   const action=document.createElement('select');
-  if(sources.length)action.add(new Option(uiText('Создать снимок','Capture template','Crear plantilla'),'save'));
+  if(sources.length)action.add(new Option(messageForUI('captureTemplate'),'save'));
   if(state.source){
-    action.add(new Option(uiText('Отключить','Disable','Desactivar'),'disable'));
+    action.add(new Option(messageForUI('disable'),'disable'));
     action.add(new Option(messageForUI('restore'),'restore'));
   }
-  if(!action.length)return showActionDialog({title,notice:true,confirmText:'OK',message:uiText('Нужна вторая Java-сборка той же версии и загрузчика.','Add another Java instance with matching version and loader.','Añade otra instancia Java con la misma versión y cargador.')});
-  const rows=[choiceRow(uiText('Действие','Action','Acción'),action)];
+  if(!action.length)return showActionDialog({title,notice:true,confirmText:'OK',message:messageForUI('matchingJava')});
+  const rows=[choiceRow(messageForUI('action'),action)];
   if(sources.length)rows.push(choiceRow(messageForUI('source'),select));
   const fields={};
   for(const [key,label] of Object.entries(syncLabels())){
     const input=fields[key]=document.createElement('input');
     input.type='checkbox';input.checked=state.groups.includes(key);rows.push(choiceRow(label,input));
   }
-  if(!await showActionDialog({title,rows,confirmText:uiText('Подтвердить','Confirm','Confirmar'),message:uiText('Снимок применяется перед запуском этой сборки. Новый снимок заменяет точку возврата.','Applied before this instance starts. A new capture replaces the restore point.','Se aplica al iniciar esta instancia. Una nueva captura sustituye al punto de restauración.')})||user!==activeUser)return;
+  if(!await showActionDialog({title,rows,confirmText:messageForUI('confirm'),message:messageForUI('restoreWarning')})||user!==activeUser)return;
   const result=await request({action:action.value,source:select.value,groups:Object.keys(fields).filter(k=>fields[k].checked)});
   if(activeUser===user&&!result.success)return error();
 }
@@ -1621,17 +1619,17 @@ async function compareInstance(id) {
     return choiceRow(item.name+' · '+item.minecraftVersion+' · '+item.loader,radio);
   });
   const compare=messageForUI('compare');
-  if(!await showActionDialog({title:current.name,message:uiText('Выберите вторую сборку','Choose another instance','Elige otra instancia'),rows,confirmText:compare}) || activeUser!==user) return;
+  if(!await showActionDialog({title:current.name,message:messageForUI('otherInstance'),rows,confirmText:compare}) || activeUser!==user) return;
   const result=await window.api.compareProfiles({...instancePayload(user,id),left:id,right:other.id});
   if(user!==activeUser) return;
   const details=[current,other].map((item,i)=>[item.name,item.minecraftVersion,item.engine,item.loader,item.loaderVersion,
     result.success?new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1}).format(result.sizes[i]/1048576)+' MiB':''].join(' · '));
   const changes=(result.changes||[]).map(item=>infoRow(item.kind+' '+item.name+
-    (item.modId?' · '+item.modId:'')+(item.modVersion?' · '+(item.previousVersion?item.previousVersion+' → ':'')+item.modVersion:'')+(item.disabled?' · '+uiText('Отключён','Disabled','Desactivado'):'')+
+    (item.modId?' · '+item.modId:'')+(item.modVersion?' · '+(item.previousVersion?item.previousVersion+' → ':'')+item.modVersion:'')+(item.disabled?' · '+messageForUI('disabled'):'')+
     (item.hash?' · '+(item.previous?item.previous.slice(0,12)+' → ':'')+item.hash.slice(0,12):'')));
   await showActionDialog({title:compare,notice:true,confirmText:'OK',message:result.success?
-    uiText('Моды, ресурспаки, шейдеры и параметры. + добавлено, − удалено, ~ изменено','Mods, resource packs, shaders and options. + added, − removed, ~ changed','Mods, recursos, shaders y opciones. + añadido, − eliminado, ~ cambiado'):
-    uiText('Не удалось прочитать файлы.','Could not read files.','Error al leer archivos.'),
+    messageForUI('compareLegend'):
+    messageForUI('fileRead'),
     rows:[...details.map(infoRow),...changes]});
 }
 
@@ -1649,18 +1647,16 @@ async function importExistingInstance() {
     const input=document.createElement('input');
     input.type='radio';input.disabled=!p.supported;input.name='import-profile';input.checked=n===index;
     input.onchange=()=>{index=n;};
-    return choiceRow([p.name,p.kind,p.version,p.loader,!p.supported?uiText('Не поддерживается','Unsupported','No compatible'):''].filter(Boolean).join(' · '),input);
+    return choiceRow([p.name,p.kind,p.version,p.loader,!p.supported?messageForUI('unsupported'):''].filter(Boolean).join(' · '),input);
   });
   const worlds=document.createElement('input'),prefs=document.createElement('input');
   worlds.type=prefs.type='checkbox';
-  if(index>=0) rows.push(choiceRow(uiText('Копировать миры','Copy worlds','Copiar mundos'),worlds),
-    choiceRow(uiText('Копировать основные настройки','Copy basic options','Copiar ajustes básicos'),prefs));
-  const confirmed=await showActionDialog({title:uiText('Импорт сборки','Import instance','Importar instancia'),rows,
-    message:index<0?uiText('Совместимых сборок не найдено.','No compatible instances found.','No hay instancias compatibles.'):
-    uiText('Новая копия модов, ресурспаков и шейдеров. Конфигурации модов и аккаунты исключены. Используйте только доверенные файлы.',
-      'Copies mods, packs and shaders into a new profile. Accounts and mod configs excluded. Only import trusted files.',
-      'Copia mods, recursos y shaders en un perfil nuevo. Sin cuentas ni configuración de mods. Usa solo archivos fiables.'),
-    notice:index<0,confirmText:index<0?'OK':uiText('Импортировать','Import','Importar')});
+  if(index>=0) rows.push(choiceRow(messageForUI('copyWorlds'),worlds),
+    choiceRow(messageForUI('copyOptions'),prefs));
+  const confirmed=await showActionDialog({title:messageForUI('importInstance'),rows,
+    message:index<0?messageForUI('noCompatible'):
+    messageForUI('importWarning'),
+    notice:index<0,confirmText:index<0?'OK':messageForUI('importAction')});
   if(!confirmed || index<0 || activeUser!==user) return;
   const result=await window.api.importExistingBuildInstance({...payload,...list[index],index,worlds:worlds.checked,options:prefs.checked});
   if(activeUser!==user)return;
@@ -3329,7 +3325,7 @@ const localModCount=document.getElementById('local-mod-count');
 function filterLocalMods() {
   if(!localModSearch || !modrinthInstalledMods) return;
   const active=getActiveBuildInstance();
-  const label=uiText('Поиск установленных модов','Search installed mods','Buscar mods instalados');
+  const label=messageForUI('findMods');
   localModSearch.placeholder=label+' · Ctrl+F';
   localModSearch.setAttribute('aria-label',label);
   localModSearch.hidden=activeContentType!=='mods';
@@ -3348,7 +3344,7 @@ function filterLocalMods() {
     if(visible) count++;
   }
   localModCount.hidden=localModSearch.hidden || !localModSearch.value;
-  localModCount.textContent=count?count+' / '+total:uiText('Нет совпадений','No matches','Sin coincidencias');
+  localModCount.textContent=count?count+' / '+total:messageForUI('noMatches');
   updateAllMods.disabled=modBatchBusy || launchActive || Boolean(localModSearch.value.trim());
 }
 localModSearch.addEventListener('input',filterLocalMods);
@@ -5213,12 +5209,12 @@ instanceList?.addEventListener('click', async (event) => {
     picker.id='test-mod';
     for(const name of result?.mods||[])picker.add(new Option(name,name));
     const hasHistory=rows.length>0;
-    if(picker.length)rows.push(choiceRow(uiText('Отключить только в тестовой копии','Disable only in a test copy','Desactivar solo en una copia de prueba'),picker));
-    const confirmed=await showActionDialog({title:messageForUI('crashes'),notice:!picker.length,confirmText:picker.length?uiText('Создать копию','Create copy','Crear copia'):'OK',rows,
-      message:result?.success?messageForUI(hasHistory?'recent':'noCrashes'):uiText('Сборка недоступна','Instance unavailable','Instancia no disponible')});
+    if(picker.length)rows.push(choiceRow(messageForUI('disableTest'),picker));
+    const confirmed=await showActionDialog({title:messageForUI('crashes'),notice:!picker.length,confirmText:picker.length?messageForUI('createCopy'):'OK',rows,
+      message:result?.success?messageForUI(hasHistory?'recent':'noCrashes'):messageForUI('missingInstance')});
     if(!confirmed||!picker.length||launchActive||activeUser!==user)return;
-    if(!await showActionDialog({title:picker.value,confirmText:uiText('Продолжить','Continue','Continuar'),
-      message:uiText('Копия станет активной. Миры и конфигурации модов не копируются. Исходная сборка сохранится.','The copy will become active. Worlds and mod configurations are excluded. The original remains intact.','La copia se activará sin mundos ni configuraciones de mods. Se conserva el original.')}))return;
+    if(!await showActionDialog({title:picker.value,confirmText:messageForUI('continueAction'),
+      message:messageForUI('cloneWarning')}))return;
     if(launchActive||activeUser!==user)return;
     const copy=await window.api.importExistingBuildInstance({...instancePayload(user,id),diagnostic:true,disabledMod:picker.value,options:true});
     if(activeUser!==user)return;
@@ -5753,25 +5749,24 @@ window.api.onUpdateStatus(renderUpdateStatus);
 window.api.onGameCrashed?.(data => {
   document.getElementById('game-crash-code').textContent = String(data.code);
   const dialog = document.getElementById('game-crash-screen');
-  const t=uiText;
   const d=data.diagnosis;
   const advice={
-    memory:t('Недостаточно памяти. Проверьте свободную память и лимит Java.','Out of memory. Check free RAM and the Java limit.','Memoria insuficiente. Revisa la RAM y el límite de Java.'),
-    java:t('Версия Java несовместима. Проверьте версию для сборки.','Incompatible Java. Check the required runtime.','Java incompatible. Revisa la versión necesaria.'),
-    dependency:t('Проверьте зависимости и совместимость модов.','Check mod dependencies and compatibility.','Comprueba las dependencias y la compatibilidad.'),
-    mixin:t('Ошибка Mixin. Сравните версии модов и загрузчика.','Mixin failure. Compare mods and loader versions.','Error de Mixin. Compara los mods y el cargador.'),
-    archive:t('Проверьте целостность архивов и модов.','Check archives and mod integrity.','Verifica los archivos y los mods.'),
-    graphics:t('Проверьте поддержку OpenGL и драйвер видеокарты.','Check OpenGL support and graphics drivers.','Revisa OpenGL y los controladores gráficos.'),
-    native:t('Нарушение доступа к памяти. Модуль в кадре не обязательно является причиной.','Access violation. The module in the frame may not be the cause.','Infracción de acceso. El módulo del marco podría no ser la causa.')
+    memory:messageForUI('memoryError'),
+    java:messageForUI('javaError'),
+    dependency:messageForUI('dependencyError'),
+    mixin:messageForUI('mixinError'),
+    archive:messageForUI('archiveError'),
+    graphics:messageForUI('graphicsError'),
+    native:messageForUI('nativeError')
   };
-  const label=d?.confidence==='confirmed'?t('Зафиксированная ошибка','Observed error','Error registrado'):t('Возможная причина','Possible cause','Posible causa');
+  const label=d?.confidence==='confirmed'?messageForUI('observed'):messageForUI('possible');
   document.getElementById('crash-details').textContent=[
-    advice[d?.kind]?label+' · '+advice[d.kind]:t('Причина неизвестна. Проверьте журнал.','Unknown cause. Review the log.','Causa desconocida. Revisa el registro.'),
-    d?.source,d?.signature,d?.module,data.repeated?t('Повторный сбой. Проверьте сборку перед запуском.','Repeated crash. Check the instance before retrying.','Fallo repetido. Comprueba la instancia.'):null
+    advice[d?.kind]?label+' · '+advice[d.kind]:messageForUI('unknownError'),
+    d?.source,d?.signature,d?.module,data.repeated?messageForUI('repeated'):null
   ].filter(Boolean).join('\n');
   const check=document.getElementById('crash-check');
   check.hidden=!data.instanceId || data.instanceId!==currentSettings?.activeInstanceId;
-  check.textContent=t('Проверить сборку','Check instance','Verificar instancia');
+  check.textContent=messageForUI('checkInstance');
   check.onclick=()=>{
     if(data.instanceId!==currentSettings?.activeInstanceId)return;
     dialog.close();
