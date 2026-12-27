@@ -595,7 +595,7 @@ function showActionDialog({ title, message, confirmText = 'Удалить', dang
   dialog.returnValue = '';
   return new Promise(resolve => {
     dialog.addEventListener('close', () => {
-      previousFocus?.isConnected && previousFocus.focus({ preventScroll: true });
+      if(document.activeElement===document.body && previousFocus?.isConnected) previousFocus.focus({preventScroll:true});
       resolve(dialog.returnValue === 'confirm');
     }, { once: true });
     dialog.showModal();
@@ -1198,6 +1198,20 @@ async function managePack(button) {
   finally {button.disabled=false;}
 }
 
+const localStates=new Map([
+  ['enabled','enabled включён включен activado aktiviert activé ingeschakeld увімкнено қосулы'],
+  ['disabled','disabled отключён отключен desactivado deaktiviert désactivé uitgeschakeld вимкнено өшірулі'],
+  ['update','update обновление actualizar aktualisierung mise-à-jour оновлення жаңарту']
+].flatMap(([state,list])=>list.split(' ').map(term=>[term,state])));
+function localMatches(words,text,enabled,update){
+  const lower=text.toLowerCase();
+  return words.every(word=>{
+    const state=localStates.get(word);
+    if(state==='update')return update;
+    if(state&&enabled!==null)return enabled===(state==='enabled');
+    return lower.includes(word);
+  });
+}
 function renderInstanceList() {
   if (!instanceList) return;
 
@@ -1208,10 +1222,11 @@ function renderInstanceList() {
 
   const activeId = currentSettings?.activeInstanceId || fields.activeInstance?.value || '';
   const query = document.getElementById('instance-search').value.trim().toLowerCase();
+  const words=query.split(/\s+/);
   const sort = document.getElementById('instance-sort').value;
   const engine = document.querySelector('#engine-filter [aria-pressed="true"]').dataset.engine;
   const visible = buildInstances.filter(instance => engine === 'all' || (instance.engine || 'java') === engine)
-    .filter(instance => `${instance.name} ${instance.id} ${instance.minecraftVersion} ${instance.loader} ${instance.engine} ${instance.modrinthProjectId||""} ${instance.modrinthSlug||""}`.toLowerCase().includes(query));
+    .filter(instance=>localMatches(words,[instance.name,instance.id,instance.minecraftVersion,instance.loader,instance.loaderVersion,instance.engine,instance.modrinthProjectId,instance.modrinthSlug].join(' '),null,Boolean(packOffers.get(instance.id)?.versions?.length)));
   visible.sort((a, b) => sort === 'newest' ? String(b.createdAt).localeCompare(String(a.createdAt)) : (sort === 'favorite' ? Number(b.favorite) - Number(a.favorite) : 0) || a.name.localeCompare(b.name));
   instanceList.innerHTML = visible.map((instance) => {
     const active = instance.id === activeId;
@@ -3300,10 +3315,8 @@ function filterLocalMods() {
   for(const row of modrinthInstalledMods.children) {
     if(!row.dataset.indexText)continue;
     total++;
-    const state=row.classList.contains('disabled-mod')?'disabled отключён отключен desactivado':'enabled включён включен activado';
-    const update=row.querySelector('.mod-update')?'update обновление actualizar':'';
-    const haystack=[row.dataset.indexText,state,update,active?.minecraftVersion,active?.loader].join(' ').toLowerCase();
-    const visible=words.every(word=>haystack.includes(word)) || row.classList.contains('pending-delete');
+    const visible=localMatches(words,[row.dataset.indexText,active?.minecraftVersion,active?.loader].join(' '),
+      !row.classList.contains('disabled-mod'),Boolean(row.querySelector('.mod-update:not([hidden])'))) || row.classList.contains('pending-delete');
     row.hidden=!visible;
     if(visible) count++;
   }
