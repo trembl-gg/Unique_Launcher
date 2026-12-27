@@ -5271,7 +5271,10 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
     const sharedPlan=store.get(sharedKey(nickname,selectedInstance.id));
     if(sharedPlan) {
       if(root===gameStorage.root || root!==instancePaths.root(nickname,selectedInstance.id)) throw Error('Check the shared settings target.');
-      try {sharedOptions.apply(sharedPlan,selectedInstance,root);}
+      try {
+        sharedOptions.apply(sharedPlan,selectedInstance,root);
+        if (!sharedPlan.applied) store.set(sharedKey(nickname,selectedInstance.id),{...sharedPlan,applied:true});
+      }
       catch {throw Error('Minecraft options changed. Review shared settings or disable synchronization in the library.');}
     }
     // Wallpaper belongs to the launcher only. Preserve all user resource packs.

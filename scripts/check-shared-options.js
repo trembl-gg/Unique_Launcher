@@ -15,9 +15,11 @@ try {
     assert.throws(()=>apply(plan,{...item,...mismatch},to));
   const original=read();apply(plan,item,to);apply(plan,item,to);
   assert.equal(fs.readFileSync(file+'.unique-backup','utf8'),original);
-  assert.equal(read(),'resourcePacks:["local"]\nlang:fr_fr\ngamma:0.5\n'.replace('lang:fr_fr\ngamma:0.5','gamma:0.5\nlang:fr_fr'));
+  assert.equal(read(),'resourcePacks:["local"]\ngamma:0.5\nlang:fr_fr\n');
   apply(plan,item,to,true);
   assert.equal(read(),'resourcePacks:["local"]\nlang:en_us\n');
+  // The player can intentionally return to a pre-template value in game.
+  assert.throws(()=>apply({...plan,applied:true},item,to));
   fs.writeFileSync(file,'lang:uk_ua\n');
   assert.throws(()=>apply(plan,item,to));assert.equal(read(),'lang:uk_ua\n');
   console.log('PASS scoped settings, compatibility, restore and in-game conflicts');
