@@ -3082,3 +3082,187 @@ window.patternDrafts = {
     "uk": "Імпортовано: {1}."
   }
 };
+window.backendLabels = [
+  {
+    "ru": "Для Spotify нужен локальный callback, например http://127.0.0.1:48128/spotify/callback. Зарегистрируйте тот же адрес в Spotify Dashboard.",
+    "en": "Spotify needs a local callback. Register the exact Redirect URI in Spotify Dashboard.",
+    "es": "Spotify requiere una devolución local. Registra el Redirect URI exacto en Spotify Dashboard.",
+    "de": "Spotify benötigt einen lokalen Rückruf. Exakte Redirect URI im Spotify Dashboard registrieren.",
+    "fr": "Spotify nécessite un rappel local. Enregistrez le Redirect URI exact dans Spotify Dashboard.",
+    "nl": "Spotify vereist een lokale callback. Registreer de exacte Redirect URI in Spotify Dashboard.",
+    "kk": "Spotify жергілікті кері байланысты қажет етеді. Нақты Redirect URI мәнін Spotify Dashboard ішінде тіркеңіз.",
+    "uk": "Spotify потребує локального зворотного виклику. Зареєструйте точний Redirect URI в Spotify Dashboard."
+  },
+  {
+    "ru": "Spotify не вернул код авторизации.",
+    "en": "Spotify returned no authorization code.",
+    "es": "Spotify no devolvió el código de autorización.",
+    "de": "Spotify hat keinen Autorisierungscode geliefert.",
+    "fr": "Spotify n’a pas renvoyé de code d’autorisation.",
+    "nl": "Spotify gaf geen autorisatiecode terug.",
+    "kk": "Spotify рұқсат кодын қайтармады.",
+    "uk": "Spotify не повернув код авторизації."
+  },
+  {
+    "ru": "Дождитесь завершения обновления модов.",
+    "en": "Wait for mod updates to finish.",
+    "es": "Espera a que termine la actualización de mods.",
+    "de": "Warten, bis die Mod-Updates abgeschlossen sind.",
+    "fr": "Attendez la fin de la mise à jour des mods.",
+    "nl": "Wacht tot de modupdates klaar zijn.",
+    "kk": "Модтар жаңартылғанша күтіңіз.",
+    "uk": "Зачекайте на завершення оновлення модів."
+  },
+  {
+    "ru": "Ник должен быть 3-16 символов: латиница, цифры или _.",
+    "en": "Use 3–16 Latin letters, digits or underscores.",
+    "es": "Usa de 3 a 16 letras latinas, números o guiones bajos.",
+    "de": "3–16 lateinische Buchstaben, Ziffern oder Unterstriche verwenden.",
+    "fr": "Utilisez 3 à 16 lettres latines, chiffres ou tirets bas.",
+    "nl": "Gebruik 3–16 Latijnse letters, cijfers of underscores.",
+    "kk": "3–16 латын әрпін, цифрды не төменгі сызықты қолданыңыз.",
+    "uk": "Використовуйте 3–16 латинських літер, цифр або підкреслень."
+  },
+  {
+    "ru": "Дождитесь завершения игры или обновления.",
+    "en": "Wait for the game or update to finish.",
+    "es": "Espera a que termine el juego o la actualización.",
+    "de": "Spielende oder Update abwarten.",
+    "fr": "Attendez la fin du jeu ou de la mise à jour.",
+    "nl": "Wacht tot het spel of de update klaar is.",
+    "kk": "Ойын не жаңарту аяқталғанша күтіңіз.",
+    "uk": "Дочекайтеся завершення гри або оновлення."
+  },
+  {
+    "ru": "Автообновление доступно в установленной версии Windows. Используйте установщик из релиза.",
+    "en": "Automatic updates require the installed Windows app. Use the release installer.",
+    "es": "Las actualizaciones automáticas requieren la aplicación instalada en Windows. Usa el instalador de la versión.",
+    "de": "Automatische Updates erfordern die installierte Windows-App. Release-Installer verwenden.",
+    "fr": "Mises à jour automatiques disponibles après installation sous Windows. Utilisez l’installeur de la version.",
+    "nl": "Automatisch bijwerken vereist de geïnstalleerde Windows-app. Gebruik het installatieprogramma van de release.",
+    "kk": "Автоматты жаңарту Windows қолданбасын орнатуды қажет етеді. Шығарылым орнатушысын қолданыңыз.",
+    "uk": "Автооновлення потребує встановленого застосунку Windows. Скористайтеся інсталятором випуску."
+  },
+  {
+    "ru": "Профиль не найден.",
+    "en": "Profile not found.",
+    "es": "Perfil no encontrado.",
+    "de": "Profil nicht gefunden.",
+    "fr": "Profil introuvable.",
+    "nl": "Profiel niet gevonden.",
+    "kk": "Профиль табылмады.",
+    "uk": "Профіль не знайдено."
+  },
+  {
+    "ru": "Идёт обновление лаунчера.",
+    "en": "Launcher update in progress.",
+    "es": "Actualizando el lanzador.",
+    "de": "Launcher wird aktualisiert.",
+    "fr": "Mise à jour du lanceur en cours.",
+    "nl": "Launcher wordt bijgewerkt.",
+    "kk": "Лаунчер жаңартылуда.",
+    "uk": "Лаунчер оновлюється."
+  },
+  {
+    "ru": "Сначала закройте запущенную игру.",
+    "en": "Close the running game first.",
+    "es": "Primero cierra el juego.",
+    "de": "Zuerst das Spiel schließen.",
+    "fr": "Fermez d’abord le jeu.",
+    "nl": "Sluit eerst het spel.",
+    "kk": "Алдымен ойынды жабыңыз.",
+    "uk": "Спочатку закрийте гру."
+  },
+  {
+    "ru": "Включите RUST-версию Minecraft в экспериментальных настройках.",
+    "en": "Enable Rust Minecraft in experimental settings.",
+    "es": "Activa Minecraft en Rust en ajustes experimentales.",
+    "de": "Minecraft in Rust in den experimentellen Einstellungen aktivieren.",
+    "fr": "Activez Minecraft en Rust dans les paramètres expérimentaux.",
+    "nl": "Schakel Minecraft in Rust in bij de experimentele instellingen.",
+    "kk": "Сынақ баптауларында Minecraft Rust нұсқасын қосыңыз.",
+    "uk": "Увімкніть Minecraft на Rust в експериментальних налаштуваннях."
+  },
+  {
+    "ru": "Сначала выберите сборку для Rust-запуска.",
+    "en": "Select a Rust instance first.",
+    "es": "Elige una instancia Rust primero.",
+    "de": "Zuerst eine Rust-Instanz wählen.",
+    "fr": "Choisissez d’abord une instance Rust.",
+    "nl": "Kies eerst een Rust-instantie.",
+    "kk": "Алдымен Rust жинағын таңдаңыз.",
+    "uk": "Спочатку виберіть збірку Rust."
+  },
+  {
+    "ru": "Выберите Java-сборку для запуска Java.",
+    "en": "Select a Java instance to launch Java.",
+    "es": "Selecciona una instancia Java para iniciar Java.",
+    "de": "Eine Java-Instanz für Java auswählen.",
+    "fr": "Sélectionnez une instance Java pour démarrer Java.",
+    "nl": "Kies een Java-instantie om Java te starten.",
+    "kk": "Java іске қосу үшін Java жинағын таңдаңыз.",
+    "uk": "Виберіть збірку Java для запуску Java."
+  },
+  {
+    "ru": "Сессия истекла. Войдите снова.",
+    "en": "Launcher session expired. Log in again.",
+    "es": "Sesión caducada. Inicia sesión de nuevo.",
+    "de": "Sitzung abgelaufen. Erneut anmelden.",
+    "fr": "Session expirée. Reconnectez-vous.",
+    "nl": "Sessie verlopen. Meld je opnieuw aan.",
+    "kk": "Сеанс аяқталды. Қайта кіріңіз.",
+    "uk": "Сеанс закінчився. Увійдіть знову."
+  },
+  {
+    "ru": "Minecraft уже запущен или запускается.",
+    "en": "Minecraft is already launching or running.",
+    "es": "Minecraft ya se está iniciando o ejecutando.",
+    "de": "Minecraft startet oder läuft bereits.",
+    "fr": "Minecraft est en cours de lancement ou déjà ouvert.",
+    "nl": "Minecraft start al of is actief.",
+    "kk": "Minecraft қосылуда немесе іске қосылған.",
+    "uk": "Minecraft уже запускається або працює."
+  },
+  {
+    "ru": "Аккаунт не найден.",
+    "en": "Account was not found.",
+    "es": "Cuenta no encontrada.",
+    "de": "Konto nicht gefunden.",
+    "fr": "Compte introuvable.",
+    "nl": "Account niet gevonden.",
+    "kk": "Аккаунт табылмады.",
+    "uk": "Обліковий запис не знайдено."
+  }
+];
+window.backendPatterns = [
+  {
+    "ru": "Не удалось сохранить аккаунт: {1}",
+    "en": "Could not save account: {1}",
+    "es": "No se pudo guardar la cuenta: {1}",
+    "de": "Konto nicht gespeichert: {1}",
+    "fr": "Compte non enregistré : {1}",
+    "nl": "Account niet opgeslagen: {1}",
+    "kk": "Аккаунт сақталмады: {1}",
+    "uk": "Не вдалося зберегти обліковий запис: {1}"
+  },
+  {
+    "ru": "Не удалось сохранить настройки: {1}",
+    "en": "Could not save settings: {1}",
+    "es": "No se pudieron guardar los ajustes: {1}",
+    "de": "Einstellungen nicht gespeichert: {1}",
+    "fr": "Paramètres non enregistrés : {1}",
+    "nl": "Instellingen niet opgeslagen: {1}",
+    "kk": "Баптаулар сақталмады: {1}",
+    "uk": "Не вдалося зберегти налаштування: {1}"
+  },
+  {
+    "ru": "Horizon для Minecraft {1} не установлен. Выберите совместимую Rust-сборку.",
+    "en": "Horizon for Minecraft {1} is missing. Select a compatible Rust instance.",
+    "es": "Falta Horizon para Minecraft {1}. Elige una instancia Rust compatible.",
+    "de": "Horizon für Minecraft {1} fehlt. Kompatible Rust-Instanz wählen.",
+    "fr": "Horizon pour Minecraft {1} absent. Sélectionnez une instance Rust compatible.",
+    "nl": "Horizon voor Minecraft {1} ontbreekt. Kies een compatibele Rust-instantie.",
+    "kk": "Minecraft {1} үшін Horizon жоқ. Үйлесімді Rust жинағын таңдаңыз.",
+    "uk": "Немає Horizon для Minecraft {1}. Виберіть сумісну збірку Rust."
+  }
+];

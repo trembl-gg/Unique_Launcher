@@ -22,6 +22,12 @@ for(const {en} of ctx.window.translationPatterns){
   for(const text of Object.values(row))assert.deepEqual(tokens(text),tokens(en),en);
 }
 console.log('Dynamic templates:',ctx.window.translationPatterns.length);
+for(const row of [...ctx.window.backendLabels,...ctx.window.backendPatterns]){
+  for(const lang of ['ru','en','es',...langs]){
+    assert(row[lang]?.trim());
+    assert.deepEqual(tokens(row[lang]),tokens(row.en));
+  }
+}
 let lang='en';
 const translator=new Localizer(base,()=>lang);
 const target={};
