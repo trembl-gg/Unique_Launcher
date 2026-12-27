@@ -1808,11 +1808,17 @@ function localOwner(payload) {
 }
 async function importExistingMinecraftBuild(payload) {
   const owner=localOwner(payload);
-  const profile=profileTools.discover(payload.sourcePath)[payload.index];
-  if (!profile?.supported || profile.name!==payload.name || profile.version!==payload.version || profile.loader!==payload.loader ||
+  let profile;
+  if(payload.diagnostic===true){
+    const item=findBuildInstance(owner,payload.instanceId);
+    if(!item||item.id!==payload.instanceId||item.engine==='horizon'||typeof payload.disabledMod!=='string')throw Error('Invalid diagnostic source');
+    profile={name:item.name.slice(0,55)+' (Test)',root:instancePaths.root(owner,item.id),version:item.minecraftVersion,
+      loader:item.loader,loaderVersion:item.loaderVersion,supported:true};
+  }else profile=profileTools.discover(payload.sourcePath)[payload.index];
+  if (!profile?.supported || (payload.diagnostic!==true && (profile.name!==payload.name || profile.version!==payload.version || profile.loader!==payload.loader)) ||
     activeLaunches.size || activeWriters>1) throw Error('Import unavailable. Check the selected instance.');
   beginImportedInstance();
-  const copied=await profileTools.copyProfile(profile,getGameRoot(),payload.worlds===true,payload.options===true);
+  const copied=await profileTools.copyProfile(profile,getGameRoot(),payload.diagnostic!==true&&payload.worlds===true,payload.options===true,payload.diagnostic===true?payload.disabledMod:null);
   const names=new Set(getBuildInstances(owner).map(item=>item.name));
   let name=profile.name, suffix=2;
   while (names.has(name)) name=profile.name.slice(0,60)+' ('+(suffix++)+')';
@@ -3966,7 +3972,11 @@ registerHandler('instance-crash-history',(_,payload={})=>{
   const owner=localOwner(payload);
   const item=findBuildInstance(owner,payload.instanceId);
   if(!item||item.id!==payload.instanceId)return {success:false};
-  return {success:true,entries:crashHistory(store,owner,item.id)};
+  let mods=[];
+  if(item.engine!=='horizon'&&!activeLaunches.size){
+    try{mods=profileTools.diagnosticMods(instancePaths.root(owner,item.id));}catch{}
+  }
+  return {success:true,entries:crashHistory(store,owner,item.id),mods};
 });
 
 registerHandler('profile-compare', async (_,payload={})=>{

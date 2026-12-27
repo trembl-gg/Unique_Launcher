@@ -5209,8 +5209,23 @@ instanceList?.addEventListener('click', async (event) => {
     if(user!==activeUser)return;
     const format=new Intl.DateTimeFormat(document.documentElement.lang,{dateStyle:'medium',timeStyle:'short'});
     const rows=(result?.entries||[]).map(entry=>infoRow(format.format(entry.date)+' · '+entry.signature));
-    return showActionDialog({title:messageForUI('crashes'),notice:true,confirmText:'OK',rows,
-      message:result?.success?messageForUI(rows.length?'recent':'noCrashes'):uiText('Сборка недоступна','Instance unavailable','Instancia no disponible')});
+    const picker=document.createElement('select');
+    picker.id='test-mod';
+    for(const name of result?.mods||[])picker.add(new Option(name,name));
+    const hasHistory=rows.length>0;
+    if(picker.length)rows.push(choiceRow(uiText('Отключить только в тестовой копии','Disable only in a test copy','Desactivar solo en una copia de prueba'),picker));
+    const confirmed=await showActionDialog({title:messageForUI('crashes'),notice:!picker.length,confirmText:picker.length?uiText('Создать копию','Create copy','Crear copia'):'OK',rows,
+      message:result?.success?messageForUI(hasHistory?'recent':'noCrashes'):uiText('Сборка недоступна','Instance unavailable','Instancia no disponible')});
+    if(!confirmed||!picker.length||launchActive||activeUser!==user)return;
+    if(!await showActionDialog({title:picker.value,confirmText:uiText('Продолжить','Continue','Continuar'),
+      message:uiText('Копия станет активной. Миры и конфигурации модов не копируются. Исходная сборка сохранится.','The copy will become active. Worlds and mod configurations are excluded. The original remains intact.','La copia se activará sin mundos ni configuraciones de mods. Se conserva el original.')}))return;
+    if(launchActive||activeUser!==user)return;
+    const copy=await window.api.importExistingBuildInstance({...instancePayload(user,id),diagnostic:true,disabledMod:picker.value,options:true});
+    if(activeUser!==user)return;
+    if(!copy.success){buildLibraryStatus.textContent=copy.error;return;}
+    currentSettings=copy.settings;buildInstances=copy.instances;
+    applySettingsToUi();renderActiveInstanceSelect();renderInstanceList();renderInstanceRail();
+    return;
   }
   const shareButton=event.target.closest('.instance-share');
   if(shareButton)return configureShared(shareButton.dataset.instanceId);
