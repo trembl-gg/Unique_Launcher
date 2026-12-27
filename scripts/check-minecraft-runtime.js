@@ -8,7 +8,7 @@ const { Client, Authenticator } = require('minecraft-launcher-core');
 const { createClient, loggingOptions, prepareAssetIndex, verifyAssets } = require('../lib/minecraft-runtime');
 const advice = require('../renderer/version-advice');
 
-async function argumentsFor(root, id, custom) {
+async function argumentsFor(root, id, custom, quickPlay) {
   const metadata = { id, mainClass: 'Vanilla', libraries: [], arguments: {
     game: ['--username', '${auth_player_name}', '--assetIndex', '${assets_index_name}', '--userType', '${user_type}',
       '--version', '${version_name}', '--gameDir', '${game_directory}', '--uuid', '${auth_uuid}']
@@ -30,7 +30,7 @@ async function argumentsFor(root, id, custom) {
   client.startMinecraft = args => args;
   const auth = await Authenticator.getAuth('Guest');
   const args = await client.launch({
-    root, version: { number: id, type: 'release', custom },
+    quickPlay, root, version: { number: id, type: 'release', custom },
     memory: { min: 1024, max: 10240 }, authorization: auth,
     overrides: { versionJson, classes: [], assetIndex: '34', ...loggingOptions(metadata, []) },
     customLaunchArgs: ['--width', '900']
@@ -40,6 +40,9 @@ async function argumentsFor(root, id, custom) {
   assert(args.includes('-Xmx10240M') && args.includes('-Xms1024M'));
   assert.equal(args[args.indexOf('--assetIndex') + 1], '34');
   assert.equal(args[args.indexOf('--username') + 1], 'Guest');
+  assert.equal(args[args.indexOf('--width')+1],'900');
+  if(quickPlay)return args;
+  assert(!args.includes('--quickPlayMultiplayer')&&!args.includes('--server'));
   assert.deepEqual(args.slice(-2), ['--width', '900']);
   return args.filter(arg => arg.startsWith('-Dlog4j'));
 }
@@ -47,6 +50,37 @@ async function argumentsFor(root, id, custom) {
 (async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'unique runtime '));
   try {
+    const favorite=require('../lib/favorite-server');
+    const net=require('node:net');
+    const server=net.createServer(socket=>socket.end('fixture'));
+    await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
+    const address=server.address();
+    async function dial(host,port){
+      assert.equal(host,'127.0.0.1');
+      assert.equal(Number(port),address.port);
+      return new Promise((resolve,reject)=>{
+        const socket=net.connect({host,port},()=>{socket.end();resolve();});
+        socket.setTimeout(2000,()=>socket.destroy(Error('timeout')));
+        socket.once('error',reject);
+      });
+    }
+    try{
+      for(const minecraftVersion of ['1.19.4','1.20.1']){
+        const instance={id:'local',minecraftVersion};
+        const saved=favorite.normalize(instance,{name:'QA',host:address.address,port:address.port});
+        const quick=favorite.quick(instance,saved,{...saved,id:instance.id},[]);
+        const command=await argumentsFor(root,minecraftVersion,'fabric-local-'+minecraftVersion,quick);
+        if(quick.type==='legacy'){
+          assert(command.includes('--server')&&command.includes('--port'));
+          await dial(command[command.indexOf('--server')+1],command[command.indexOf('--port')+1]);
+        }else{
+          assert(command.includes('--quickPlayMultiplayer'));
+          await dial(...command[command.indexOf('--quickPlayMultiplayer')+1].split(':'));
+        }
+      }
+    }finally{await new Promise(resolve=>server.close(resolve));}
+    await assert.rejects(dial(address.address,address.port),{code:'ECONNREFUSED'});
+    console.log('PASS loopback fixture receives legacy and Quick Play destinations from MCLC, offline refusal');
     const { loggingRisk } = require('../lib/minecraft-runtime');
     const source = version => ({ libraries: [{ name: 'org.apache.logging.log4j:log4j-core:' + version }] });
     for (const version of ['2.0-beta9','2.3','2.8.1','2.12.1','2.14.1']) assert.equal(loggingRisk(source(version)).cve, 'CVE-2021-44228');
