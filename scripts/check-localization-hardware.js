@@ -6,6 +6,8 @@ const { SettingsService } = require('../lib/settings-service');
 const ctx = { window: {}, MutationObserver: class { observe() {} disconnect() {} } };
 vm.createContext(ctx);
 for (const file of ['localizer.js', 'translations.js']) vm.runInContext(fs.readFileSync(`renderer/${file}`, 'utf8'), ctx);
+const horizonHint=Object.keys(ctx.window.extraTranslations).find(key=>ctx.window.extraTranslations[key].en?.includes('Neither is included in the launcher installer'));
+assert(horizonHint&&fs.readFileSync('renderer/index.html','utf8').includes(horizonHint));
 let language = 'en';
 const translator = new ctx.window.Localizer(ctx.window.extraTranslations, () => language);
 const node = {};
