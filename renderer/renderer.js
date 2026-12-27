@@ -1230,6 +1230,7 @@ function renderInstanceList() {
           ${instance.source === 'modrinth' && instance.modrinthProjectId ? '<button type="button" class="tiny-button pack-versions" data-instance-id="'+escapeHtml(instance.id)+'">'+packLabel(instance.id)+'</button>' : ''}
           ${buildInstances.length>1?'<button type="button" class="tiny-button instance-compare" data-instance-id="'+escapeHtml(instance.id)+'">'+uiText('Сравнить','Compare','Comparar')+'</button>':''}
           ${instance.engine!=='horizon'?'<button type="button" class="tiny-button instance-share" data-instance-id="'+escapeHtml(instance.id)+'">'+uiText('Общие настройки Minecraft','Shared Minecraft settings','Ajustes compartidos de Minecraft')+'</button>':''}
+          ${instance.engine!=='horizon'?'<button type="button" class="tiny-button instance-favorite" data-instance-id="'+escapeHtml(instance.id)+'">'+uiText('Сервер','Server','Servidor')+'</button>':''}
           <button class="tiny-button instance-favorite" type="button" data-instance-id="${escapeHtml(instance.id)}" aria-pressed="${Boolean(instance.favorite)}">${instance.favorite ? '★ В избранном' : '☆ В избранное'}</button>
           <button class="tiny-button instance-content" type="button" data-instance-id="${escapeHtml(instance.id)}" data-content="mods">Моды</button>
           <button class="tiny-button instance-content" type="button" data-instance-id="${escapeHtml(instance.id)}" data-content="resourcepack">Текстуры</button>
@@ -1449,6 +1450,35 @@ function choiceRow(label, input) {
   wrap.append(input,' '+label);
   row.append(wrap);
   return row;
+}
+async function configureServer(id) {
+  const user=activeUser,target=buildInstances.find(i=>i.id===id);
+  if(!target||!user||launchActive)return;
+  const request=extra=>window.api.favoriteServer({...instancePayload(user,id),...extra});
+  const {success,server}=await request({});
+  if(user!==activeUser)return;
+  const title=target.name+' · '+uiText('Сервер','Server','Servidor');
+  if(!success)return showActionDialog({title,message:uiText('Доступно для Java 1.16–1.21.','Available for Java 1.16–1.21.','Disponible en Java 1.16–1.21.')});
+  const action=document.createElement('select');
+  if(server)action.add(new Option(uiText('Играть на сервере','Play on server','Jugar en servidor'),'play'));
+  action.add(new Option(uiText('Сохранить','Save','Guardar'),'save'));
+  if(server)action.add(new Option(uiText('Удалить','Remove','Eliminar'),'remove'));
+  const rows=[choiceRow(uiText('Действие','Action','Acción'),action)],fields={};
+  for(const [key,label] of Object.entries({name:uiText('Название','Name','Nombre'),host:uiText('Адрес','Address','Dirección'),port:uiText('Порт','Port','Puerto')})){
+    const input=fields[key]=document.createElement('input');
+    input.value=server?.[key]??(key==='port'?'25565':'');
+    input.oninput=()=>{action.value='save';};
+    rows.push(choiceRow(label,input));
+  }
+  if(!await showActionDialog({title,rows,message:uiText('Подключение выполняет Minecraft при запуске.','Minecraft connects when launched.','Minecraft se conecta al iniciarse.')})||activeUser!==user||launchActive)return;
+  if(action.value==='play'){
+    if(['name','host','port'].some(k=>String(server[k])!==fields[k].value))return configureServer(id);
+    await selectBuildInstance(id);
+    if(user===activeUser&&!launchActive&&getActiveBuildInstance()?.id===id)await launchMinecraft({id,host:server.host,port:server.port});
+    return;
+  }
+  const result=await request({action:action.value,name:fields.name.value,host:fields.host.value,port:fields.port.value});
+  if(!result.success&&user===activeUser)return showActionDialog({title,message:uiText('Проверьте название, адрес и порт.','Check name, address and port.','Comprueba nombre, dirección y puerto.')});
 }
 async function configureShared(id) {
   const user=activeUser, target=buildInstances.find(i=>i.id===id);
@@ -4561,7 +4591,10 @@ function refreshCreatorAdvice() {
 }
 fields.instanceVersion.addEventListener('change', refreshCreatorAdvice);
 
-async function launchMinecraft() {
+async function launchMinecraft(input=null) {
+  const quick=input?.host&&input.id?input:null;
+  const launchUser=activeUser;
+  if(quick&&(launchActive||getActiveBuildInstance()?.id!==quick.id))return;
   if (!activeUser) return;
 
   if (launchActive) {
@@ -4612,7 +4645,8 @@ async function launchMinecraft() {
   let result;
   launchRequestPending = true;
   try {
-    result = await window.api.launchMinecraft({ user: activeUser, memory: currentSettings.memory, settings: currentSettings });
+    if(quick&&(launchUser!==activeUser||getActiveBuildInstance()?.id!==quick.id)){setLaunchActive(false);return;}
+    result = await window.api.launchMinecraft({ quick, user: activeUser, memory: currentSettings.memory, settings: currentSettings });
   } catch (error) {
     launchStatus.textContent = error.message;
     appendLog(error.message);
@@ -5061,6 +5095,8 @@ document.getElementById('pack-import-url-button').addEventListener('click', asyn
 });
 instanceList?.addEventListener('click', async (event) => {
   const compareButton=event.target.closest('.instance-compare');
+  const favoriteButton=event.target.closest('.instance-favorite');
+  if(favoriteButton)return configureServer(favoriteButton.dataset.instanceId);
   const shareButton=event.target.closest('.instance-share');
   if(shareButton)return configureShared(shareButton.dataset.instanceId);
   if(compareButton)return compareInstance(compareButton.dataset.instanceId);

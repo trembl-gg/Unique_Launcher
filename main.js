@@ -3924,6 +3924,20 @@ registerHandler('profile-discover', (_,payload={})=>{
     return {success:true,profiles:profileTools.discover(payload.sourcePath).map(({root,...info})=>info)};
   } catch {return {success:false};}
 });
+const favorites=require('./lib/favorite-server');
+const favoriteKey=(owner,id)=>'favorite-'+packKey(owner,id);
+ipcMain.handle('build-instance-favorite',(_,payload={})=>{
+  try {
+    const owner=localOwner(payload), id=payload.instanceId;
+    const item=findBuildInstance(owner,id);
+    if(!item||item.id!==id||activeLaunches.size||activeWriters>1) throw Error('Unavailable');
+    favorites.client(item);
+    const key=favoriteKey(owner,id);
+    if(payload.action==='save')store.set(key,favorites.normalize(item,payload));
+    if(payload.action==='remove')store.delete(key);
+    return {success:true,server:store.get(key)||null};
+  } catch{return {success:false};}
+});
 const sharedOptions = require('./lib/shared-options');
 const sharedKey=(owner,id)=>'shared-'+packKey(owner,id);
 ipcMain.handle('build-instance-shared', (_,payload={})=>{
@@ -5217,6 +5231,8 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
     ensureDir(root);
     launchState.setStage('version-and-instance');
     const customLaunch = instanceLaunchOptions(selectedInstance);
+    if(payload.quick && instanceContext.getStore()?.instanceId!==selectedInstance.id) throw Error('Profile changed');
+    const quickPlay=payload.quick?favorites.quick(selectedInstance,store.get(favoriteKey(nickname,selectedInstance.id)),payload.quick,customLaunch.game):null;
     const versionProfile = await getVersionProfile(settings.minecraftVersion || '1.20.1');
     launchState.checkpoint();
     if (versionProfile.id && versionProfile.id !== settings.minecraftVersion) {
@@ -5335,6 +5351,7 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
         versionJson: path.join(root, 'versions', versionMetadata.id, versionMetadata.id + '.json'),
         ...loggingOptions({ ...versionMetadata, libraries: sources.flatMap(source => source?.libraries || []) }, [...(loader?.jvmArgs || []), ...customLaunch.jvm])
       },
+      ...(quickPlay?{quickPlay}:{}),
       customLaunchArgs: customLaunch.game,
       root,
       os: getOsName(),

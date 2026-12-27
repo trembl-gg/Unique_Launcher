@@ -1,0 +1,14 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {quick,normalize}=require('../lib/favorite-server');
+const Handler=require('minecraft-launcher-core/components/handler');
+const item={id:'demo',minecraftVersion:'1.20.1'};
+const saved=normalize(item,{name:'Demo',host:'example.org',port:'25565'});
+const request={...saved,id:item.id};
+const format=i=>Handler.prototype.formatQuickPlay.call({options:{quickPlay:quick(i,saved,request,[])}});
+assert.deepEqual(format(item),['--quickPlayMultiplayer','example.org:25565']);
+assert.deepEqual(format({...item,minecraftVersion:'1.19.4'}),['--server','example.org','--port','25565']);
+for(const extra of [{id:'other'},{engine:'horizon'},{minecraftVersion:'snapshot'}])assert.throws(()=>format({...item,...extra}));
+for(const extra of [{port:0},{port:65536},{host:'--server'},{host:'https://example.org'},{host:'bad host'}])assert.throws(()=>normalize(item,{...saved,...extra}));
+assert.throws(()=>quick(item,saved,request,['--server']));
+console.log('PASS Quick Play and legacy arguments, profile binding and validation');

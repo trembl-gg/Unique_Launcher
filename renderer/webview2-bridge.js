@@ -175,6 +175,7 @@
     discoverProfiles: (payload) => invoke('profile-discover', payload),
     compareProfiles: (payload) => invoke('profile-compare', payload),
     sharedOptions: (payload) => invoke('build-instance-shared', payload),
+    favoriteServer: (payload) => invoke('build-instance-favorite', payload),
     packVersions: (payload) => invoke('pack-versions', payload),
     packApply: (payload) => invoke('pack-apply', payload),
     checkModrinthUpdates: (payload) => invoke('modrinth-check-updates', payload),
