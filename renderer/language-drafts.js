@@ -3266,3 +3266,185 @@ window.backendPatterns = [
     "uk": "Немає Horizon для Minecraft {1}. Виберіть сумісну збірку Rust."
   }
 ];
+window.interfaceLabels = [
+  {
+    "ru": "Свернуть",
+    "en": "Minimize",
+    "es": "Minimizar",
+    "de": "Minimieren",
+    "fr": "Réduire",
+    "nl": "Minimaliseren",
+    "kk": "Кішірейту",
+    "uk": "Згорнути"
+  },
+  {
+    "ru": "Развернуть",
+    "en": "Maximize",
+    "es": "Maximizar",
+    "de": "Maximieren",
+    "fr": "Agrandir",
+    "nl": "Maximaliseren",
+    "kk": "Үлкейту",
+    "uk": "Розгорнути"
+  },
+  {
+    "ru": "Навигация",
+    "en": "Navigation",
+    "es": "Navegación",
+    "de": "Navigation",
+    "fr": "Navigation",
+    "nl": "Navigatie",
+    "kk": "Навигация",
+    "uk": "Навігація"
+  },
+  {
+    "ru": "Состояние лаунчера",
+    "en": "Launcher status",
+    "es": "Estado del lanzador",
+    "de": "Launcher-Status",
+    "fr": "État du lanceur",
+    "nl": "Launcherstatus",
+    "kk": "Лаунчер күйі",
+    "uk": "Стан лаунчера"
+  },
+  {
+    "ru": "Проверить API",
+    "en": "Check API",
+    "es": "Verificar API",
+    "de": "API prüfen",
+    "fr": "Vérifier l’API",
+    "nl": "API controleren",
+    "kk": "API тексеру",
+    "uk": "Перевірити API"
+  },
+  {
+    "ru": "Пересканировать Java",
+    "en": "Rescan Java",
+    "es": "Volver a buscar Java",
+    "de": "Java erneut suchen",
+    "fr": "Rechercher Java à nouveau",
+    "nl": "Java opnieuw zoeken",
+    "kk": "Java қайта іздеу",
+    "uk": "Повторно знайти Java"
+  },
+  {
+    "ru": "Выберите сборку",
+    "en": "Choose an instance",
+    "es": "Elige una instancia",
+    "de": "Instanz auswählen",
+    "fr": "Choisir une instance",
+    "nl": "Instantie kiezen",
+    "kk": "Жинақты таңдаңыз",
+    "uk": "Виберіть збірку"
+  },
+  {
+    "ru": "Выбор аккаунта",
+    "en": "Account selection",
+    "es": "Selección de cuenta",
+    "de": "Kontoauswahl",
+    "fr": "Choix du compte",
+    "nl": "Accountkeuze",
+    "kk": "Аккаунт таңдау",
+    "uk": "Вибір облікового запису"
+  },
+  {
+    "ru": "Повернуть влево",
+    "en": "Rotate left",
+    "es": "Girar a la izquierda",
+    "de": "Nach links drehen",
+    "fr": "Tourner à gauche",
+    "nl": "Linksom draaien",
+    "kk": "Солға бұру",
+    "uk": "Повернути ліворуч"
+  },
+  {
+    "ru": "Сбросить вид",
+    "en": "Reset view",
+    "es": "Restablecer vista",
+    "de": "Ansicht zurücksetzen",
+    "fr": "Réinitialiser la vue",
+    "nl": "Weergave herstellen",
+    "kk": "Көріністі қалпына келтіру",
+    "uk": "Скинути вигляд"
+  },
+  {
+    "ru": "Повернуть вправо",
+    "en": "Rotate right",
+    "es": "Girar a la derecha",
+    "de": "Nach rechts drehen",
+    "fr": "Tourner à droite",
+    "nl": "Rechtsom draaien",
+    "kk": "Оңға бұру",
+    "uk": "Повернути праворуч"
+  },
+  {
+    "ru": "Отдалить",
+    "en": "Zoom out",
+    "es": "Alejar",
+    "de": "Verkleinern",
+    "fr": "Zoom arrière",
+    "nl": "Uitzoomen",
+    "kk": "Алыстату",
+    "uk": "Віддалити"
+  },
+  {
+    "ru": "Приблизить",
+    "en": "Zoom in",
+    "es": "Acercar",
+    "de": "Vergrößern",
+    "fr": "Zoom avant",
+    "nl": "Inzoomen",
+    "kk": "Жақындату",
+    "uk": "Наблизити"
+  },
+  {
+    "ru": "Поиск по серверу, сборке или версии",
+    "en": "Search by server, instance or version",
+    "es": "Buscar por servidor, instancia o versión",
+    "de": "Nach Server, Instanz oder Version suchen",
+    "fr": "Rechercher par serveur, instance ou version",
+    "nl": "Zoeken op server, instantie of versie",
+    "kk": "Сервер, жинақ не нұсқа бойынша іздеу",
+    "uk": "Пошук за сервером, збіркою або версією"
+  },
+  {
+    "ru": "Проверить обновления",
+    "en": "Check for updates",
+    "es": "Buscar actualizaciones",
+    "de": "Nach Updates suchen",
+    "fr": "Rechercher des mises à jour",
+    "nl": "Op updates controleren",
+    "kk": "Жаңартуларды тексеру",
+    "uk": "Перевірити оновлення"
+  },
+  {
+    "ru": "Громкость системного звука",
+    "en": "System volume",
+    "es": "Volumen del sistema",
+    "de": "Systemlautstärke",
+    "fr": "Volume système",
+    "nl": "Systeemvolume",
+    "kk": "Жүйе дыбысының деңгейі",
+    "uk": "Гучність системи"
+  },
+  {
+    "ru": "Общие настройки Minecraft",
+    "en": "Shared Minecraft settings",
+    "es": "Ajustes compartidos de Minecraft",
+    "de": "Gemeinsame Minecraft-Einstellungen",
+    "fr": "Paramètres Minecraft partagés",
+    "nl": "Gedeelde Minecraft-instellingen",
+    "kk": "Minecraft ортақ баптаулары",
+    "uk": "Спільні налаштування Minecraft"
+  },
+  {
+    "ru": "Скрывает окно лаунчера от поддерживаемых способов захвата Windows 10 2004+ / Windows 11. Не гарантирует скрытие во всех программах. Проверьте предпросмотр перед трансляцией. Minecraft и внешние окна не скрываются.",
+    "en": "Excludes the launcher from supported Windows 10 2004+ / Windows 11 capture methods. Not guaranteed in every recorder. Check your preview before streaming. Minecraft and external windows are not hidden.",
+    "es": "Oculta el launcher en los métodos de captura compatibles de Windows 10 2004+ / Windows 11. No se garantiza en todos los grabadores. Comprueba la vista previa. Minecraft y las ventanas externas no se ocultan.",
+    "de": "Blendet den Launcher bei unterstützten Aufnahmen ab Windows 10 2004 und Windows 11 aus. Nicht in allen Anwendungen garantiert. Vor dem Stream Vorschau prüfen. Minecraft und andere Fenster bleiben sichtbar.",
+    "fr": "Masque le lanceur lors des captures compatibles sous Windows 10 2004+ et Windows 11. Non garanti dans toutes les applications. Vérifiez l’aperçu avant diffusion. Minecraft et les autres fenêtres restent visibles.",
+    "nl": "Verbergt de launcher bij ondersteunde opnamen op Windows 10 2004+ en Windows 11. Niet gegarandeerd in alle apps. Controleer het voorbeeld voor je stream. Minecraft en andere vensters blijven zichtbaar.",
+    "kk": "Windows 10 2004+ және Windows 11 қолдайтын түсіру кезінде лаунчерді жасырады. Барлық қолданбаға кепілдік жоқ. Эфир алдында алдын ала қарап шығыңыз. Minecraft пен басқа терезелер көрінеді.",
+    "uk": "Приховує лаунчер під час підтримуваного захоплення у Windows 10 2004+ і Windows 11. Не гарантовано в усіх програмах. Перевірте перегляд перед трансляцією. Minecraft та інші вікна залишаються видимими."
+  }
+];

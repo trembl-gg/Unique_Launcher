@@ -957,7 +957,7 @@ const navigationLabels={
 };
 for(const [key,row] of Object.entries(window.languageDrafts))Object.assign(window.extraTranslations[key],row);
 for(const pattern of window.translationPatterns)Object.assign(pattern,window.patternDrafts[pattern.en]);
-for(const row of window.backendLabels)window.extraTranslations[row.ru]=row;
+for(const row of [...window.backendLabels,...window.interfaceLabels])window.extraTranslations[row.ru]=row;
 for(const row of window.backendPatterns){
   const escaped=row.ru.split('{1}').map(part=>part.replaceAll('.','\\.'));
   window.translationPatterns.push({...row,match:new RegExp('^'+escaped.join('(.+)')+'$')});
@@ -974,11 +974,7 @@ function applyLanguage(language) {
   const copy = languageStrings[language] || languageStrings.ru;
   document.documentElement.lang = language || 'ru';
   translateStaticLabels(language || 'ru');
-  const streamerHints = {
-    ru: 'Скрывает окно лаунчера от поддерживаемых способов захвата Windows 10 2004+ / Windows 11. Не гарантирует скрытие во всех программах. Проверьте предпросмотр перед трансляцией. Minecraft и внешние окна не скрываются.',
-    en: 'Excludes the launcher from supported Windows 10 2004+ / Windows 11 capture methods. Not guaranteed in every recorder. Check your preview before streaming. Minecraft and external windows are not hidden.',
-    es: 'Oculta el launcher en los métodos de captura compatibles de Windows 10 2004+ / Windows 11. No se garantiza en todos los grabadores. Comprueba la vista previa. Minecraft y las ventanas externas no se ocultan.'
-  };
+  const streamerHints = window.interfaceLabels.find(row=>row.ru.startsWith('Скрывает окно лаунчера'));
   document.getElementById('streamer-hint').textContent = streamerHints[language] || streamerHints.en;
   renderSystemMemory();
   try { localStorage.setItem('unique-language', language); } catch { }
