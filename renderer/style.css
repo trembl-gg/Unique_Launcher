@@ -710,3 +710,8 @@ body[data-season="halloween"] .titlebar-icon-wrap::after { content: "🎃"; posi
 #shared-manager { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
 #sync-source { min-width: 0; max-width: 100%; }
 #build-check-results li:has([data-sync-target]) label { min-width: 0; overflow-wrap: anywhere; }
+
+.sync-exceptions { min-width: 0; width: 100%; overflow-wrap: anywhere; }
+.sync-exceptions summary { cursor: pointer; }
+.sync-exceptions fieldset { min-width: 0; border: 0; padding: 8px; }
+.sync-exceptions label { display: block; margin-block: 5px; }

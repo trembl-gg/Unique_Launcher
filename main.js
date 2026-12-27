@@ -3957,14 +3957,14 @@ ipcMain.handle('build-instance-shared', (_,payload={})=>{
     if(payload.action==='save'){
       const source=findBuildInstance(owner,payload.source);
       if(!source || source.id!==payload.source || root===gameStorage.root) throw Error('Invalid source');
-      const plan=sharedOptions.template(source,target,instancePaths.root(owner,source.id),root,payload.groups);
+      const plan=sharedOptions.template(source,target,instancePaths.root(owner,source.id),root,payload.groups,payload.exclude??current?.exclude);
       store.set(key,plan);
     } else if(payload.action==='restore'||payload.action==='disable'){
       if(payload.action==='restore' && current) sharedOptions.apply(current,target,root,true);
       store.delete(key);
     }
     const plan=store.get(key);
-    return {success:true,source:plan?.source,groups:plan?.groups||[]};
+    return {success:true,source:plan?.source,groups:plan?.groups||[],exclude:plan?.exclude||[],categories:profileTools.categories};
   } catch {return {success:false};}
 });
 

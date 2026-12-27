@@ -1605,8 +1605,29 @@ async function configureShared(id) {
     const input=fields[key]=document.createElement('input');
     input.type='checkbox';input.checked=state.groups.includes(key);rows.push(choiceRow(label,input));
   }
+  const exceptions=infoRow(''),details=document.createElement('details'),summary=document.createElement('summary');
+  summary.textContent=messageForUI('keepLocal');
+  details.append(summary);
+  for(const [group,keys] of Object.entries(state.categories)){
+    const section=document.createElement('fieldset');
+    const legend=document.createElement('legend');
+    legend.textContent=syncLabels()[group];
+    section.append(legend);
+    for(const key of keys){
+      const label=document.createElement('label'),input=document.createElement('input');
+      input.type='checkbox';input.value=key;input.checked=state.exclude.includes(key);
+      label.append(input,' '+key);section.append(label);
+    }
+    section.hidden=!fields[group].checked;
+    fields[group].onchange=()=>{section.hidden=!fields[group].checked;};
+    details.append(section);
+  }
+  details.className='sync-exceptions';
+  exceptions.append(details);rows.push(exceptions);
+  action.onchange=()=>{exceptions.hidden=action.value!=='save';};
+  action.onchange();
   if(!await showActionDialog({title,rows,confirmText:messageForUI('confirm'),message:messageForUI('restoreWarning')})||user!==activeUser)return;
-  const result=await request({action:action.value,source:select.value,groups:Object.keys(fields).filter(k=>fields[k].checked)});
+  const result=await request({action:action.value,source:select.value,exclude:Array.from(details.querySelectorAll('input:checked'),box=>box.value),groups:Object.keys(fields).filter(k=>fields[k].checked)});
   if(activeUser===user&&!result.success)return error();
 }
 async function compareInstance(id) {

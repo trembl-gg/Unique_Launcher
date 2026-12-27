@@ -9,6 +9,11 @@ try {
   fs.writeFileSync(path.join(from,'options.txt'),'lang:fr_fr\ngamma:0.5\nresourcePacks:[]\n');
   fs.writeFileSync(file,'lang:en_us\nresourcePacks:["local"]\n');
   const item={minecraftVersion:'1.20.1',loader:'fabric',id:'src'};
+  const scoped=template(item,item,from,to,['language','graphics'],['lang','servers','unknown']);
+  assert.deepEqual(scoped.exclude,['lang']);
+  apply(scoped,item,to);
+  assert.match(fs.readFileSync(file,'utf8'),/^lang:en_us/m);
+  apply(scoped,item,to,true);
   const plan=template(item,item,from,to,['language','graphics']);
   const read=()=>fs.readFileSync(file,'utf8');
   for(const mismatch of [{engine:'horizon'},{minecraftVersion:'1.21'},{loader:'forge'}])

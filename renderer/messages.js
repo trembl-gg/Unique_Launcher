@@ -3,6 +3,7 @@
   // Keep this order aligned with each message row.
   const languages=['ru','en','es','de','fr','nl','kk','uk'];
   const catalog={
+    keepLocal:['Оставить настройки этой сборки','Keep instance values','Conservar valores locales','Instanzwerte behalten','Conserver les valeurs locales','Instantiewaarden behouden','Жинақ мәндерін сақтау','Зберегти значення збірки'],
     channelUrl:["Укажите ссылку на канал YouTube или Twitch.","Enter a YouTube or Twitch channel URL.","Introduce la URL del canal de YouTube o Twitch.","YouTube- oder Twitch-Kanal-URL eingeben.","Saisissez l’URL d’une chaîne YouTube ou Twitch.","Voer een YouTube- of Twitch-kanaal-URL in.","YouTube не Twitch арнасының сілтемесін енгізіңіз.","Введіть посилання на канал YouTube або Twitch."],
     saving:["Сохранение…","Saving…","Guardando…","Speichern…","Enregistrement…","Opslaan…","Сақталуда…","Збереження…"],
     saveError:["Ошибка сохранения","Save failed","Error al guardar","Speichern fehlgeschlagen","Échec de l’enregistrement","Opslaan mislukt","Сақтау қатесі","Не вдалося зберегти"],
