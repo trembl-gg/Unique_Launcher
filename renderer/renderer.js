@@ -2636,6 +2636,14 @@ function getAppearanceFromFields() {
 
 const appearanceAccents = { violet: '#b9a3e3', cyan: '#8bcfd3', emerald: '#80ce86', rose: '#e5a6b2' };
 
+function applySidebar(collapsed) {
+  document.body.classList.toggle('sidebar-collapsed', collapsed);
+  const sidebarToggle = document.getElementById('sidebar-toggle');
+  sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
+  const sidebarLabel = localizer.value(collapsed ? 'Развернуть меню' : 'Свернуть меню', {}, 'text');
+  sidebarToggle.setAttribute('aria-label', sidebarLabel); sidebarToggle.title = sidebarLabel;
+}
+
 function applyAppearance(appearanceOverride = null) {
   const appearance = appearanceOverride || currentSettings?.appearance || {};
   const theme = ['cosmic', 'light', 'deep', 'contrast', 'oled'].includes(appearance.theme) ? appearance.theme : 'cosmic';
@@ -2662,11 +2670,7 @@ function applyAppearance(appearanceOverride = null) {
   const transparency = Math.max(0, Math.min(70, Number(appearance.transparency) || 0));
   document.body.style.setProperty('--surface-opacity', String(1 - transparency / 100));
   document.getElementById('interface-transparency-value').textContent = `${transparency}%`;
-  document.body.classList.toggle('sidebar-collapsed', appearance.sidebarCollapsed === true);
-  const sidebarToggle = document.getElementById('sidebar-toggle');
-  sidebarToggle.setAttribute('aria-expanded', String(appearance.sidebarCollapsed !== true));
-  const sidebarLabel = localizer.value(appearance.sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню', {}, 'text');
-  sidebarToggle.setAttribute('aria-label', sidebarLabel); sidebarToggle.title = sidebarLabel;
+  applySidebar(appearance.sidebarCollapsed === true);
   for (const property of ['--accent', '--accent-2', '--primary', '--primary-2']) {
     document.body.style.setProperty(property, `#${hex}`);
   }
@@ -5556,9 +5560,8 @@ fields.starBackground?.addEventListener('change', () => saveSettings());
 fields.interfaceTransparency.addEventListener('input', () => applyAppearance(getAppearanceFromFields()));
 fields.interfaceTransparency.addEventListener('change', () => saveSettings());
 document.getElementById('sidebar-toggle').addEventListener('click', async () => {
-  document.body.classList.toggle('sidebar-collapsed');
-  applyAppearance(getAppearanceFromFields());
-  await saveSettings();
+  applySidebar(!document.body.classList.contains('sidebar-collapsed'));
+  await saveSettings({}, false);
 });
 fields.language?.addEventListener('change', async () => {
   applyLanguage(fields.language.value);

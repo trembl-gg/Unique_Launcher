@@ -83,6 +83,43 @@ const assert = require('node:assert/strict');
     await page.locator('#launcher-screen').waitFor({ state: 'visible' });
     page.on('dialog', async dialog => { errors.push(`Unexpected native dialog: ${dialog.message()}`); await dialog.dismiss(); });
     await page.waitForFunction(() => currentSettings && systemInfo);
+    if(process.argv.includes('--packs')){
+      const failures=await page.evaluate(async()=>{
+        for(let i=0;i<25;i++)await new Promise(resolve=>requestAnimationFrame(resolve));
+        const original=structuredClone(currentSettings), failures=[];
+        const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+        const accent=()=>getComputedStyle(document.body).getPropertyValue('--accent').trim();
+        const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+        ctx.fillStyle='#ea327a';ctx.fillRect(0,0,canvas.width,canvas.height);
+        for(const theme of ['oled','deep','light','cosmic']){
+          currentSettings.appearance.theme=theme;
+          currentSettings.appearance.season=theme==='oled'?'winter':'normal';
+          currentSettings.experiments.spotifyTheme=theme!=='cosmic';
+          applySettingsToUi();
+          if(theme==='cosmic'){
+            document.querySelector('[data-personal="economy"]').checked=true;
+            previewDetails();
+          }
+          experiments.updateTrack(theme==='cosmic'?null:{playing:true,coverUrl:canvas.toDataURL()});
+          for(let i=0;i<30&&!experiments.color&&theme!=='cosmic';i++)await frame();
+          if(theme!=='cosmic'&&!experiments.color)throw Error('Fixture did not load');
+          const expected=accent(),season=document.body.dataset.season;
+          if(theme!=='cosmic'&&expected!==experiments.color)throw Error('Unexpected adaptive accent '+expected);
+          if(theme==='cosmic'&&!document.body.classList.contains('economy'))throw Error('Economy disabled');
+          for(let i=0;i<6;i++){
+            document.getElementById('sidebar-toggle').click();
+            const samples=[accent()];
+            for(let n=0;n<(i<2?10:1);n++){await frame();samples.push(accent());}
+            if(document.body.dataset.season!==season||samples.some(x=>x!==expected))failures.push([theme,i,expected,...new Set(samples)]);
+          }
+        }
+        experiments.updateTrack(null);
+        currentSettings=original;applySettingsToUi();await saveSettings();
+        return failures;
+      });
+      console.log('Sidebar palette deviations',failures.slice(0,2));
+      assert.equal(failures.length,0);
+    }
     assert.equal(await page.locator('#space-canvas').evaluate(canvas => canvas.width * canvas.height), 0);
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--accent').trim()), '#80ce86');
     if (process.argv.includes('--packs')) {
