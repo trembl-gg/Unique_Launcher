@@ -143,6 +143,7 @@ const { packageHorizon } = require('./package-horizon');
     child.stdin.on('data', chunk => written.push(chunk.toString()));
     sessions.set('owner', { microsoft: true, nickname: 'Owner' });
     vm.runInNewContext(source.slice(source.indexOf("ipcMain.handle('launch-horizon'"), source.indexOf("ipcMain.handle('launch-minecraft'")), {
+      reportCrash:require('../lib/crash-review').reportCrash, store:new Map(), core:require('../lib/launcher-core.node'),
       installingUpdate:false, ipcMain:{handle:(_,callback)=>{handler=callback;}}, activeLaunches:active, activeSessions:sessions,
       getSettings:()=>({horizonExecutable:executable,horizonResources:temporary, experiments:{rustMinecraft:true}}),
       horizonCatalog:()=>new Map([['26.3',{horizonExecutable:executable,horizonResources:temporary}]]),
