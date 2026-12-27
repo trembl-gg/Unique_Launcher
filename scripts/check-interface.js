@@ -41,6 +41,10 @@ const assert = require('node:assert/strict');
     await page.exposeFunction('nativeInvoke', async text => {
       const message = JSON.parse(text);
       const reply = result => page.evaluate(({ id, result }) => window.__uniqueDispatch({ type: 'invoke-result', id, ok: true, result }), { id: message.id, result });
+      if(process.argv.includes('--packs')&&message.channel==='launch-minecraft'){
+        await page.evaluate(quick=>{window.qaQuick=quick;},message.payload.quick);
+        return reply({success:false,code:'LAUNCH_CANCELLED'});
+      }
       if (message.channel === 'mod-set-enabled' && message.payload?.name?.startsWith('fixture.jar')) {
         const enabled = message.payload.enabled;
         return reply({success:true,mod:{enabled,name:enabled ? 'fixture.jar' : 'fixture.jar.disabled'}});
@@ -133,7 +137,14 @@ const assert = require('node:assert/strict');
       await favorite.click();
       await page.waitForFunction(()=>document.querySelector('#action-dialog select')?.value==='play');
       assert.equal(await page.locator('#action-dialog input').nth(1).inputValue(),'example.org');
-      await page.click('#action-dialog-cancel');
+      const favoriteId=await favorite.getAttribute('data-instance-id');
+      await page.click('#action-dialog-confirm');
+      await page.waitForFunction(()=>window.qaQuick||document.querySelector('#action-dialog[open]'));
+      if(!await page.evaluate(()=>window.qaQuick))await page.click('#action-dialog-confirm');
+      await page.waitForFunction(()=>window.qaQuick&&!launchActive);
+      assert.deepEqual(await page.evaluate(()=>window.qaQuick),{id:favoriteId,host:'example.org',port:25565});
+      console.log('PASS favorite binding through launch button, stopping before network/game');
+      await page.click('#rail-open-library');
       fs.writeFileSync(path.join(folder,'options.txt'),'lang:fr_fr\n');
       const targetId=await page.evaluate(()=>buildInstances.find(i=>i.name==='Compare me').id);
       const shared=page.locator('.instance-share[data-instance-id="'+targetId+'"]');
