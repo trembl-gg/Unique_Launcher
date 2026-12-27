@@ -8,6 +8,18 @@ assert.equal(eventModule(xml,101,now-10,now,'javaw.exe'),'');
 assert.equal(eventModule(xml,100,now+1,now+2,'javaw.exe'),'');
 assert.equal(eventModule(xml,100,now-1,now+2,'other.exe'),'');
 (async()=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const {GameLogs}=require('../lib/game-logs');
+  const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'native-qa-'));
+  try{
+    const logs=new GameLogs({root,directory:path.join(root,'launcher')});
+    const header=name=>'# Problematic frame:\r\n# C ['+name+'.dll+0x100]\n';
+    fs.writeFileSync(path.join(root,'hs_err_pid12.log'),header('actual')+'sensitive-value'.repeat(10000));
+    for(let i=50;i<58;i++)fs.writeFileSync(path.join(root,'hs_err_pid'+i+'.log'),header('wrong'));
+    await logs.collect(1,false,12);
+    assert.equal(analyzeCrash(0xc0000005,logs.nativeFrame).module,'actual.dll');
+    assert(!fs.readFileSync(logs.file,'utf8').includes('sensitive-value'));
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
   const disk=new Map(), data=[];
   const args={code:1,state:{process:{pid:100}},logs:{root:'guest',evidence:'java.lang.OutOfMemoryError: my-secret',collect:async()=>{}},
     store:{get:(k,v)=>disk.get(k)||v,set:(k,v)=>disk.set(k,v)},analyze:analyzeCrash,send:item=>data.push(item)};

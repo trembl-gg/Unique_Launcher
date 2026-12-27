@@ -5702,7 +5702,7 @@ window.api.onGameCrashed?.(data => {
   const label=d?.confidence==='confirmed'?t('Зафиксированная ошибка','Observed error','Error registrado'):t('Возможная причина','Possible cause','Posible causa');
   document.getElementById('crash-details').textContent=[
     advice[d?.kind]?label+' · '+advice[d.kind]:t('Причина неизвестна. Проверьте журнал.','Unknown cause. Review the log.','Causa desconocida. Revisa el registro.'),
-    d?.signature,d?.module,data.repeated?t('Повторный сбой. Проверьте сборку перед запуском.','Repeated crash. Check the instance before retrying.','Fallo repetido. Comprueba la instancia.'):null
+    d?.source,d?.signature,d?.module,data.repeated?t('Повторный сбой. Проверьте сборку перед запуском.','Repeated crash. Check the instance before retrying.','Fallo repetido. Comprueba la instancia.'):null
   ].filter(Boolean).join('\n');
   const check=document.getElementById('crash-check');
   check.hidden=!data.instanceId || data.instanceId!==currentSettings?.activeInstanceId;

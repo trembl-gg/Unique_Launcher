@@ -38,7 +38,7 @@ async function test() {
     fs.writeFileSync(path.join(gameRoot, 'logs', 'latest.log'), 'new log');
     fs.writeFileSync(path.join(gameRoot, 'crash-reports', 'crash-new.txt'), 'Exception: test crash');
     fs.writeFileSync(path.join(gameRoot, 'hs_err_pid123.log'), 'JVM fatal error');
-    await logs.collect(1);
+    await logs.collect(1,false,123);
     const text = fs.readFileSync(logs.file, 'utf8');
     assert.match(text, /test crash/); assert.match(text, /JVM fatal error/);
     assert.doesNotMatch(text, /session-secret|minecraft-secret|=private|hidden|DO NOT COLLECT/);
