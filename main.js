@@ -1653,8 +1653,18 @@ async function installModrinthModpackProject(payload = {}) {
   ensureDir(root);
 
   try {
+    const context = instanceContext.getStore();
+    if (context?.packUpdate) {
+      if (!packs.compatible(context.packUpdate, version) || version.id !== payload.versionId ||
+          !new URL(file.url).pathname.startsWith('/data/'+version.project_id+'/versions/'+version.id+'/')) throw Error('incompatible');
+      packs.validateFile(file.url, file.hashes, file.size);
+    }
     await downloadVerifiedFile(file, tempPackPath);
+    if (!verifyExpectedHashes(tempPackPath,file.hashes)) throw Error('unverified');
     const zip = new AdmZip(tempPackPath);
+    const entries = zip.getEntries();
+    if (entries.length > 20000 || entries.some(e=>e.header.size > 128*1024**2) ||
+        entries.reduce((n,e)=>n+e.header.size,0) > 1024**3) throw Error('unsafe');
     const indexEntry = zip.getEntry('modrinth.index.json');
     if (!indexEntry) {
       throw new Error('modrinth.index.json not found in .mrpack.');
@@ -1689,9 +1699,9 @@ async function installModrinthModpackProject(payload = {}) {
     const installed = [];
     const skipped = [];
 
+    if (files.length > 20000) throw Error('unsafe');
     for (const entry of files) {
       if (entry?.env?.client === 'unsupported') {
-        skipped.push(normalizeMrpackPath(entry.path));
         continue;
       }
       const downloads = Array.isArray(entry.downloads) ? entry.downloads.filter(Boolean) : [];
@@ -1706,18 +1716,34 @@ async function installModrinthModpackProject(payload = {}) {
         continue;
       }
 
+      if (context?.packUpdate) {
+        packs.validateFile(downloads[0],entry.hashes,entry.fileSize);
+        packs.target(root,entry.path);
+      }
       const downloaded = await downloadVerifiedFile({
         url: downloads[0],
         filename: path.basename(target),
         size: entry.fileSize,
         hashes: entry.hashes || {}
       }, target);
+      if (!verifyExpectedHashes(target,entry.hashes)) throw Error('unverified');
       installed.push(downloaded);
     }
 
     const overrides = extractMrpackOverrides(zip, root, minecraftVersion);
+    const source = packs.identity(version);
+    let pack;
+    if (source && !skipped.length && context?.newInstance) {
+      try {
+        pack = { ...source, game:minecraftVersion, loader, files:packs.manifest(root,sha256File) };
+        if (!context.packUpdate) store.set(packKey(context.owner,context.instanceId),pack);
+      } catch (error) {
+        if (context.packUpdate || error.message !== 'unsafe') throw error;
+      }
+    }
 
     return {
+      pack,
       minecraftVersion,
       loader,
       fabricLoaderVersion,
@@ -3649,7 +3675,8 @@ ipcMain.handle = (channel, handler) => registerHandler(channel, (event, payload)
   const owner = payload?.nickname || payload?.user?.nickname || getStoredSession()?.nickname || '';
   const instanceId = payload?.instanceId || getSettings(owner).activeInstanceId || '';
   if (instanceId && !store.get('legacyGameInstance', '') && !store.get('instanceIsolationInitialized', false) && findBuildInstance(owner, instanceId)?.engine !== 'horizon') {
-    instancePaths.root(owner, instanceId, fs.existsSync(path.join(gameStorage.root, 'mods')) || fs.existsSync(path.join(gameStorage.root, 'saves')) || fs.existsSync(path.join(app.getPath('userData'), 'user-mods')));
+    // An imported instance already has its own files. Never redirect it to the legacy shared root.
+    if (!fs.existsSync(instancePaths.root(owner, instanceId))) instancePaths.root(owner, instanceId, fs.existsSync(path.join(gameStorage.root, 'mods')) || fs.existsSync(path.join(gameStorage.root, 'saves')) || fs.existsSync(path.join(app.getPath('userData'), 'user-mods')));
     store.set('instanceIsolationInitialized', true);
   }
   const invoke = () => instanceContext.run({ owner, instanceId }, () => handler(event, payload));
@@ -4095,6 +4122,81 @@ ipcMain.handle('modrinth-version', async (event, payload = {}) => {
   }
 });
 
+const packs = require('./lib/pack-updates');
+const packCatalog = new packs.PackCatalog(state => getModrinthProjectVersions(state.project, {
+  minecraftVersion: state.game, loaders: [state.loader], includeChangelog: true
+}));
+function packKey(owner, id) {
+  return 'pack-' + crypto.createHash('sha256').update(JSON.stringify([owner,id])).digest('hex');
+}
+function packContext(payload) {
+  const { instance, dir } = updateContext(payload);
+  const root = path.dirname(dir);
+  const key = packKey(payload.nickname,instance.id);
+  const state = store.get(key,null);
+  if (!state || instance.engine === 'horizon' || instance.source !== 'modrinth' ||
+      state.game !== instance.minecraftVersion || state.loader !== instance.loader ||
+      state.project !== instance.modrinthProjectId || root === gameStorage.root) throw Error('unknown');
+  return { instance, root, key, state };
+}
+
+registerHandler('pack-versions', async (_,payload = {}) => {
+  try {
+    const { state } = packContext(payload);
+    const { label, version, game, loader, channel } = state;
+    const result = { success:true, label, version, game, loader, channel, rollback:state.previous?.label };
+    try { result.versions = await packCatalog.newer(state,payload.manual === true); }
+    catch (err) { result.error = err.message; result.versions = []; }
+    return result;
+  } catch { return { success:false, error:'unknown' }; }
+});
+
+registerHandler('pack-apply', async (_,payload = {}) => {
+  if (updatingMods || activeWriters || activeLaunches.size || pendingUserModDeletes.size) return { success:false,error:'busy' };
+  updatingMods = true;
+  let temporary;
+  try {
+    const { root, state, key, instance } = packContext(payload);
+    const guard = () => {
+      if (activeLaunches.size || packContext(payload).state.version !== payload.from) throw Error('busy');
+    };
+    guard();
+    let stage, next;
+    if (payload.rollback === true) {
+      if (!state.previous || !/^[0-9a-f-]{36}$/.test(state.backup)) throw Error('unknown');
+      stage = path.join(path.dirname(root),'.backup-'+state.backup);
+      next = state.previous;
+    } else {
+      const versions = await packCatalog.newer(state);
+      if (!versions.some(v => v.version === payload.to)) throw Error('unknown');
+      const stagingId = createBuildInstanceId();
+      stage = instancePaths.root(payload.nickname, stagingId);
+      if (path.dirname(stage)!==path.dirname(root)) throw Error('unsafe');
+      fs.mkdirSync(stage);
+      temporary = stage;
+      const result = await instanceContext.run({
+        owner:payload.nickname, instanceId:stagingId, newInstance:true, packUpdate:state
+      }, () => installModrinthModpackProject({
+        projectId:state.project, versionId:payload.to, minecraftVersion:state.game, loader:state.loader
+      }));
+      if (!result.pack || result.pack.version !== payload.to || result.pack.game !== state.game ||
+          result.pack.loader !== state.loader || result.loaderVersion !== instance.loaderVersion ||
+          result.skipped.length) throw Error('incompatible');
+      next = { ...result.pack, channel:state.channel };
+    }
+    const { previous, backup, ...current } = state;
+    const count = packs.swap({ root, stage, before:state.files, after:next.files, hash:sha256File, guard,
+      save: token => store.set(key,{ ...next, previous:current, backup:token }) });
+    return { success:true, count };
+  } catch (error) {
+    if (error.message === 'recovery') temporary = null;
+    return { success:false, error:error.message };
+  } finally {
+    updatingMods = false;
+    if (temporary) { try { fs.rmSync(temporary,{recursive:true,force:true,maxRetries:2}); } catch { /* Retain locked staging files. */ } }
+  }
+});
+
 registerHandler('modrinth-apply-updates', async (_, payload = {}) => {
   if (updatingMods || activeWriters || activeLaunches.size || pendingUserModDeletes.size) return { success:false, error:'Сборка занята.' };
   updatingMods = true;
@@ -4178,7 +4280,7 @@ ipcMain.handle('modrinth-install-modpack', async (event, payload = {}) => {
       neoforgeVersion: result.neoforgeVersion || 'latest',
       quiltLoaderVersion: result.quiltLoaderVersion || 'latest',
       source: 'modrinth',
-      modrinthProjectId: payload.projectId,
+      modrinthProjectId: result.pack?.project || payload.projectId,
       iconSource: (await getModrinthProject(payload.projectId || payload.slug).catch(() => null))?.iconUrl || '',
       modrinthSlug: payload.slug,
       packName: result.packName

@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
   fs.mkdirSync(path.join(profile, 'roaming/minecraft-launcher/minecraft'), { recursive: true });
   fs.writeFileSync(path.join(profile, 'roaming/minecraft-launcher/launcher-data.json'),
     JSON.stringify({ gameStorageRoot: path.join(profile, 'roaming/minecraft-launcher/minecraft') }));
-  const backend = spawn(process.execPath, ['webview2/node-backend.js'], {
+  const backend = spawn(process.execPath, [...(process.argv.includes('--packs') ? ['--require','./scripts/pack-fixture.js'] : []),'webview2/node-backend.js'], {
     cwd: root, windowsHide: true, env: {
       ...process.env, UNIQUE_BACKEND_TRANSPORT: 'stdio', UNIQUE_WEBVIEW2_ROOT: root,
       APPDATA: path.join(profile, 'roaming'), LOCALAPPDATA: path.join(profile, 'local')
@@ -79,6 +79,40 @@ const assert = require('node:assert/strict');
     await page.waitForFunction(() => currentSettings && systemInfo);
     assert.equal(await page.locator('#space-canvas').evaluate(canvas => canvas.width * canvas.height), 0);
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--accent').trim()), '#80ce86');
+    if (process.argv.includes('--packs')) {
+      page.setDefaultTimeout(8000);
+      const result = await page.evaluate(async()=>{
+        const r=await window.api.installModrinthModpack({nickname:activeUser.nickname,sessionToken:activeUser.sessionToken,
+          projectId:'TestPack',versionId:'PackA',minecraftVersion:'1.20.1',loader:'fabric'});
+        if(r.success) await loadBuildInstances();
+        return {success:r.success,error:r.error,id:r.instance?.id};
+      });
+      assert(result.success,result.error);
+      const folder=path.join(profile,'roaming/minecraft-launcher/minecraft/instances',
+        require('node:crypto').createHash('sha256').update('Explorer').digest('hex').slice(0,24),result.id);
+      const installed = ()=>fs.readFileSync(path.join(folder,'mods/tool.jar'),'utf8');
+      assert.equal(installed(),'fixture PackA');
+      fs.mkdirSync(path.join(folder,'saves'),{recursive:true});
+      fs.writeFileSync(path.join(folder,'saves/world.txt'),'keep');
+      await page.click('#rail-open-library');
+      const open = async()=>{await page.click('.pack-versions');await page.waitForSelector('#action-dialog[open]');};
+      await open();
+      assert((await page.innerText('#build-check-results')).includes('Changes PackB'), await page.innerText('#action-dialog'));
+      await page.click('#action-dialog-cancel');
+      assert.equal(installed(),'fixture PackA');
+      for(const v of ['PackB','PackA']){
+        await open();
+        await page.click('#action-dialog-confirm');
+        await page.waitForSelector('#action-dialog[open] #action-dialog-cancel[hidden]',{state:'attached'});
+        assert.equal(installed(),'fixture '+v,await page.innerText('#action-dialog'));
+        assert.equal(fs.readFileSync(path.join(folder,'config/tool.txt'),'utf8'),'fixture '+v);
+        assert.equal(fs.readFileSync(path.join(folder,'saves/world.txt'),'utf8'),'keep');
+        await page.click('#action-dialog-confirm');
+      }
+      assert.deepEqual(errors,[]);
+      console.log('PASS pack install, cancel, exact update, rollback and preserved user files via GUI/IPC');
+      return;
+    }
     await page.click('#rail-create-instance');
     await page.waitForFunction(() => fields.instanceVersion.options.length > 1);
     const originalVersion = await page.inputValue('#instance-version');

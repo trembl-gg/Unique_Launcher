@@ -172,6 +172,8 @@
     getModrinthProjectDependencies: (payload) => invoke('modrinth-project-dependencies', payload),
     getModrinthVersion: (payload) => invoke('modrinth-version', payload),
     applyModrinthUpdates: (payload) => invoke('modrinth-apply-updates', payload),
+    packVersions: (payload) => invoke('pack-versions', payload),
+    packApply: (payload) => invoke('pack-apply', payload),
     checkModrinthUpdates: (payload) => invoke('modrinth-check-updates', payload),
     installModrinthMod: (payload) => invoke('modrinth-install-mod', payload),
     installModrinthProject: (payload) => invoke('modrinth-install-project', payload),

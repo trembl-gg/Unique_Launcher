@@ -1112,6 +1112,91 @@ function renderInstanceRail() {
     `;
   }).join('');
 }
+const packOffers = new Map();
+const uiText = (ru,en,es) => ({ru,en,es})[currentSettings?.language] || en;
+function packLabel(id) {
+  return packOffers.get(id)?.versions?.length
+    ? uiText('Обновить сборку','Update pack','Actualizar paquete')
+    : uiText('Версии сборки','Pack versions','Versiones del paquete');
+}
+function instancePayload(user, instanceId) {
+  return { nickname:user.nickname, sessionToken:user.sessionToken, instanceId };
+}
+async function scanPacks(user) {
+  if (!window.api.packVersions || !user) return;
+  const items = buildInstances.filter(i => i.source === 'modrinth' && i.modrinthProjectId)
+    .sort((a,b) => Number(b.id === currentSettings.activeInstanceId)-Number(a.id === currentSettings.activeInstanceId));
+  for (const item of items.slice(0,6)) {
+    if (user !== activeUser || launchActive || launcherHidden() || document.body.classList.contains('economy')) return;
+    const data = await window.api.packVersions(instancePayload(user,item.id)).catch(()=>null);
+    if (user !== activeUser || data?.error === 'limit') return;
+    if (data?.success) {
+      packOffers.set(item.id,data);
+      for (const button of instanceList.querySelectorAll('.pack-versions')) {
+        if (button.dataset.instanceId === item.id) button.textContent = packLabel(item.id);
+      }
+    }
+  }
+}
+
+function infoRow(text) {
+  const row = document.createElement('li');
+  row.dataset.level = 'info';
+  row.textContent = text;
+  return row;
+}
+async function managePack(button) {
+  const user=activeUser, id=button.dataset.instanceId, instance=buildInstances.find(i=>i.id===id);
+  if (!user || !instance || launchActive || button.disabled) return;
+  const payload=instancePayload(user,id);
+  button.disabled=true;
+  const t=uiText;
+  const title=instance.name;
+  const notice=message=>showActionDialog({title,message,notice:true,confirmText:'OK'});
+  const failure=code=>({
+    unknown:t('Для этой сборки нет проверенных данных о версии.','This pack has no verified version information.','No hay datos de versión verificados.'),
+    conflict:t('Локальные изменения конфликтуют с обновлением. Проверьте моды и настройки.','Local changes conflict with this update. Review mods and settings.','Hay cambios locales en conflicto. Revisa los mods y ajustes.'),
+    incompatible:t('Не совпадает версия игры или загрузчика, либо отсутствуют файлы.','Game or loader mismatch, or files are missing.','Versión o cargador incompatible, o faltan archivos.'),
+    busy:t('Дождитесь завершения игры и операций с файлами.','Finish the game and pending file operations first.','Espera al fin de la partida y las operaciones de archivos.'),
+    limit:t('Достигнут лимит Modrinth. Повторите позже.','Modrinth rate limit reached. Try later.','Límite de Modrinth alcanzado. Inténtalo más tarde.'),
+    recovery:t('Откат не завершён. Сохраните папки .backup-* и обратитесь за помощью.','Rollback incomplete. Keep .backup-* folders and seek assistance.','Restauración incompleta. Conserva las carpetas .backup-*.')
+  })[code] || t('Операция не завершена. Проверьте соединение, файлы и место на диске.','Operation failed. Check network, files and disk space.','Error. Revisa la conexión, los archivos y el espacio disponible.');
+  try {
+    const data=await window.api.packVersions({...payload,manual:true});
+    if (activeUser!==user) return;
+    if (!data.success) return notice(failure(data.error));
+    packOffers.set(id,data);
+    button.textContent=packLabel(id);
+    const choices=data.versions.slice();
+    if (data.rollback) choices.push({rollback:true,label:t('Вернуть','Restore','Restaurar')+' '+data.rollback});
+    const heading=[data.label,data.channel,'Minecraft '+data.game,data.loader].join(' · ');
+    if (!choices.length) return notice(data.error ? failure(data.error) : heading+'\n'+t('Нет совместимых обновлений.','No compatible updates.','Sin actualizaciones compatibles.'));
+    let selection=choices[0];
+    const notes=infoRow('');
+    const preview=()=>{notes.textContent=selection.notes || (selection.rollback ? t('Вернутся файлы предыдущей версии.','Restore the previous files.','Restaurar los archivos anteriores.') : t('Списка изменений нет.','No changelog.','Sin notas.'));};
+    preview();
+    const rows=choices.map(item=>{
+      const row=infoRow('');
+      const label=document.createElement('label');
+      const radio=document.createElement('input');
+      radio.type='radio'; radio.name='pack-choice'; radio.checked=item===selection;
+      radio.onchange=()=>{selection=item;preview();};
+      label.append(radio,' '+item.label); row.append(label);return row;
+    });
+    if (data.error) rows.unshift(infoRow(failure(data.error)));
+    const message=heading+'\n'+t('Предыдущие файлы сохранятся. При конфликте обновление остановится.','Previous files will be backed up. Conflicts stop the update.','Se guardará una copia. Los conflictos detienen la actualización.');
+    if (!await showActionDialog({title,message,rows:[...rows,notes],confirmText:t('Применить','Apply','Aplicar')})) return;
+    if (activeUser!==user || launchActive || !buildInstances.some(i=>i.id===id)) return;
+    const result=await window.api.packApply({...payload,from:data.version,to:selection.version,rollback:!!selection.rollback});
+    if (activeUser!==user) return;
+    if (!result.success) return notice(failure(result.error));
+    packOffers.delete(id);
+    button.textContent=packLabel(id);
+    return notice(t('Файлов изменено: ','Files changed: ','Archivos modificados: ')+result.count);
+  } catch { if (user===activeUser) return notice(failure()); }
+  finally {button.disabled=false;}
+}
+
 function renderInstanceList() {
   if (!instanceList) return;
 
@@ -1142,6 +1227,7 @@ function renderInstanceList() {
         </button>
         <div class="instance-content-actions" aria-label="Управление содержимым сборки">
           <button class="tiny-button instance-edit" type="button" data-instance-id="${escapeHtml(instance.id)}">Настройки сборки</button>
+          ${instance.source === 'modrinth' && instance.modrinthProjectId ? '<button type="button" class="tiny-button pack-versions" data-instance-id="'+escapeHtml(instance.id)+'">'+packLabel(instance.id)+'</button>' : ''}
           <button class="tiny-button instance-favorite" type="button" data-instance-id="${escapeHtml(instance.id)}" aria-pressed="${Boolean(instance.favorite)}">${instance.favorite ? '★ В избранном' : '☆ В избранное'}</button>
           <button class="tiny-button instance-content" type="button" data-instance-id="${escapeHtml(instance.id)}" data-content="mods">Моды</button>
           <button class="tiny-button instance-content" type="button" data-instance-id="${escapeHtml(instance.id)}" data-content="resourcepack">Текстуры</button>
@@ -4110,6 +4196,8 @@ async function enterLauncher(user) {
   promptedMods.clear();
   modUpdateStatus.textContent = '';
   await loadAppState();
+  packOffers.clear();
+  setTimeout(() => { if (user === activeUser) void scanPacks(user); }, 6000);
   setTimeout(() => { if (user === activeUser) void checkModrinthUpdates(); }, 3500);
   offerSeason();
   startUpdateChecks();
@@ -4846,6 +4934,8 @@ document.getElementById('pack-import-url-button').addEventListener('click', asyn
   finally { button.disabled = false; }
 });
 instanceList?.addEventListener('click', async (event) => {
+  const packButton=event.target.closest('.pack-versions');
+  if (packButton) return managePack(packButton);
   const edit = event.target.closest('.instance-edit');
   if (edit) { openInstanceEditor(edit.dataset.instanceId); return; }
   const favorite = event.target.closest('.instance-favorite');
