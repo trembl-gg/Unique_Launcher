@@ -706,3 +706,7 @@ body[data-season="halloween"] .titlebar-icon-wrap::after { content: "🎃"; posi
 #local-mod-search { width:100%; margin:10px 0; min-width:0; }
 #modrinth-installed-mods li[hidden], #local-mod-search[hidden] { display:none; }
 #modrinth-installed-mods .mod-row-main span { overflow-wrap:anywhere; min-width:0; }
+
+#shared-manager { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+#sync-source { min-width: 0; max-width: 100%; }
+#build-check-results li:has([data-sync-target]) label { min-width: 0; overflow-wrap: anywhere; }

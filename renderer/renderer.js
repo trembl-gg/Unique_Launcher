@@ -1452,6 +1452,67 @@ function choiceRow(label, input) {
   row.append(wrap);
   return row;
 }
+document.getElementById('shared-manager').addEventListener('click',async()=>{
+  const user=activeUser, items=buildInstances.slice(), title=messageForUI('shared');
+  if(!user||launchActive)return;
+  const java=items.filter(i=>i.engine!=='horizon');
+  const notice=(message,rows=[])=>showActionDialog({title,message,rows,notice:true,confirmText:'OK'});
+  if(java.length<2)return notice(uiText('Нужны две Java-сборки.','Two Java instances are required.','Se necesitan dos instancias Java.'));
+  const request=(id,extra={})=>window.api.sharedOptions({...instancePayload(user,id),...extra});
+  const states=new Map();
+  for(const item of java){
+    if(activeUser!==user||launchActive)return;
+    states.set(item.id,await request(item.id));
+  }
+  if(activeUser!==user)return;
+  const source=document.createElement('select');
+  for(const item of java)source.add(new Option(item.name+' · '+item.minecraftVersion+' · '+item.loader,item.id));
+  source.id='sync-source';
+  const rows=[choiceRow(messageForUI('source'),source)],targets=[];
+  for(const item of items){
+    const check=document.createElement('input');
+    check.type='checkbox';check.dataset.syncTarget=item.id;
+    const state=states.get(item.id);
+    const prior=java.find(i=>i.id===state?.source);
+    const row=choiceRow(item.name+' · '+item.minecraftVersion+' · '+item.loader+(prior?' ← '+prior.name:''),check);
+    const status=document.createElement('small');
+    row.append(status);rows.push(row);
+    targets.push({check,item,status,state});
+  }
+  source.onchange=()=>{
+    const src=java.find(i=>i.id===source.value);
+    for(const {check,item,status,state} of targets){
+      check.checked=false;
+      const self=item.id===src.id;
+      check.disabled=self||!state?.success||src.minecraftVersion!==item.minecraftVersion||
+        src.loader!==item.loader||(src.loaderVersion||'')!==(item.loaderVersion||'');
+      status.textContent=self?messageForUI('source'):check.disabled?uiText('Недоступно','Unavailable','No disponible'):
+        state.source?uiText('Включено','Enabled','Activado'):uiText('Отключено','Disabled','Desactivado');
+    }
+  };
+  source.onchange();
+  const groups={};
+  for(const [key,label] of Object.entries(syncLabels())){
+    const box=groups[key]=document.createElement('input');
+    box.type='checkbox';box.dataset.syncGroup=key;rows.push(choiceRow(label,box));
+  }
+  const message=uiText('Выберите получателей и категории. Заменятся только шаблоны и точки возврата отмеченных сборок.','Choose targets and categories. Only checked instances will replace their templates and restore points.','Elige destinos y categorías. Solo se reemplazarán las plantillas y puntos de restauración de las instancias marcadas.');
+  if(!await showActionDialog({title,rows,message,confirmText:uiText('Создать снимок','Capture template','Crear plantilla')}))return;
+  const selected=targets.filter(t=>t.check.checked&&!t.check.disabled);
+  const categories=Object.keys(groups).filter(k=>groups[k].checked);
+  if(activeUser!==user)return;
+  if(!selected.length||!categories.length)return notice(uiText('Выберите сборки и категории.','Select instances and categories.','Selecciona instancias y categorías.'));
+  const results=[];
+  for(const {item} of selected){
+    if(activeUser!==user||launchActive)return;
+    const result=await request(item.id,{action:'save',source:source.value,groups:categories});
+    results.push(infoRow(item.name+' · '+(result.success?uiText('Сохранено','Saved','Guardado'):uiText('Проверьте options.txt','Check options.txt','Comprueba options.txt'))));
+  }
+  if(activeUser===user)return notice(uiText('Результаты','Results','Resultados'),results);
+});
+function syncLabels(){
+  return {graphics:uiText('Графика','Graphics','Gráficos'),sound:uiText('Звук','Sound','Sonido'),controls:uiText('Управление','Controls','Controles'),language:uiText('Язык','Language','Idioma'),game:uiText('Игра','Gameplay','Juego')};
+}
 async function configureServer(id) {
   const user=activeUser,target=buildInstances.find(i=>i.id===id);
   if(!target||!user||launchActive)return;
@@ -1459,7 +1520,7 @@ async function configureServer(id) {
   const {success,server}=await request({});
   if(user!==activeUser)return;
   const title=target.name+' · '+messageForUI('server');
-  if(!success)return showActionDialog({title,message:uiText('Доступно для Java 1.16–1.21.','Available for Java 1.16–1.21.','Disponible en Java 1.16–1.21.')});
+  if(!success)return showActionDialog({title,notice:true,confirmText:'OK',message:uiText('Доступно для Java 1.16–1.21.','Available for Java 1.16–1.21.','Disponible en Java 1.16–1.21.')});
   const action=document.createElement('select');
   if(server)action.add(new Option(messageForUI('playServer'),'play'));
   action.add(new Option(uiText('Сохранить','Save','Guardar'),'save'));
@@ -1471,7 +1532,7 @@ async function configureServer(id) {
     input.oninput=()=>{action.value='save';};
     rows.push(choiceRow(label,input));
   }
-  if(!await showActionDialog({title,rows,message:uiText('Подключение выполняет Minecraft при запуске.','Minecraft connects when launched.','Minecraft se conecta al iniciarse.')})||activeUser!==user||launchActive)return;
+  if(!await showActionDialog({title,rows,confirmText:uiText('Подтвердить','Confirm','Confirmar'),message:uiText('Подключение выполняет Minecraft при запуске.','Minecraft connects when launched.','Minecraft se conecta al iniciarse.')})||activeUser!==user||launchActive)return;
   if(action.value==='play'){
     if(['name','host','port'].some(k=>String(server[k])!==fields[k].value))return configureServer(id);
     await selectBuildInstance(id);
@@ -1479,7 +1540,7 @@ async function configureServer(id) {
     return;
   }
   const result=await request({action:action.value,name:fields.name.value,host:fields.host.value,port:fields.port.value});
-  if(!result.success&&user===activeUser)return showActionDialog({title,message:uiText('Проверьте название, адрес и порт.','Check name, address and port.','Comprueba nombre, dirección y puerto.')});
+  if(!result.success&&user===activeUser)return showActionDialog({title,notice:true,confirmText:'OK',message:uiText('Проверьте название, адрес и порт.','Check name, address and port.','Comprueba nombre, dirección y puerto.')});
 }
 async function configureShared(id) {
   const user=activeUser, target=buildInstances.find(i=>i.id===id);
@@ -1488,7 +1549,7 @@ async function configureShared(id) {
   const state=await request({});
   if(user!==activeUser)return;
   const title=target.name+' · '+messageForUI('shared');
-  const error=()=>showActionDialog({title,message:uiText('Проверьте совместимость, изменения в игре и наличие options.txt.','Check compatibility, in-game edits and options.txt.','Comprueba compatibilidad, cambios y options.txt.')});
+  const error=()=>showActionDialog({title,notice:true,confirmText:'OK',message:uiText('Проверьте совместимость, изменения в игре и наличие options.txt.','Check compatibility, in-game edits and options.txt.','Comprueba compatibilidad, cambios y options.txt.')});
   if(!state.success)return error();
   const sources=buildInstances.filter(i=>i.id!==id&&i.engine!=='horizon'&&i.minecraftVersion===target.minecraftVersion&&i.loader===target.loader&&(i.loaderVersion||'')===(target.loaderVersion||''));
   const select=document.createElement('select');
@@ -1499,15 +1560,15 @@ async function configureShared(id) {
     action.add(new Option(uiText('Отключить','Disable','Desactivar'),'disable'));
     action.add(new Option(messageForUI('restore'),'restore'));
   }
-  if(!action.length)return showActionDialog({title,message:uiText('Нужна вторая Java-сборка той же версии и загрузчика.','Add another Java instance with matching version and loader.','Añade otra instancia Java con la misma versión y cargador.')});
+  if(!action.length)return showActionDialog({title,notice:true,confirmText:'OK',message:uiText('Нужна вторая Java-сборка той же версии и загрузчика.','Add another Java instance with matching version and loader.','Añade otra instancia Java con la misma versión y cargador.')});
   const rows=[choiceRow(uiText('Действие','Action','Acción'),action)];
   if(sources.length)rows.push(choiceRow(messageForUI('source'),select));
   const fields={};
-  for(const [key,label] of Object.entries({graphics:uiText('Графика','Graphics','Gráficos'),sound:uiText('Звук','Sound','Sonido'),controls:uiText('Управление','Controls','Controles'),language:uiText('Язык','Language','Idioma'),game:uiText('Игра','Gameplay','Juego')})){
+  for(const [key,label] of Object.entries(syncLabels())){
     const input=fields[key]=document.createElement('input');
     input.type='checkbox';input.checked=state.groups.includes(key);rows.push(choiceRow(label,input));
   }
-  if(!await showActionDialog({title,rows,message:uiText('Снимок применяется перед запуском этой сборки. Новый снимок заменяет точку возврата.','Applied before this instance starts. A new capture replaces the restore point.','Se aplica al iniciar esta instancia. Una nueva captura sustituye al punto de restauración.')})||user!==activeUser)return;
+  if(!await showActionDialog({title,rows,confirmText:uiText('Подтвердить','Confirm','Confirmar'),message:uiText('Снимок применяется перед запуском этой сборки. Новый снимок заменяет точку возврата.','Applied before this instance starts. A new capture replaces the restore point.','Se aplica al iniciar esta instancia. Una nueva captura sustituye al punto de restauración.')})||user!==activeUser)return;
   const result=await request({action:action.value,source:select.value,groups:Object.keys(fields).filter(k=>fields[k].checked)});
   if(activeUser===user&&!result.success)return error();
 }
