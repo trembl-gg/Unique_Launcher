@@ -4120,7 +4120,6 @@ function saveProfileLinks() {
   clearTimeout(linkTimer);
   const draft = linkDraft;
   if (!draft || draft.pending || draft.user !== activeUser) return linkQueue;
-  const local = (ru, en, es) => ({ru, en, es})[currentSettings?.language] || ru;
   const valid = (value, hosts) => {
     if (!value) return true;
     try {
@@ -4130,12 +4129,12 @@ function saveProfileLinks() {
     } catch { return false; }
   };
   if (!valid(draft.youtubeUrl, ['youtube.com','youtu.be']) || !valid(draft.twitchUrl, ['twitch.tv'])) {
-    setMessage(profileMessage, local('Укажите ссылку на канал YouTube или Twitch.', 'Enter a YouTube or Twitch channel URL.', 'Introduce la URL del canal de YouTube o Twitch.'));
+    setMessage(profileMessage, messageForUI('channelUrl'));
     return linkQueue;
   }
   draft.pending = true;
   retryLinks.hidden = true;
-  setMessage(profileMessage, local('Сохранение…','Saving…','Guardando…'));
+  setMessage(profileMessage, messageForUI('saving'));
   linkQueue = linkQueue.then(async () => {
     try {
       const {youtubeUrl,twitchUrl,user} = draft;
@@ -4144,12 +4143,12 @@ function saveProfileLinks() {
       if (!result.success) throw new Error(result.error);
       Object.assign(currentProfile || {}, { youtubeUrl:result.profile.youtubeUrl, twitchUrl:result.profile.twitchUrl });
       linkDraft = null;
-      setMessage(profileMessage, local('Сохранено','Saved','Guardado'), 'success');
+      setMessage(profileMessage, messageForUI('saved'), 'success');
     } catch {
       draft.pending = false;
       if (draft !== linkDraft || draft.user !== activeUser) return;
       retryLinks.hidden = false;
-      setMessage(profileMessage, local('Ошибка сохранения','Save failed','Error al guardar'));
+      setMessage(profileMessage, messageForUI('saveError'));
     }
   });
   return linkQueue;
@@ -5695,17 +5694,14 @@ window.api.onLaunchProgress(async (data) => {
   if (data.stage === 'logging-risk') {
     const { risk, nonce } = data;
     const sessionToken = activeUser?.sessionToken;
-    const local = (ru, en, es) => ({ ru, en, es })[currentSettings?.language] || ru;
     const message = risk.level === 'affected'
-      ? local('В метаданных указана уязвимая версия', 'Metadata lists an affected version', 'Los metadatos indican una versión vulnerable') +
+      ? messageForUI('affectedVersion') +
         ' Log4j Core ' + risk.version + ' (' + risk.cve + '). '
-      : local('Не удалось однозначно определить версию Log4j Core. ', 'Log4j Core version is uncertain. ', 'No se pudo determinar la versión de Log4j Core. ');
+      : messageForUI('unknownVersion');
     const accept = await showActionDialog({
       title: risk.cve === 'CVE-2021-44228' ? 'Log4Shell' : 'Log4j Core',
-      message: message + local('Риск зависит от конфигурации. Отмените запуск и обновите игру, загрузчик и моды из официальных источников.',
-        'Risk depends on configuration. Cancel and update the game, loader and mods from official sources.',
-        'El riesgo depende de la configuración. Cancela y actualiza el juego, el cargador y los mods desde fuentes oficiales.'),
-      confirmText: local('Всё равно запустить', 'Launch anyway', 'Iniciar de todos modos'), danger: true
+      message: message + messageForUI('riskAdvice'),
+      confirmText: messageForUI('launchAnyway'), danger: true
     });
     return window.api.answerLoggingRisk({ sessionToken, nonce, accept: accept && sessionToken === activeUser?.sessionToken });
   }

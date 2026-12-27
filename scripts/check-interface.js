@@ -41,6 +41,10 @@ const assert = require('node:assert/strict');
     await page.exposeFunction('nativeInvoke', async text => {
       const message = JSON.parse(text);
       const reply = result => page.evaluate(({ id, result }) => window.__uniqueDispatch({ type: 'invoke-result', id, ok: true, result }), { id: message.id, result });
+      if(process.argv.includes('--packs')&&message.channel==='answer-logging-risk'){
+        assert.equal(message.payload.accept,false);
+        return reply({success:true});
+      }
       if(process.argv.includes('--packs')&&message.channel==='launch-minecraft'){
         await page.evaluate(quick=>{window.qaQuick=quick;},message.payload.quick);
         return reply({success:false,code:'LAUNCH_CANCELLED'});
@@ -113,6 +117,21 @@ const assert = require('node:assert/strict');
         },lang);
         await page.waitForFunction(async lang=>document.documentElement.lang===lang &&
           (await window.api.getSettings({nickname:activeUser.nickname})).language===lang,lang,{timeout:4000});
+        for(const level of ['affected','unknown']){
+          await page.evaluate(level=>window.__uniqueDispatch({type:'event',channel:'launch-progress',data:{
+            stage:'logging-risk',nonce:'fixture',risk:{level,version:'2.14.1',cve:'CVE-2021-44228'}
+          }}),level);
+          await page.waitForSelector('#action-dialog[open]');
+          assert(await page.evaluate(({level,lang})=>{
+            const text=document.getElementById('action-dialog-message');
+            const key=level==='affected'?'affectedVersion':'unknownVersion';
+            const expected=window.launcherMessages.message(lang,key);
+            return text.textContent.includes(expected.trim())&&text.scrollWidth<=text.clientWidth+1&&
+              text.textContent.includes(window.launcherMessages.message(lang,'riskAdvice'))&&
+              text.textContent.includes('2.14.1')===(level==='affected');
+          },{level,lang}),lang+' '+level);
+          await page.click('#action-dialog-cancel');
+        }
       }
       console.log('PASS eight languages through settings and backend');
       const failures=await page.evaluate(async()=>{
