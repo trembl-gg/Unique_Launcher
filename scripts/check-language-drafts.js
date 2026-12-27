@@ -1,0 +1,28 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const ctx={window:{},MutationObserver:class{observe(){}disconnect(){}}};
+for(const file of ['localizer','translations','language-drafts'])
+  vm.runInNewContext(fs.readFileSync('renderer/'+file+'.js','utf8'),ctx);
+const {extraTranslations:base,languageDrafts:drafts,Localizer}=ctx.window;
+const tokens=s=>(s.match(/\{[^{}]+\}/g)||[]).sort();
+const langs=['de','fr','nl','kk','uk'];
+const missing=Object.keys(base).filter(k=>!Object.hasOwn(drafts,k));
+for(const [key,row] of Object.entries(drafts)){
+  assert(base[key],key);
+  assert.deepEqual(Object.keys(row),langs);
+  for(const [lang,text] of Object.entries(row)){
+    assert(text.trim()&&!/[\x00-\x1f\ufffd]/.test(text),lang+' '+key);
+    assert.deepEqual(tokens(text),tokens(base[key].en),lang+' '+key);
+  }
+  Object.assign(base[key],row);
+}
+let lang='en';
+const translator=new Localizer(base,()=>lang);
+const target={};
+let text='Профиль';
+for(lang of [...langs,'ru','en','es']){
+  text=translator.value(text,target,'text');
+  assert.equal(text,base['Профиль'][lang]||'Профиль');
+}
+console.log('Draft static keys:',Object.keys(drafts).length,'of',Object.keys(base).length);
+if(process.argv.includes('--strict'))assert.equal(missing.length,0,'Missing draft keys: '+missing.length);
