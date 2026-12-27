@@ -702,3 +702,7 @@ body[data-season="halloween"] .titlebar-icon-wrap::after { content: "🎃"; posi
 #action-dialog-message { white-space: pre-line; overflow-wrap: anywhere; max-height: 45vh; overflow-y: auto; }
 
 #crash-details { white-space: pre-line; overflow-wrap: anywhere; max-width: 54ch; }
+
+#local-mod-search { width:100%; margin:10px 0; min-width:0; }
+#modrinth-installed-mods li[hidden], #local-mod-search[hidden] { display:none; }
+#modrinth-installed-mods .mod-row-main span { overflow-wrap:anywhere; min-width:0; }

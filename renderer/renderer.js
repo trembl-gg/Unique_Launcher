@@ -1210,7 +1210,7 @@ function renderInstanceList() {
   const sort = document.getElementById('instance-sort').value;
   const engine = document.querySelector('#engine-filter [aria-pressed="true"]').dataset.engine;
   const visible = buildInstances.filter(instance => engine === 'all' || (instance.engine || 'java') === engine)
-    .filter(instance => `${instance.name} ${instance.minecraftVersion} ${instance.loader}`.toLowerCase().includes(query));
+    .filter(instance => `${instance.name} ${instance.id} ${instance.minecraftVersion} ${instance.loader} ${instance.engine} ${instance.modrinthProjectId||""} ${instance.modrinthSlug||""}`.toLowerCase().includes(query));
   visible.sort((a, b) => sort === 'newest' ? String(b.createdAt).localeCompare(String(a.createdAt)) : (sort === 'favorite' ? Number(b.favorite) - Number(a.favorite) : 0) || a.name.localeCompare(b.name));
   instanceList.innerHTML = visible.map((instance) => {
     const active = instance.id === activeId;
@@ -3158,6 +3158,48 @@ function setStatusText(element, text, type = '') {
   element.dataset.type = type;
 }
 
+const localModSearch=document.getElementById('local-mod-search');
+const localModCount=document.getElementById('local-mod-count');
+function filterLocalMods() {
+  if(!localModSearch || !modrinthInstalledMods) return;
+  const active=getActiveBuildInstance();
+  const label=uiText('Поиск установленных модов','Search installed mods','Buscar mods instalados');
+  localModSearch.placeholder=label+' · Ctrl+F';
+  localModSearch.setAttribute('aria-label',label);
+  localModSearch.hidden=activeContentType!=='mods';
+  if (localModSearch.dataset.instance!==active?.id) {
+    localModSearch.value='';
+    localModSearch.dataset.instance=active?.id||'';
+  }
+  const words=localModSearch.value.toLowerCase().trim().split(/\s+/);
+  let count=0,total=0;
+  for(const row of modrinthInstalledMods.children) {
+    if(!row.dataset.indexText)continue;
+    total++;
+    const state=row.classList.contains('disabled-mod')?'disabled отключён отключен desactivado':'enabled включён включен activado';
+    const update=row.querySelector('.mod-update')?'update обновление actualizar':'';
+    const haystack=[row.dataset.indexText,state,update,active?.minecraftVersion,active?.loader].join(' ').toLowerCase();
+    const visible=words.every(word=>haystack.includes(word)) || row.classList.contains('pending-delete');
+    row.hidden=!visible;
+    if(visible) count++;
+  }
+  localModCount.hidden=localModSearch.hidden || !localModSearch.value;
+  localModCount.textContent=count?count+' / '+total:uiText('Нет совпадений','No matches','Sin coincidencias');
+  updateAllMods.disabled=modBatchBusy || launchActive || Boolean(localModSearch.value.trim());
+}
+localModSearch.addEventListener('input',filterLocalMods);
+document.addEventListener('keydown',event=>{
+  if(event.defaultPrevented || document.querySelector('dialog[open]'))return;
+  const input=launcherScreen.dataset.activeSection==='library'?document.getElementById('instance-search'):
+    launcherScreen.dataset.activeSection==='mods'?localModSearch:null;
+  if(!input || !input.getClientRects().length)return;
+  if((event.ctrlKey||event.metaKey) && event.code==='KeyF'){
+    event.preventDefault();input.focus();input.select();
+  }else if(event.key==='Escape' && document.activeElement===input){
+    event.preventDefault();input.value='';input.dispatchEvent(new Event('input'));
+  }
+});
+
 function renderInstalledModsList(target, mods = []) {
   if (!target) return;
   target.innerHTML = '';
@@ -3169,6 +3211,7 @@ function renderInstalledModsList(target, mods = []) {
   for (const mod of mods) {
     const item = document.createElement('li');
     item.className = mod.enabled === false ? 'disabled-mod' : '';
+    item.dataset.indexText=[mod.name,mod.baseName,mod.displayName,mod.modId,mod.projectId,mod.id].filter(Boolean).join(' ');
     const name = mod.displayName || (mod.baseName || mod.name).replace(/\.jar$/i, '');
     item.innerHTML = `
       <div class="mod-row-main">
@@ -3368,6 +3411,7 @@ function showModOffers() {
     button.onclick = () => applyModOffers([offer]);
     toggle.before(button);
   }
+  filterLocalMods();
 }
 
 async function applyModOffers(offers) {
@@ -3748,6 +3792,7 @@ async function toggleInstalledMod(button) {
   button.classList.toggle('active', enabled);
   row.classList.toggle('disabled-mod', !enabled);
   row.querySelector('small span').textContent = enabled ? '' : 'disabled';
+  filterLocalMods();
 }
 
 async function deleteInstalledMod(button) {
@@ -5144,6 +5189,7 @@ modrinthContentResults?.addEventListener('click', async (event) => {
 });
 [modsList, modrinthInstalledMods].filter(Boolean).forEach((list) => {
   list.addEventListener('click', async (event) => {
+    if (event.target.closest('li[hidden]')) return;
     const toggle = event.target.closest('.mod-toggle');
     if (toggle) {
       await changeMod(toggle, toggleInstalledMod);
