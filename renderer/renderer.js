@@ -1527,7 +1527,8 @@ async function compareInstance(id) {
   if(user!==activeUser) return;
   const details=[current,other].map((item,i)=>[item.name,item.minecraftVersion,item.engine,item.loader,item.loaderVersion,
     result.success?new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1}).format(result.sizes[i]/1048576)+' MiB':''].join(' · '));
-  const changes=(result.changes||[]).map(item=>infoRow(item.kind+' '+item.name+(item.disabled?' · '+uiText('Отключён','Disabled','Desactivado'):'')+
+  const changes=(result.changes||[]).map(item=>infoRow(item.kind+' '+item.name+
+    (item.modId?' · '+item.modId:'')+(item.modVersion?' · '+(item.previousVersion?item.previousVersion+' → ':'')+item.modVersion:'')+(item.disabled?' · '+uiText('Отключён','Disabled','Desactivado'):'')+
     (item.hash?' · '+(item.previous?item.previous.slice(0,12)+' → ':'')+item.hash.slice(0,12):'')));
   await showActionDialog({title:compare,notice:true,confirmText:'OK',message:result.success?
     uiText('Моды, ресурспаки, шейдеры и параметры. + добавлено, − удалено, ~ изменено','Mods, resource packs, shaders and options. + added, − removed, ~ changed','Mods, recursos, shaders y opciones. + añadido, − eliminado, ~ cambiado'):
@@ -3273,8 +3274,9 @@ function renderInstalledModsList(target, mods = []) {
   for (const mod of mods) {
     const item = document.createElement('li');
     item.className = mod.enabled === false ? 'disabled-mod' : '';
-    item.dataset.indexText=[mod.name,mod.baseName,mod.displayName,mod.modId,mod.projectId,mod.id].filter(Boolean).join(' ');
-    const name = mod.displayName || (mod.baseName || mod.name).replace(/\.jar$/i, '');
+    item.dataset.indexText=[mod.name,mod.baseName,mod.displayName,mod.modId,mod.modVersion,mod.projectId,mod.id].filter(Boolean).join(' ');
+    const label = mod.displayName || (mod.baseName || mod.name).replace(/\.jar$/i, '');
+    const name = mod.modVersion ? label+' · '+mod.modVersion : label;
     item.innerHTML = `
       <div class="mod-row-main">
         ${mod.iconUrl ? `<img class="mod-artwork" src="${escapeHtml(mod.iconUrl)}" alt="" loading="lazy" />` : '<span class="mod-artwork mod-artwork-fallback">◇</span>'}

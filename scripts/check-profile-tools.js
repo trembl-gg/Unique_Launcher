@@ -38,6 +38,23 @@ const { discover,copyProfile,snapshot,compare } = require('../lib/profile-tools'
       const diff=compare(before,await snapshot(dest));
       assert.equal(diff.length,1);assert.equal(diff[0].kind,'~');assert.equal(diff[0].disabled,false);
     }
+    const mods=path.join(tmp,'mod-test','mods');
+    fs.mkdirSync(mods,{recursive:true});
+    const jar=(file,version)=>{
+      const zip=new (require('adm-zip'))();
+      zip.addFile('fabric.mod.json',Buffer.from(JSON.stringify({id:'fixture',version})));
+      zip.writeZip(path.join(mods,file));
+    };
+    jar('first.jar','1.0');
+    const a=await snapshot(path.dirname(mods));
+    fs.unlinkSync(path.join(mods,'first.jar'));
+    jar('renamed.jar.disabled','2.0');
+    const b=await snapshot(path.dirname(mods));
+    const changed=compare(a,b);
+    assert.equal(changed.length,1);assert.equal(changed[0].previousVersion,'1.0');
+    assert.equal(changed[0].modVersion,'2.0');assert(changed[0].disabled);
+    jar('second.jar','3.0');
+    assert.equal(compare(a,await snapshot(path.dirname(mods))).length,3);
     console.log('PASS Prism, CurseForge and Modrinth folder imports, exclusions, duplicate target, disabled state comparison');
   }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

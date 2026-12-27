@@ -98,7 +98,11 @@ pub fn mod_metadata(file: String) -> Value {
                 return json!({});
             };
             metadata = match kind {
-                "quilt" => v["quilt_loader"]["metadata"].clone(),
+                "quilt" => {
+                    let loader = &v["quilt_loader"];
+                    json!({"id":loader["id"],"version":loader["version"],
+                        "name":loader["metadata"]["name"],"icon":loader["metadata"]["icon"]})
+                }
                 "legacy" => v
                     .get(0)
                     .or_else(|| v["modList"].get(0))
@@ -123,10 +127,19 @@ pub fn mod_metadata(file: String) -> Value {
                             .flatten()
                     })
             };
-            metadata = json!({"name":val("displayName"),"icon":val("logoFile")});
+            metadata = json!({"name":val("displayName"),"icon":val("logoFile"),"id":val("modId"),"version":val("version")});
         }
     }
     let mut out = json!({});
+    for (key, field) in [("id", "modId"), ("modid", "modId"), ("version", "modVersion")] {
+        if let Some(value) = metadata[key].as_str() {
+            if !value.is_empty() && value.len() <= 96
+                && value.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-+.".contains(&c))
+            {
+                out[field] = json!(value);
+            }
+        }
+    }
     if let Some(s) = metadata["name"].as_str() {
         out["displayName"] = json!(s.chars().take(150).collect::<String>());
     }
