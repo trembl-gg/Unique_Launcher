@@ -16,6 +16,12 @@ for(const [key,row] of Object.entries(drafts)){
   }
   Object.assign(base[key],row);
 }
+for(const {en} of ctx.window.translationPatterns){
+  const row=ctx.window.patternDrafts[en];
+  assert.deepEqual(Object.keys(row),langs);
+  for(const text of Object.values(row))assert.deepEqual(tokens(text),tokens(en),en);
+}
+console.log('Dynamic templates:',ctx.window.translationPatterns.length);
 let lang='en';
 const translator=new Localizer(base,()=>lang);
 const target={};

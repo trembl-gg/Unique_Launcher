@@ -2961,3 +2961,124 @@ window.languageDrafts = {
     "uk": "Лаунчер оновлено до останньої версії."
   }
 };
+window.patternDrafts = {
+  "This Minecraft version requires Java {1} or newer. Choose a compatible Java installation in settings.": {
+    "de": "Diese Minecraft-Version benötigt Java {1} oder neuer. In den Einstellungen eine kompatible Java-Version wählen.",
+    "fr": "Cette version de Minecraft nécessite Java {1} ou plus récent. Choisissez une version compatible dans les paramètres.",
+    "nl": "Deze Minecraft-versie vereist Java {1} of hoger. Kies een compatibele versie in de instellingen.",
+    "kk": "Осы Minecraft нұсқасына Java {1} не жаңасы қажет. Баптаулардан үйлесімді Java таңдаңыз.",
+    "uk": "Ця версія Minecraft потребує Java {1} або новішої. Виберіть сумісну Java в налаштуваннях."
+  },
+  "Java {1} installation opened. Launch Minecraft again after installing.": {
+    "de": "Java-{1}-Installation geöffnet. Danach Minecraft erneut starten.",
+    "fr": "Installation de Java {1} ouverte. Relancez Minecraft après l’installation.",
+    "nl": "Installatie van Java {1} geopend. Start Minecraft opnieuw na installatie.",
+    "kk": "Java {1} орнатушысы ашылды. Орнатқан соң Minecraft ойынын қайта қосыңыз.",
+    "uk": "Відкрито інсталятор Java {1}. Після встановлення запустіть Minecraft знову."
+  },
+  "Version {1}": {
+    "de": "Version {1}",
+    "fr": "Version {1}",
+    "nl": "Versie {1}",
+    "kk": "{1} нұсқасы",
+    "uk": "Версія {1}"
+  },
+  "Found: {1}. Version: {2}.": {
+    "de": "Gefunden: {1}. Version: {2}.",
+    "fr": "Trouvé : {1}. Version : {2}.",
+    "nl": "Gevonden: {1}. Versie: {2}.",
+    "kk": "Табылды: {1}. Нұсқа: {2}.",
+    "uk": "Знайдено: {1}. Версія: {2}."
+  },
+  "Preparing Rust instance: {1}": {
+    "de": "Rust-Instanz wird vorbereitet: {1}",
+    "fr": "Préparation de l’instance Rust : {1}",
+    "nl": "Rust-instantie voorbereiden: {1}",
+    "kk": "Rust жинағы дайындалуда: {1}",
+    "uk": "Підготовка збірки Rust: {1}"
+  },
+  "Rust instance started: {1}": {
+    "de": "Rust-Instanz gestartet: {1}",
+    "fr": "Instance Rust lancée : {1}",
+    "nl": "Rust-instantie gestart: {1}",
+    "kk": "Rust жинағы іске қосылды: {1}",
+    "uk": "Збірку Rust запущено: {1}"
+  },
+  "Account: {1}": {
+    "de": "Konto: {1}",
+    "fr": "Compte : {1}",
+    "nl": "Account: {1}",
+    "kk": "Аккаунт: {1}",
+    "uk": "Обліковий запис: {1}"
+  },
+  "Playing: {1}": {
+    "de": "Wiedergabe: {1}",
+    "fr": "Lecture : {1}",
+    "nl": "Speelt af: {1}",
+    "kk": "Ойнатылуда: {1}",
+    "uk": "Відтворення: {1}"
+  },
+  "Paused: {1}": {
+    "de": "Pausiert: {1}",
+    "fr": "En pause : {1}",
+    "nl": "Gepauzeerd: {1}",
+    "kk": "Кідіртілді: {1}",
+    "uk": "Призупинено: {1}"
+  },
+  "Selected instance {1}.": {
+    "de": "Instanz {1} ausgewählt.",
+    "fr": "Instance {1} sélectionnée.",
+    "nl": "Instantie {1} geselecteerd.",
+    "kk": "{1} жинағы таңдалды.",
+    "uk": "Вибрано збірку {1}."
+  },
+  "Instance {1} created and selected.": {
+    "de": "Instanz {1} erstellt und ausgewählt.",
+    "fr": "Instance {1} créée et sélectionnée.",
+    "nl": "Instantie {1} gemaakt en geselecteerd.",
+    "kk": "{1} жинағы жасалды және таңдалды.",
+    "uk": "Збірку {1} створено й вибрано."
+  },
+  "Imported {1}.": {
+    "de": "{1} importiert.",
+    "fr": "{1} importé.",
+    "nl": "{1} geïmporteerd.",
+    "kk": "{1} импортталды.",
+    "uk": "Імпортовано {1}."
+  },
+  "{1} MB{2}": {
+    "de": "{1} MB{2}",
+    "fr": "{1} Mo{2}",
+    "nl": "{1} MB{2}",
+    "kk": "{1} МБ{2}",
+    "uk": "{1} МБ{2}"
+  },
+  "Minecraft exited with code {1}": {
+    "de": "Minecraft mit Code {1} beendet",
+    "fr": "Minecraft a quitté avec le code {1}",
+    "nl": "Minecraft afgesloten met code {1}",
+    "kk": "Minecraft {1} кодымен аяқталды",
+    "uk": "Minecraft завершився з кодом {1}"
+  },
+  "Downloading: {1}": {
+    "de": "Download: {1}",
+    "fr": "Téléchargement : {1}",
+    "nl": "Downloaden: {1}",
+    "kk": "Жүктелуде: {1}",
+    "uk": "Завантаження: {1}"
+  },
+  "Preparing {1} client...": {
+    "de": "Client {1} wird vorbereitet…",
+    "fr": "Préparation du client {1}…",
+    "nl": "Client {1} voorbereiden…",
+    "kk": "{1} клиенті дайындалуда…",
+    "uk": "Підготовка клієнта {1}…"
+  },
+  "Imported: {1}.": {
+    "de": "Importiert: {1}.",
+    "fr": "Importé : {1}.",
+    "nl": "Geïmporteerd: {1}.",
+    "kk": "Импортталды: {1}.",
+    "uk": "Імпортовано: {1}."
+  }
+};

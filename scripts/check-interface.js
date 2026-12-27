@@ -78,6 +78,28 @@ const assert = require('node:assert/strict');
       await page.screenshot({ path: path.join(output, name + '.png'), animations: 'disabled' });
     };
     await capture('auth');
+    if(process.argv.includes('--packs')){
+      await page.addScriptTag({url:'http://unique.localhost/renderer/language-drafts.js'});
+      const report=await page.evaluate(async()=>{
+        const el=document.getElementById('guest-button');
+        const original=document.documentElement.lang;
+        for(const [key,row] of Object.entries(window.languageDrafts))Object.assign(localizer.dictionary[key],row);
+        for(const pattern of window.translationPatterns)Object.assign(pattern,window.patternDrafts[pattern.en]);
+        const seen=[];
+        for(const lang of ['de','fr','nl','kk','uk']){
+          document.documentElement.lang=lang;
+          localizer.refresh();
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+          const expected=Object.entries(window.extraTranslations).find(([,row])=>row.en==='Play offline')[1][lang];
+          if(!el.textContent.includes(expected)||el.scrollWidth>el.clientWidth+1)throw Error(lang+' '+el.textContent);
+          seen.push(lang);
+        }
+        document.documentElement.lang=original;
+        localizer.refresh();
+        return seen;
+      });
+      console.log('Guest button language round trip',report);
+    }
     await page.fill('#guest-nick', 'Explorer');
     await page.click('#guest-button');
     await page.locator('#launcher-screen').waitFor({ state: 'visible' });
