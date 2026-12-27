@@ -3924,6 +3924,30 @@ registerHandler('profile-discover', (_,payload={})=>{
     return {success:true,profiles:profileTools.discover(payload.sourcePath).map(({root,...info})=>info)};
   } catch {return {success:false};}
 });
+const sharedOptions = require('./lib/shared-options');
+const sharedKey=(owner,id)=>'shared-'+packKey(owner,id);
+ipcMain.handle('build-instance-shared', (_,payload={})=>{
+  try {
+    const owner=localOwner(payload), id=payload.instanceId;
+    const target=findBuildInstance(owner,id);
+    if(!target || target.id!==id || activeWriters>1 || activeLaunches.size) throw Error('Unavailable');
+    sharedOptions.signature(target);
+    const key=sharedKey(owner,id), current=store.get(key);
+    const root=instancePaths.root(owner,id);
+    if(payload.action==='save'){
+      const source=findBuildInstance(owner,payload.source);
+      if(!source || source.id!==payload.source || root===gameStorage.root) throw Error('Invalid source');
+      const plan=sharedOptions.template(source,target,instancePaths.root(owner,source.id),root,payload.groups);
+      store.set(key,plan);
+    } else if(payload.action==='restore'||payload.action==='disable'){
+      if(payload.action==='restore' && current) sharedOptions.apply(current,target,root,true);
+      store.delete(key);
+    }
+    const plan=store.get(key);
+    return {success:true,source:plan?.source,groups:plan?.groups||[]};
+  } catch {return {success:false};}
+});
+
 registerHandler('profile-compare', async (_,payload={})=>{
   try {
     const owner=localOwner(payload);
@@ -5228,6 +5252,12 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
     event.sender.send('launch-progress', { stage: 'assets', name: 'Building resource packs' });
     const wallpaperPack = null;
     const playerAssetsPack = buildPlayerAssets(root, settings);
+    const sharedPlan=store.get(sharedKey(nickname,selectedInstance.id));
+    if(sharedPlan) {
+      if(root===gameStorage.root || root!==instancePaths.root(nickname,selectedInstance.id)) throw Error('Check the shared settings target.');
+      try {sharedOptions.apply(sharedPlan,selectedInstance,root);}
+      catch {throw Error('Minecraft options changed. Review shared settings or disable synchronization in the library.');}
+    }
     // Wallpaper belongs to the launcher only. Preserve all user resource packs.
     const optionsPath = path.join(root, 'options.txt');
     if (fs.existsSync(optionsPath)) {
@@ -5241,11 +5271,11 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
       });
       if (updated !== original) fs.writeFileSync(optionsPath, updated, 'utf8');
     }
-    core.writePerformanceOptions(root, maxFps);
+    if(!sharedPlan) core.writePerformanceOptions(root, maxFps);
     const registeredServers = uniqueServicesAllowed ? await getRegisteredServers(settings.projectId || 'unique') : [];
     const launchServer = registeredServers[0] || settings.server || PROJECT_SERVER;
     launchState.setStage('loader');
-    core.writeServers(root, registeredServers, PROJECT_SERVER.name, false);
+    if(uniqueServicesAllowed) core.writeServers(root, registeredServers, PROJECT_SERVER.name, false);
     event.sender.send('launch-progress', {
       stage: 'loader',
       name: `Preparing ${settings.modLoader === 'vanilla' ? 'Vanilla' : formatLoaderNameForLog(settings.modLoader)}`

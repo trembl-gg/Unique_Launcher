@@ -1229,6 +1229,7 @@ function renderInstanceList() {
           <button class="tiny-button instance-edit" type="button" data-instance-id="${escapeHtml(instance.id)}">Настройки сборки</button>
           ${instance.source === 'modrinth' && instance.modrinthProjectId ? '<button type="button" class="tiny-button pack-versions" data-instance-id="'+escapeHtml(instance.id)+'">'+packLabel(instance.id)+'</button>' : ''}
           ${buildInstances.length>1?'<button type="button" class="tiny-button instance-compare" data-instance-id="'+escapeHtml(instance.id)+'">'+uiText('Сравнить','Compare','Comparar')+'</button>':''}
+          ${instance.engine!=='horizon'?'<button type="button" class="tiny-button instance-share" data-instance-id="'+escapeHtml(instance.id)+'">'+uiText('Общие настройки Minecraft','Shared Minecraft settings','Ajustes compartidos de Minecraft')+'</button>':''}
           <button class="tiny-button instance-favorite" type="button" data-instance-id="${escapeHtml(instance.id)}" aria-pressed="${Boolean(instance.favorite)}">${instance.favorite ? '★ В избранном' : '☆ В избранное'}</button>
           <button class="tiny-button instance-content" type="button" data-instance-id="${escapeHtml(instance.id)}" data-content="mods">Моды</button>
           <button class="tiny-button instance-content" type="button" data-instance-id="${escapeHtml(instance.id)}" data-content="resourcepack">Текстуры</button>
@@ -1448,6 +1449,36 @@ function choiceRow(label, input) {
   wrap.append(input,' '+label);
   row.append(wrap);
   return row;
+}
+async function configureShared(id) {
+  const user=activeUser, target=buildInstances.find(i=>i.id===id);
+  if(!user||!target||launchActive)return;
+  const request=extra=>window.api.sharedOptions({...instancePayload(user,id),...extra});
+  const state=await request({});
+  if(user!==activeUser)return;
+  const title=target.name+' · '+uiText('Общие настройки Minecraft','Shared Minecraft settings','Ajustes compartidos');
+  const error=()=>showActionDialog({title,message:uiText('Проверьте совместимость, изменения в игре и наличие options.txt.','Check compatibility, in-game edits and options.txt.','Comprueba compatibilidad, cambios y options.txt.')});
+  if(!state.success)return error();
+  const sources=buildInstances.filter(i=>i.id!==id&&i.engine!=='horizon'&&i.minecraftVersion===target.minecraftVersion&&i.loader===target.loader&&(i.loaderVersion||'')===(target.loaderVersion||''));
+  const select=document.createElement('select');
+  for(const item of sources)select.add(new Option(item.name,item.id,false,item.id===state.source));
+  const action=document.createElement('select');
+  if(sources.length)action.add(new Option(uiText('Создать снимок','Capture template','Crear plantilla'),'save'));
+  if(state.source){
+    action.add(new Option(uiText('Отключить','Disable','Desactivar'),'disable'));
+    action.add(new Option(uiText('Восстановить и отключить','Restore and disable','Restaurar y desactivar'),'restore'));
+  }
+  if(!action.length)return showActionDialog({title,message:uiText('Нужна вторая Java-сборка той же версии и загрузчика.','Add another Java instance with matching version and loader.','Añade otra instancia Java con la misma versión y cargador.')});
+  const rows=[choiceRow(uiText('Действие','Action','Acción'),action)];
+  if(sources.length)rows.push(choiceRow(uiText('Источник','Source','Origen'),select));
+  const fields={};
+  for(const [key,label] of Object.entries({graphics:uiText('Графика','Graphics','Gráficos'),sound:uiText('Звук','Sound','Sonido'),controls:uiText('Управление','Controls','Controles'),language:uiText('Язык','Language','Idioma'),game:uiText('Игра','Gameplay','Juego')})){
+    const input=fields[key]=document.createElement('input');
+    input.type='checkbox';input.checked=state.groups.includes(key);rows.push(choiceRow(label,input));
+  }
+  if(!await showActionDialog({title,rows,message:uiText('Снимок применяется перед запуском этой сборки. Новый снимок заменяет точку возврата.','Applied before this instance starts. A new capture replaces the restore point.','Se aplica al iniciar esta instancia. Una nueva captura sustituye al punto de restauración.')})||user!==activeUser)return;
+  const result=await request({action:action.value,source:select.value,groups:Object.keys(fields).filter(k=>fields[k].checked)});
+  if(activeUser===user&&!result.success)return error();
 }
 async function compareInstance(id) {
   const user=activeUser, current=buildInstances.find(i=>i.id===id);
@@ -5030,6 +5061,8 @@ document.getElementById('pack-import-url-button').addEventListener('click', asyn
 });
 instanceList?.addEventListener('click', async (event) => {
   const compareButton=event.target.closest('.instance-compare');
+  const shareButton=event.target.closest('.instance-share');
+  if(shareButton)return configureShared(shareButton.dataset.instanceId);
   if(compareButton)return compareInstance(compareButton.dataset.instanceId);
   const packButton=event.target.closest('.pack-versions');
   if (packButton) return managePack(packButton);
