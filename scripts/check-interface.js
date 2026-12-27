@@ -107,6 +107,40 @@ const assert = require('node:assert/strict');
     await page.locator('#launcher-screen').waitFor({ state: 'visible' });
     page.on('dialog', async dialog => { errors.push(`Unexpected native dialog: ${dialog.message()}`); await dialog.dismiss(); });
     await page.waitForFunction(() => currentSettings && systemInfo);
+    if(process.argv.includes('--languages')){
+      const targets={main:'.rail-button[data-section=main]',library:'#rail-open-library',create:'#rail-create-instance',profile:'#active-user',settings:'.rail-button[data-section=settings]'};
+      await page.setViewportSize({width:1024,height:650});
+      for(const lang of ['ru','en','es','de','fr','nl','kk','uk']){
+        const audit=async section=>{
+          await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+          const result=await page.evaluate(()=>{
+            const visible=el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden';
+            const labels=[...document.querySelectorAll('.rail-button,.settings-tab,.back-button,button.primary-button')].filter(visible);
+            return {section:launcherScreen.dataset.activeSection,lang:document.documentElement.lang,
+              overflow:labels.filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>el.id||el.dataset.settingsTab||el.dataset.section||el.className),
+              untranslated:[...new Set(document.body.innerText.split('\n').map(t=>t.trim()).filter(t=>/[А-Яа-я]/.test(t)&&t.length<160))]};
+          });
+          assert.equal(result.section,section);assert.equal(result.lang,lang);
+          assert.deepEqual(result.overflow,[],lang+' '+section);
+          if(['de','fr','nl','en','es'].includes(lang)){
+            const left=result.untranslated.filter(t=>!['Русский','Қазақша','Українська'].includes(t));
+            assert.deepEqual(left,[],lang+' '+section);
+          }
+        };
+        await page.click(targets.settings);
+        await page.click('[data-settings-tab=custom]');
+        await page.selectOption('#language-select',lang,{force:true});
+        await page.waitForFunction(async lang=>document.documentElement.lang===lang&&(await window.api.getSettings({nickname:activeUser.nickname})).language===lang,lang);
+        for(const tab of ['custom','info','game','debug','experiments']){
+          await page.click('[data-settings-tab='+tab+']');await audit('settings');
+        }
+        for(const section of ['main','library','create','profile']){
+          await page.click(targets[section]);await audit(section);
+        }
+        console.log('PASS navigation',lang);
+      }
+      assert.deepEqual(errors,[]);return;
+    }
     if(process.argv.includes('--packs')){
       const initial=await page.evaluate(()=>currentSettings.language);
       for(const lang of ['de','fr','nl','kk','uk','en','es','ru',initial]){

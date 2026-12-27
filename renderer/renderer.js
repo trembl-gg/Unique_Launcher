@@ -974,6 +974,14 @@ function applyLanguage(language) {
   const copy = languageStrings[language] || languageStrings.ru;
   document.documentElement.lang = language || 'ru';
   translateStaticLabels(language || 'ru');
+  const emptyOption=fields.activeInstance?.options[0];
+  if(emptyOption&&!emptyOption.value&&!buildInstances.length){
+    emptyOption.textContent=copy.create;
+    syncCustomSelect(fields.activeInstance);
+  }
+  const offer=document.getElementById('season-offer');
+  if(!offer.hidden)renderSeasonOfferLabel(offer,seasonAt().name,language);
+  if(currentSettings)renderSelectedInstanceHeader();
   const streamerHints = window.interfaceLabels.find(row=>row.ru.startsWith('Скрывает окно лаунчера'));
   document.getElementById('streamer-hint').textContent = streamerHints[language] || streamerHints.en;
   renderSystemMemory();
@@ -1064,7 +1072,7 @@ function renderActiveInstanceSelect() {
   if (!buildInstances.length) {
     const option = document.createElement('option');
     option.value = '';
-    option.textContent = 'Создать сборку';
+    option.textContent = languageStrings[currentSettings?.language]?.create || languageStrings.ru.create;
     fields.activeInstance.appendChild(option);
     fields.activeInstance.value = '';
     syncCustomSelect(fields.activeInstance);
@@ -1092,7 +1100,7 @@ function renderSelectedInstanceHeader() {
   const instanceId = instance?.id || '';
   const changed = instanceName.dataset.instanceId !== undefined && instanceName.dataset.instanceId !== instanceId;
   instanceName.dataset.instanceId = instanceId;
-  if (instanceName) instanceName.textContent = instance?.name || 'Выберите сборку';
+  if (instanceName) instanceName.textContent = instance?.name || localizer.value('Выберите сборку',{},'text');
   const icon = document.getElementById('launch-instance-icon');
   icon.replaceChildren();
   icon.hidden = !instance;
@@ -1108,7 +1116,7 @@ function renderSelectedInstanceHeader() {
         tag.className = 'instance-version-tag'; tag.textContent = label;
         serverInfo.appendChild(tag);
       }
-    } else serverInfo.textContent = 'Создайте или импортируйте сборку';
+    } else serverInfo.textContent = localizer.value('Создать или импортировать сборку',{},'text');
   }
   if (changed) animatePanel(wallpaperPreview, 'x');
 }
@@ -1119,7 +1127,7 @@ function renderInstanceRail() {
 
   const activeId = currentSettings?.activeInstanceId || fields.activeInstance?.value || '';
   if (!buildInstances.length) {
-    instanceRail.innerHTML = '<span class="instance-rail-empty" title="Создайте или импортируйте сборку">?</span>';
+    instanceRail.innerHTML = '<span class="instance-rail-empty" title="Создать или импортировать сборку">?</span>';
     return;
   }
 
@@ -2640,16 +2648,17 @@ function seasonAt(date = new Date()) {
   return { name, key: name + '-' + (date.getFullYear() - Number(month === 1)) };
 }
 
+function renderSeasonOfferLabel(offer,name,language){
+  const range=name==='winter'?'❄ 01.12 – 10.01':'🎃 17.10 – 02.11';
+  offer.firstElementChild.textContent=range+' · '+window.launcherMessages.message(language,'offerSeason');
+}
 function offerSeason() {
   const offer = document.getElementById('season-offer');
   const { name, key } = seasonAt();
   const a = currentSettings?.appearance || {};
   offer.hidden = name === 'normal' || Boolean(a.season) || a.newYear || a.seasonOffer === key;
   if (offer.hidden) return;
-  const range = name === 'winter' ? '❄ 01.12 – 10.01' : '🎃 17.10 – 02.11';
-  offer.firstElementChild.textContent = range + ' · ' + ({
-    en: 'Enable automatic seasonal themes?', es: '¿Activar temas automáticos?'
-  }[currentSettings.language] || 'Включить сезонные темы автоматически?');
+  renderSeasonOfferLabel(offer,name,document.documentElement.lang);
   offer.querySelectorAll('button').forEach((button, index) => {
     button.onclick = async () => {
       offer.hidden = true;
