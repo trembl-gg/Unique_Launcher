@@ -1293,5 +1293,1671 @@ window.languageDrafts = {
     "nl": "Ongedaan maken",
     "kk": "Болдырмау",
     "uk": "Скасувати дію"
+  },
+  "Привязка Spotify отменена.": {
+    "de": "Spotify-Verbindung abgebrochen.",
+    "fr": "Connexion à Spotify annulée.",
+    "nl": "Spotify-verbinding geannuleerd.",
+    "kk": "Spotify байланысы тоқтатылды.",
+    "uk": "Підключення Spotify скасовано."
+  },
+  "Доступ Spotify не разрешён. Нажмите «Привязать Spotify», чтобы повторить.": {
+    "de": "Spotify-Zugriff verweigert. Für einen neuen Versuch „Spotify verbinden“ wählen.",
+    "fr": "Accès Spotify refusé. Sélectionnez « Connecter Spotify » pour réessayer.",
+    "nl": "Spotify-toegang geweigerd. Kies Spotify verbinden om opnieuw te proberen.",
+    "kk": "Spotify рұқсат бермеді. Қайталау үшін «Spotify қосу» таңдаңыз.",
+    "uk": "Spotify відмовив у доступі. Для повторної спроби виберіть «Підключити Spotify»."
+  },
+  "Не удалось привязать Spotify. Попробуйте ещё раз.": {
+    "de": "Verbindung zu Spotify fehlgeschlagen. Erneut versuchen.",
+    "fr": "Connexion à Spotify impossible. Réessayez.",
+    "nl": "Kan Spotify niet verbinden. Probeer opnieuw.",
+    "kk": "Spotify қосылмады. Қайталаңыз.",
+    "uk": "Не вдалося підключити Spotify. Повторіть спробу."
+  },
+  "Не удалось обновить Spotify.": {
+    "de": "Spotify konnte nicht aktualisiert werden.",
+    "fr": "Actualisation de Spotify impossible.",
+    "nl": "Spotify vernieuwen mislukt.",
+    "kk": "Spotify жаңартылмады.",
+    "uk": "Не вдалося оновити Spotify."
+  },
+  "Spotify не ответил за 2 минуты. Повторите привязку.": {
+    "de": "Spotify hat innerhalb von 2 Minuten nicht geantwortet. Erneut verbinden.",
+    "fr": "Spotify n’a pas répondu en 2 minutes. Réessayez de vous connecter.",
+    "nl": "Spotify reageerde niet binnen 2 minuten. Probeer opnieuw te verbinden.",
+    "kk": "Spotify 2 минут ішінде жауап бермеді. Қайта қосылыңыз.",
+    "uk": "Spotify не відповів за 2 хвилини. Підключіться знову."
+  },
+  "Spotify не ответил за 2 минуты. Проверьте Redirect URI и Client ID приложения.": {
+    "de": "Spotify hat innerhalb von 2 Minuten nicht geantwortet. Redirect URI und Client ID der App prüfen.",
+    "fr": "Spotify n’a pas répondu en 2 minutes. Vérifiez le Redirect URI et le Client ID de l’application.",
+    "nl": "Spotify reageerde niet binnen 2 minuten. Controleer de Redirect URI en Client ID van de app.",
+    "kk": "Spotify 2 минут ішінде жауап бермеді. Қолданбаның Redirect URI және Client ID мәндерін тексеріңіз.",
+    "uk": "Spotify не відповів за 2 хвилини. Перевірте Redirect URI й Client ID застосунку."
+  },
+  "Привязка Spotify истекла. Попробуйте ещё раз.": {
+    "de": "Spotify-Verbindungsanfrage abgelaufen. Erneut versuchen.",
+    "fr": "La demande de connexion à Spotify a expiré. Réessayez.",
+    "nl": "Spotify-verbindingsverzoek verlopen. Probeer opnieuw.",
+    "kk": "Spotify қосылу сұрауының мерзімі өтті. Қайталаңыз.",
+    "uk": "Час запиту на підключення Spotify минув. Повторіть спробу."
+  },
+  "Порт Spotify занят. Завершите другую привязку или перезапустите лаунчер.": {
+    "de": "Spotify-Rückrufport belegt. Andere Verbindung abschließen oder Launcher neu starten.",
+    "fr": "Port de rappel Spotify occupé. Terminez l’autre connexion ou redémarrez le lanceur.",
+    "nl": "Spotify-callbackpoort bezet. Rond de andere verbinding af of herstart de launcher.",
+    "kk": "Spotify кері байланыс порты бос емес. Басқа қосылымды аяқтаңыз не лаунчерді қайта қосыңыз.",
+    "uk": "Порт зворотного виклику Spotify зайнятий. Завершіть інше підключення або перезапустіть лаунчер."
+  },
+  "Играть (RUST)": {
+    "de": "Spielen (RUST)",
+    "fr": "Jouer (RUST)",
+    "nl": "Spelen (RUST)",
+    "kk": "Ойнау (RUST)",
+    "uk": "Грати (RUST)"
+  },
+  "RUST-версия Minecraft · Horizon": {
+    "de": "Minecraft in Rust · Horizon",
+    "fr": "Minecraft en Rust · Horizon",
+    "nl": "Minecraft in Rust · Horizon",
+    "kk": "Rust негізіндегі Minecraft · Horizon",
+    "uk": "Minecraft на Rust · Horizon"
+  },
+  "Разрешает создание и запуск сборок Horizon. Только для них кнопка запуска называется «Играть (RUST)».": {
+    "de": "Erlaubt das Erstellen und Starten von Horizon-Instanzen. Nur dort erscheint „Spielen (RUST)“.",
+    "fr": "Permet de créer et de lancer des instances Horizon. Elles seules affichent Jouer (RUST).",
+    "nl": "Hiermee kun je Horizon-instanties maken en starten. Alleen die tonen Spelen (RUST).",
+    "kk": "Horizon жинақтарын жасауға және іске қосуға мүмкіндік береді. «Ойнау (RUST)» тек соларда көрсетіледі.",
+    "uk": "Дозволяє створювати й запускати збірки Horizon. Лише для них видно «Грати (RUST)»."
+  },
+  "Экспериментальный клиент для Minecraft 26.3. Нужны Microsoft-аккаунт с Java Edition, horizon-client.exe и подготовленные ресурсы. Java-моды не поддерживаются. Для выбранной сборки создаётся отдельная Rust-копия миров, настроек и ресурс-паков. Java-моды и Java-шейдеры не запускаются; поддерживаются нативные моды в horizon-mods.": {
+    "de": "Experimenteller Minecraft-26.3-Client. Erfordert Microsoft-Konto mit Java Edition, horizon-client.exe und vorbereitete Ressourcen. Jede Instanz hat eigene Rust-Kopien von Welten, Einstellungen und Ressourcenpaketen. Java-Mods und Java-Shader laufen nicht. Native Mods in horizon-mods werden unterstützt.",
+    "fr": "Client expérimental Minecraft 26.3. Nécessite un compte Microsoft avec Java Edition, horizon-client.exe et des ressources préparées. Chaque instance possède sa propre copie Rust des mondes, paramètres et packs de ressources. Les mods et shaders Java ne fonctionnent pas. Les mods natifs dans horizon-mods sont pris en charge.",
+    "nl": "Experimentele Minecraft 26.3-client. Vereist een Microsoft-account met Java Edition, horizon-client.exe en voorbereide bronnen. Elke instantie heeft een eigen Rust-kopie van werelden, instellingen en bronpakketten. Java-mods en Java-shaders werken niet. Native mods in horizon-mods worden ondersteund.",
+    "kk": "Minecraft 26.3 сынақ клиенті. Java Edition бар Microsoft аккаунты, horizon-client.exe және дайын ресурстар қажет. Әр жинақта әлемдердің, баптаулардың және ресурс пакеттерінің жеке Rust көшірмесі бар. Java модтары мен шейдерлері жұмыс істемейді. horizon-mods ішіндегі төл модтарға қолдау бар.",
+    "uk": "Експериментальний клієнт Minecraft 26.3. Потрібні обліковий запис Microsoft із Java Edition, horizon-client.exe й підготовлені ресурси. Кожна збірка має окрему Rust-копію світів, налаштувань і пакетів ресурсів. Моди та шейдери Java не працюють. Підтримуються нативні моди в horizon-mods."
+  },
+  "Содержимое": {
+    "de": "Inhalte",
+    "fr": "Contenu",
+    "nl": "Inhoud",
+    "kk": "Мазмұн",
+    "uk": "Вміст"
+  },
+  "Файлы": {
+    "de": "Dateien",
+    "fr": "Fichiers",
+    "nl": "Bestanden",
+    "kk": "Файлдар",
+    "uk": "Файли"
+  },
+  "Логи": {
+    "de": "Protokolle",
+    "fr": "Journaux",
+    "nl": "Logboeken",
+    "kk": "Журналдар",
+    "uk": "Журнали"
+  },
+  "Папка логов": {
+    "de": "Protokollordner",
+    "fr": "Dossier des journaux",
+    "nl": "Logboekmap",
+    "kk": "Журналдар қалтасы",
+    "uk": "Тека журналів"
+  },
+  "Horizon · Minecraft на Rust": {
+    "de": "Horizon · Minecraft in Rust",
+    "fr": "Horizon · Minecraft en Rust",
+    "nl": "Horizon · Minecraft in Rust",
+    "kk": "Horizon · Rust негізіндегі Minecraft",
+    "uk": "Horizon · Minecraft на Rust"
+  },
+  "Клиент Horizon": {
+    "de": "Horizon-Client",
+    "fr": "Client Horizon",
+    "nl": "Horizon-client",
+    "kk": "Horizon клиенті",
+    "uk": "Клієнт Horizon"
+  },
+  "Выбрать клиент": {
+    "de": "Client auswählen",
+    "fr": "Choisir le client",
+    "nl": "Client kiezen",
+    "kk": "Клиентті таңдау",
+    "uk": "Вибрати клієнт"
+  },
+  "Выбрать ресурсы": {
+    "de": "Ressourcen auswählen",
+    "fr": "Choisir les ressources",
+    "nl": "Bronnen kiezen",
+    "kk": "Ресурстарды таңдау",
+    "uk": "Вибрати ресурси"
+  },
+  "Подготовленные ресурсы": {
+    "de": "Vorbereitete Ressourcen",
+    "fr": "Ressources préparées",
+    "nl": "Voorbereide bronnen",
+    "kk": "Дайын ресурстар",
+    "uk": "Підготовлені ресурси"
+  },
+  "Выберите horizon-client.exe": {
+    "de": "horizon-client.exe auswählen",
+    "fr": "Choisir horizon-client.exe",
+    "nl": "horizon-client.exe kiezen",
+    "kk": "horizon-client.exe таңдау",
+    "uk": "Вибрати horizon-client.exe"
+  },
+  "Папка ресурсов horizon-prepare": {
+    "de": "Ressourcenordner von horizon-prepare",
+    "fr": "Dossier de ressources horizon-prepare",
+    "nl": "Bronnenmap van horizon-prepare",
+    "kk": "horizon-prepare ресурс қалтасы",
+    "uk": "Тека ресурсів horizon-prepare"
+  },
+  "Запустить Horizon": {
+    "de": "Horizon starten",
+    "fr": "Lancer Horizon",
+    "nl": "Horizon starten",
+    "kk": "Horizon іске қосу",
+    "uk": "Запустити Horizon"
+  },
+  "Сайт Horizon": {
+    "de": "Horizon-Website",
+    "fr": "Site de Horizon",
+    "nl": "Horizon-website",
+    "kk": "Horizon сайты",
+    "uk": "Сайт Horizon"
+  },
+  "Экспериментальный клиент для Minecraft 26.3. Нужны Microsoft-аккаунт с Java Edition, horizon-client.exe и подготовленные ресурсы. Java-моды не поддерживаются. Миры хранятся отдельно от Java-сборок.": {
+    "de": "Experimenteller Minecraft-26.3-Client. Erfordert Microsoft-Konto mit Java Edition, horizon-client.exe und vorbereitete Ressourcen. Keine Java-Mods. Welten sind von Java-Instanzen getrennt.",
+    "fr": "Client expérimental Minecraft 26.3. Nécessite un compte Microsoft avec Java Edition, horizon-client.exe et des ressources préparées. Pas de mods Java. Mondes séparés des instances Java.",
+    "nl": "Experimentele Minecraft 26.3-client. Vereist een Microsoft-account met Java Edition, horizon-client.exe en voorbereide bronnen. Geen Java-mods. Werelden staan los van Java-instanties.",
+    "kk": "Minecraft 26.3 сынақ клиенті. Java Edition бар Microsoft аккаунты, horizon-client.exe және дайын ресурстар қажет. Java модтарына қолдау жоқ. Әлемдер Java жинақтарынан бөлек сақталады.",
+    "uk": "Експериментальний клієнт Minecraft 26.3. Потрібні обліковий запис Microsoft із Java Edition, horizon-client.exe та підготовлені ресурси. Моди Java не підтримуються. Світи зберігаються окремо від збірок Java."
+  },
+  "Можно установить готовую Fabric-сборку Modrinth для выбранной версии Minecraft.": {
+    "de": "Modrinth-Modpack für die gewählte Minecraft-Version installieren.",
+    "fr": "Installez un modpack Modrinth pour la version choisie de Minecraft.",
+    "nl": "Installeer een Modrinth-modpack voor de gekozen Minecraft-versie.",
+    "kk": "Таңдалған Minecraft нұсқасына Modrinth жинағын орнатыңыз.",
+    "uk": "Установіть збірку Modrinth для вибраної версії Minecraft."
+  },
+  "Поиск сборок на Modrinth": {
+    "de": "Modrinth-Modpacks suchen",
+    "fr": "Rechercher des modpacks Modrinth",
+    "nl": "Modrinth-modpacks zoeken",
+    "kk": "Modrinth жинақтарын іздеу",
+    "uk": "Шукати збірки Modrinth"
+  },
+  "Сборки Modrinth": {
+    "de": "Modrinth-Modpacks",
+    "fr": "Modpacks Modrinth",
+    "nl": "Modrinth-modpacks",
+    "kk": "Modrinth жинақтары",
+    "uk": "Збірки Modrinth"
+  },
+  "Найти сборки": {
+    "de": "Modpacks suchen",
+    "fr": "Trouver des modpacks",
+    "nl": "Modpacks zoeken",
+    "kk": "Жинақтарды іздеу",
+    "uk": "Знайти збірки"
+  },
+  "Поиск модов Modrinth": {
+    "de": "Modrinth-Mods suchen",
+    "fr": "Rechercher des mods Modrinth",
+    "nl": "Modrinth-mods zoeken",
+    "kk": "Modrinth модтарын іздеу",
+    "uk": "Шукати моди Modrinth"
+  },
+  "Название": {
+    "de": "Name",
+    "fr": "Nom",
+    "nl": "Naam",
+    "kk": "Атауы",
+    "uk": "Назва"
+  },
+  "Версия Minecraft": {
+    "de": "Minecraft-Version",
+    "fr": "Version de Minecraft",
+    "nl": "Minecraft-versie",
+    "kk": "Minecraft нұсқасы",
+    "uk": "Версія Minecraft"
+  },
+  "Настройки сборки": {
+    "de": "Instanzeinstellungen",
+    "fr": "Paramètres de l’instance",
+    "nl": "Instantie-instellingen",
+    "kk": "Жинақ баптаулары",
+    "uk": "Налаштування збірки"
+  },
+  "Параметры JVM": {
+    "de": "JVM-Argumente",
+    "fr": "Arguments JVM",
+    "nl": "JVM-argumenten",
+    "kk": "JVM аргументтері",
+    "uk": "Аргументи JVM"
+  },
+  "Параметры Minecraft": {
+    "de": "Minecraft-Argumente",
+    "fr": "Arguments Minecraft",
+    "nl": "Minecraft-argumenten",
+    "kk": "Minecraft аргументтері",
+    "uk": "Аргументи Minecraft"
+  },
+  "Только для этой сборки. Значения с пробелами заключайте в кавычки. ОЗУ задаётся в настройках. Изменения применятся при следующем запуске.": {
+    "de": "Nur für diese Instanz. Werte mit Leerzeichen in Anführungszeichen setzen. RAM in den Einstellungen festlegen. Gilt ab dem nächsten Start.",
+    "fr": "Pour cette instance uniquement. Mettez les valeurs avec espaces entre guillemets. Réglez la RAM dans les paramètres. Effet au prochain lancement.",
+    "nl": "Alleen voor deze instantie. Zet waarden met spaties tussen aanhalingstekens. Stel RAM in bij Instellingen. Geldt vanaf de volgende start.",
+    "kk": "Тек осы жинақ үшін. Бос орны бар мәндерді тырнақшаға алыңыз. Жедел жадты баптаулардан орнатыңыз. Өзгерістер келесі қосқанда қолданылады.",
+    "uk": "Лише для цієї збірки. Значення з пробілами беріть у лапки. Задайте оперативну пам’ять у налаштуваннях. Зміни діятимуть із наступного запуску."
+  },
+  "Некорректные параметры запуска.": {
+    "de": "Ungültige Startargumente.",
+    "fr": "Arguments de lancement non valides.",
+    "nl": "Ongeldige startargumenten.",
+    "kk": "Іске қосу аргументтері жарамсыз.",
+    "uk": "Хибні аргументи запуску."
+  },
+  "Закройте кавычки в параметрах запуска.": {
+    "de": "Anführungszeichen in den Startargumenten schließen.",
+    "fr": "Fermez les guillemets des arguments de lancement.",
+    "nl": "Sluit de aanhalingstekens in de startargumenten.",
+    "kk": "Іске қосу аргументтеріндегі тырнақшаны жабыңыз.",
+    "uk": "Закрийте лапки в аргументах запуску."
+  },
+  "Используйте JVM-параметры -D, -XX или -Xss. ОЗУ задаётся в настройках.": {
+    "de": "JVM-Argumente -D, -XX oder -Xss verwenden. RAM in den Einstellungen festlegen.",
+    "fr": "Utilisez les arguments JVM -D, -XX ou -Xss. Réglez la RAM dans les paramètres.",
+    "nl": "Gebruik JVM-argumenten -D, -XX of -Xss. Stel RAM in bij Instellingen.",
+    "kk": "JVM үшін -D, -XX немесе -Xss қолданыңыз. Жедел жадты баптаулардан орнатыңыз.",
+    "uk": "Використовуйте аргументи JVM -D, -XX або -Xss. Задайте оперативну пам’ять у налаштуваннях."
+  },
+  "Нельзя переопределять аккаунт и служебные пути игры.": {
+    "de": "Konto und verwaltete Spielpfade können nicht überschrieben werden.",
+    "fr": "Impossible de remplacer le compte et les chemins de jeu gérés.",
+    "nl": "Account en beheerde spelpaden kunnen niet worden overschreven.",
+    "kk": "Аккаунт пен басқарылатын ойын жолдарын өзгертуге болмайды.",
+    "uk": "Не можна перевизначити обліковий запис і керовані шляхи гри."
+  },
+  "Игра завершилась с ошибкой": {
+    "de": "Spiel abgestürzt",
+    "fr": "Le jeu a planté",
+    "nl": "Het spel is gecrasht",
+    "kk": "Ойын істен шықты",
+    "uk": "Гра аварійно завершилася"
+  },
+  "Код завершения": {
+    "de": "Exitcode",
+    "fr": "Code de sortie",
+    "nl": "Afsluitcode",
+    "kk": "Шығу коды",
+    "uk": "Код завершення"
+  },
+  "Подробности доступны в журнале запуска.": {
+    "de": "Details im Startprotokoll.",
+    "fr": "Consultez le journal de lancement pour plus de détails.",
+    "nl": "Details staan in het startlogboek.",
+    "kk": "Толығырақ іске қосу журналында.",
+    "uk": "Подробиці в журналі запуску."
+  },
+  "Закрыть": {
+    "de": "Schließen",
+    "fr": "Fermer",
+    "nl": "Sluiten",
+    "kk": "Жабу",
+    "uk": "Закрити"
+  },
+  "Копировать логи": {
+    "de": "Protokolle kopieren",
+    "fr": "Copier les journaux",
+    "nl": "Logboeken kopiëren",
+    "kk": "Журналдарды көшіру",
+    "uk": "Копіювати журнали"
+  },
+  "Файлы устанавливаются только в выбранную сборку.": {
+    "de": "Dateien werden nur in der gewählten Instanz installiert.",
+    "fr": "Les fichiers sont installés uniquement dans l’instance sélectionnée.",
+    "nl": "Bestanden worden alleen in de gekozen instantie geïnstalleerd.",
+    "kk": "Файлдар тек таңдалған жинаққа орнатылады.",
+    "uk": "Файли встановлюються лише у вибрану збірку."
+  },
+  "Привязать Spotify": {
+    "de": "Spotify verbinden",
+    "fr": "Connecter Spotify",
+    "nl": "Spotify verbinden",
+    "kk": "Spotify қосу",
+    "uk": "Підключити Spotify"
+  },
+  "Отключить": {
+    "de": "Trennen",
+    "fr": "Déconnecter",
+    "nl": "Verbinding verbreken",
+    "kk": "Ажырату",
+    "uk": "Від’єднати"
+  },
+  "привязан": {
+    "de": "verbunden",
+    "fr": "connecté",
+    "nl": "verbonden",
+    "kk": "қосылған",
+    "uk": "підключено"
+  },
+  "не привязан": {
+    "de": "nicht verbunden",
+    "fr": "non connecté",
+    "nl": "niet verbonden",
+    "kk": "қосылмаған",
+    "uk": "не підключено"
+  },
+  "слушает": {
+    "de": "Wiedergabe",
+    "fr": "lecture en cours",
+    "nl": "speelt af",
+    "kk": "ойнатылуда",
+    "uk": "відтворення"
+  },
+  "пауза": {
+    "de": "pausiert",
+    "fr": "en pause",
+    "nl": "gepauzeerd",
+    "kk": "кідіртілді",
+    "uk": "призупинено"
+  },
+  "Spotify не привязан.": {
+    "de": "Spotify ist nicht verbunden.",
+    "fr": "Spotify n’est pas connecté.",
+    "nl": "Spotify is niet verbonden.",
+    "kk": "Spotify қосылмаған.",
+    "uk": "Spotify не підключено."
+  },
+  "Spotify подключен, сейчас ничего не играет.": {
+    "de": "Spotify verbunden. Keine Wiedergabe.",
+    "fr": "Spotify connecté. Aucune lecture en cours.",
+    "nl": "Spotify verbonden. Er wordt niets afgespeeld.",
+    "kk": "Spotify қосылған. Ештеңе ойнатылмайды.",
+    "uk": "Spotify підключено. Нічого не відтворюється."
+  },
+  "Музыка появится здесь после привязки.": {
+    "de": "Nach dem Verbinden erscheint hier Musik.",
+    "fr": "La musique s’affichera ici après connexion.",
+    "nl": "Na verbinding verschijnt hier muziek.",
+    "kk": "Қосылған соң музыка осында көрсетіледі.",
+    "uk": "Після підключення тут з’явиться музика."
+  },
+  "Открой браузер и разреши доступ Spotify...": {
+    "de": "Browser öffnen und Spotify-Zugriff erlauben…",
+    "fr": "Ouvrez votre navigateur et autorisez Spotify…",
+    "nl": "Open je browser en geef Spotify toestemming…",
+    "kk": "Браузерді ашып, Spotify қызметіне рұқсат беріңіз…",
+    "uk": "Відкрийте браузер і авторизуйте Spotify…"
+  },
+  "Обложка трека": {
+    "de": "Titelbild",
+    "fr": "Pochette du titre",
+    "nl": "Trackhoes",
+    "kk": "Трек мұқабасы",
+    "uk": "Обкладинка треку"
+  },
+  "Spotify требует повторной привязки. Нажми «Привязать Spotify» ещё раз.": {
+    "de": "Über „Spotify verbinden“ erneut verbinden.",
+    "fr": "Reconnectez-vous avec « Connecter Spotify ».",
+    "nl": "Maak opnieuw verbinding via ‘Spotify verbinden’.",
+    "kk": "«Spotify қосу» арқылы қайта қосылыңыз.",
+    "uk": "Повторно підключіться через «Підключити Spotify»."
+  },
+  "Настройки подключения Spotify": {
+    "de": "Spotify-Verbindungseinstellungen",
+    "fr": "Paramètres de connexion Spotify",
+    "nl": "Spotify-verbindingsinstellingen",
+    "kk": "Spotify қосылым баптаулары",
+    "uk": "Налаштування підключення Spotify"
+  },
+  "Стандартный Client ID": {
+    "de": "Standard-Client-ID",
+    "fr": "Client ID par défaut",
+    "nl": "Standaard Client ID",
+    "kk": "Әдепкі Client ID",
+    "uk": "Типовий Client ID"
+  },
+  "Сохранить Client ID": {
+    "de": "Client ID speichern",
+    "fr": "Enregistrer le Client ID",
+    "nl": "Client ID opslaan",
+    "kk": "Client ID сақтау",
+    "uk": "Зберегти Client ID"
+  },
+  "Добавьте этот Redirect URI в Spotify Dashboard. Пустое поле возвращает стандартный Client ID.": {
+    "de": "Diese Redirect URI im Spotify Dashboard hinzufügen. Für die Standard-Client-ID das Feld leer lassen.",
+    "fr": "Ajoutez ce Redirect URI dans le tableau de bord Spotify. Laissez le champ vide pour le Client ID par défaut.",
+    "nl": "Voeg deze Redirect URI toe in het Spotify Dashboard. Laat het veld leeg voor de standaard Client ID.",
+    "kk": "Spotify Dashboard ішінде осы Redirect URI мәнін қосыңыз. Әдепкі Client ID үшін өрісті бос қалдырыңыз.",
+    "uk": "Додайте цей Redirect URI у Spotify Dashboard. Залиште поле порожнім для типового Client ID."
+  },
+  "Вставьте Client ID приложения Spotify из 32 шестнадцатеричных символов.": {
+    "de": "32-stellige hexadezimale Client ID der Spotify-App eingeben.",
+    "fr": "Saisissez les 32 caractères hexadécimaux du Client ID de votre application Spotify.",
+    "nl": "Voer de 32 hexadecimale tekens van de Client ID van je Spotify-app in.",
+    "kk": "Spotify қолданбасының 32 таңбалы оналтылық Client ID мәнін енгізіңіз.",
+    "uk": "Введіть 32 шістнадцяткові символи Client ID застосунку Spotify."
+  },
+  "Укажите свой Client ID в настройках Spotify в профиле.": {
+    "de": "Client ID im Profil unter Spotify-Verbindungseinstellungen eingeben.",
+    "fr": "Saisissez votre Client ID dans les paramètres de connexion Spotify du profil.",
+    "nl": "Voer je Client ID in bij de Spotify-verbindingsinstellingen in je profiel.",
+    "kk": "Профильдегі Spotify қосылым баптауларына Client ID енгізіңіз.",
+    "uk": "Введіть Client ID в налаштуваннях підключення Spotify у профілі."
+  },
+  "Настройки Spotify сохранены.": {
+    "de": "Spotify-Einstellungen gespeichert.",
+    "fr": "Paramètres Spotify enregistrés.",
+    "nl": "Spotify-instellingen opgeslagen.",
+    "kk": "Spotify баптаулары сақталды.",
+    "uk": "Налаштування Spotify збережено."
+  },
+  "Client ID сохранён. Подключите Spotify снова.": {
+    "de": "Client ID gespeichert. Spotify erneut verbinden.",
+    "fr": "Client ID enregistré. Reconnectez Spotify.",
+    "nl": "Client ID opgeslagen. Verbind Spotify opnieuw.",
+    "kk": "Client ID сақталды. Spotify қайта қосыңыз.",
+    "uk": "Client ID збережено. Підключіть Spotify знову."
+  },
+  "Не удалось сохранить Client ID.": {
+    "de": "Client ID konnte nicht gespeichert werden.",
+    "fr": "Enregistrement du Client ID impossible.",
+    "nl": "Client ID opslaan mislukt.",
+    "kk": "Client ID сақталмады.",
+    "uk": "Не вдалося зберегти Client ID."
+  },
+  "Мои сборки": {
+    "de": "Meine Instanzen",
+    "fr": "Mes instances",
+    "nl": "Mijn instanties",
+    "kk": "Менің жинақтарым",
+    "uk": "Мої збірки"
+  },
+  "Создать сборку": {
+    "de": "Instanz erstellen",
+    "fr": "Créer une instance",
+    "nl": "Instantie maken",
+    "kk": "Жинақ жасау",
+    "uk": "Створити збірку"
+  },
+  "Поиск сборок": {
+    "de": "Instanzen suchen",
+    "fr": "Rechercher des instances",
+    "nl": "Instanties zoeken",
+    "kk": "Жинақтарды іздеу",
+    "uk": "Пошук збірок"
+  },
+  "Порядок сборок": {
+    "de": "Instanzreihenfolge",
+    "fr": "Ordre des instances",
+    "nl": "Volgorde van instanties",
+    "kk": "Жинақтар реті",
+    "uk": "Порядок збірок"
+  },
+  "Изменить аватарку и название": {
+    "de": "Symbol und Namen ändern",
+    "fr": "Modifier l’icône et le nom",
+    "nl": "Pictogram en naam wijzigen",
+    "kk": "Белгіше мен атауды өзгерту",
+    "uk": "Змінити піктограму й назву"
+  },
+  "Изменить оформление сборки": {
+    "de": "Instanz anpassen",
+    "fr": "Personnaliser l’instance",
+    "nl": "Instantie aanpassen",
+    "kk": "Жинақты баптау",
+    "uk": "Налаштувати збірку"
+  },
+  "Управление содержимым сборки": {
+    "de": "Instanzinhalte verwalten",
+    "fr": "Gérer le contenu de l’instance",
+    "nl": "Instantie-inhoud beheren",
+    "kk": "Жинақ мазмұнын басқару",
+    "uk": "Керувати вмістом збірки"
+  },
+  "По запросу ничего не найдено.": {
+    "de": "Keine Ergebnisse.",
+    "fr": "Aucun résultat.",
+    "nl": "Geen resultaten.",
+    "kk": "Нәтиже жоқ.",
+    "uk": "Нічого не знайдено."
+  },
+  "Моды сборки": {
+    "de": "Instanz-Mods",
+    "fr": "Mods de l’instance",
+    "nl": "Mods van de instantie",
+    "kk": "Жинақ модтары",
+    "uk": "Моди збірки"
+  },
+  "Текстуры сборки": {
+    "de": "Ressourcenpakete der Instanz",
+    "fr": "Packs de ressources de l’instance",
+    "nl": "Bronpakketten van de instantie",
+    "kk": "Жинақ ресурс пакеттері",
+    "uk": "Пакети ресурсів збірки"
+  },
+  "Шейдеры сборки": {
+    "de": "Shader der Instanz",
+    "fr": "Shaders de l’instance",
+    "nl": "Shaders van de instantie",
+    "kk": "Жинақ шейдерлері",
+    "uk": "Шейдери збірки"
+  },
+  "Миры сборки": {
+    "de": "Welten der Instanz",
+    "fr": "Mondes de l’instance",
+    "nl": "Werelden van de instantie",
+    "kk": "Жинақ әлемдері",
+    "uk": "Світи збірки"
+  },
+  "Моды выбранной сборки": {
+    "de": "Mods der gewählten Instanz",
+    "fr": "Mods de l’instance sélectionnée",
+    "nl": "Mods van de gekozen instantie",
+    "kk": "Таңдалған жинақ модтары",
+    "uk": "Моди вибраної збірки"
+  },
+  "Сборка не найдена.": {
+    "de": "Instanz nicht gefunden.",
+    "fr": "Instance introuvable.",
+    "nl": "Instantie niet gevonden.",
+    "kk": "Жинақ табылмады.",
+    "uk": "Збірку не знайдено."
+  },
+  "Не удалось сохранить сборку.": {
+    "de": "Instanz konnte nicht gespeichert werden.",
+    "fr": "Enregistrement de l’instance impossible.",
+    "nl": "Instantie opslaan mislukt.",
+    "kk": "Жинақ сақталмады.",
+    "uk": "Не вдалося зберегти збірку."
+  },
+  "Название должно содержать от 1 до 80 символов.": {
+    "de": "Name muss 1 bis 80 Zeichen enthalten.",
+    "fr": "Le nom doit contenir de 1 à 80 caractères.",
+    "nl": "Naam moet 1 tot 80 tekens bevatten.",
+    "kk": "Атауы 1–80 таңбадан тұруы керек.",
+    "uk": "Назва має містити від 1 до 80 символів."
+  },
+  "Выберите PNG, JPG или WebP до 10 МБ.": {
+    "de": "PNG, JPG oder WebP bis 10 MB auswählen.",
+    "fr": "Choisissez un PNG, JPG ou WebP de 10 Mo maximum.",
+    "nl": "Kies PNG, JPG of WebP tot 10 MB.",
+    "kk": "10 МБ дейінгі PNG, JPG немесе WebP таңдаңыз.",
+    "uk": "Виберіть PNG, JPG чи WebP до 10 МБ."
+  },
+  "Удаление через 5 секунд или при запуске Minecraft.": {
+    "de": "Löschung in 5 Sekunden oder beim Minecraft-Start.",
+    "fr": "Suppression dans 5 secondes ou au lancement de Minecraft.",
+    "nl": "Verwijdering over 5 seconden of bij het starten van Minecraft.",
+    "kk": "5 секундтан кейін немесе Minecraft қосылғанда өшіріледі.",
+    "uk": "Видалення через 5 секунд або під час запуску Minecraft."
+  },
+  "Пользовательские моды не добавлены": {
+    "de": "Keine Mods installiert",
+    "fr": "Aucun mod installé",
+    "nl": "Geen mods geïnstalleerd",
+    "kk": "Модтар орнатылмаған",
+    "uk": "Модів не встановлено"
+  },
+  "Delete mod": {
+    "de": "Mod löschen",
+    "fr": "Supprimer le mod",
+    "nl": "Mod verwijderen",
+    "kk": "Модты өшіру",
+    "uk": "Видалити мод"
+  },
+  "Toggle mod": {
+    "de": "Mod umschalten",
+    "fr": "Activer ou désactiver le mod",
+    "nl": "Mod in- of uitschakelen",
+    "kk": "Модты қосу не өшіру",
+    "uk": "Увімкнути або вимкнути мод"
+  },
+  "Delete": {
+    "de": "Löschen",
+    "fr": "Supprimer",
+    "nl": "Verwijderen",
+    "kk": "Өшіру",
+    "uk": "Видалити"
+  },
+  "disabled": {
+    "de": "deaktiviert",
+    "fr": "désactivé",
+    "nl": "uitgeschakeld",
+    "kk": "өшірулі",
+    "uk": "вимкнено"
+  },
+  "Перед первым запуском создай локальную сборку или установи сборку с Modrinth.": {
+    "de": "Vor dem Start lokale Instanz erstellen oder Modrinth-Modpack installieren.",
+    "fr": "Avant le lancement, créez une instance locale ou installez un modpack Modrinth.",
+    "nl": "Maak voor het starten een lokale instantie of installeer een Modrinth-modpack.",
+    "kk": "Іске қоспас бұрын жергілікті жинақ жасаңыз не Modrinth жинағын орнатыңыз.",
+    "uk": "Перед запуском створіть локальну збірку або встановіть збірку Modrinth."
+  },
+  "Папка игры": {
+    "de": "Spielordner",
+    "fr": "Dossier du jeu",
+    "nl": "Spelmap",
+    "kk": "Ойын қалтасы",
+    "uk": "Тека гри"
+  },
+  "Изменить папку": {
+    "de": "Ordner ändern",
+    "fr": "Changer de dossier",
+    "nl": "Map wijzigen",
+    "kk": "Қалтаны өзгерту",
+    "uk": "Змінити теку"
+  },
+  "Рядом с лаунчером": {
+    "de": "Neben dem Launcher",
+    "fr": "À côté du lanceur",
+    "nl": "Naast de launcher",
+    "kk": "Лаунчер жанында",
+    "uk": "Поруч із лаунчером"
+  },
+  "Перенос выполняется при следующем запуске. Исходная папка сохраняется. Нужна пустая папка и место для копии.": {
+    "de": "Beim nächsten Start werden die Dateien kopiert. Der alte Ordner bleibt erhalten. Leeren Ordner mit genug Platz wählen.",
+    "fr": "Les fichiers seront copiés au prochain lancement. Le dossier d’origine sera conservé. Choisissez un dossier vide avec assez d’espace.",
+    "nl": "Bestanden worden bij de volgende start gekopieerd. De oorspronkelijke map blijft behouden. Kies een lege map met genoeg ruimte.",
+    "kk": "Файлдар келесі іске қосқанда көшіріледі. Бастапқы қалта сақталады. Орын жеткілікті бос қалтаны таңдаңыз.",
+    "uk": "Файли скопіюються під час наступного запуску. Початкова тека збережеться. Виберіть порожню теку з достатнім місцем."
+  },
+  "Перезапустите лаунчер для переноса файлов.": {
+    "de": "Zum Kopieren der Dateien Launcher neu starten.",
+    "fr": "Redémarrez le lanceur pour copier les fichiers.",
+    "nl": "Herstart de launcher om bestanden te kopiëren.",
+    "kk": "Файлдарды көшіру үшін лаунчерді қайта қосыңыз.",
+    "uk": "Перезапустіть лаунчер, щоб скопіювати файли."
+  },
+  "Загрузка лаунчера…": {
+    "de": "Launcher wird geladen…",
+    "fr": "Chargement du lanceur…",
+    "nl": "Launcher laden…",
+    "kk": "Лаунчер жүктелуде…",
+    "uk": "Завантаження лаунчера…"
+  },
+  "Играть": {
+    "de": "Spielen",
+    "fr": "Jouer",
+    "nl": "Spelen",
+    "kk": "Ойнау",
+    "uk": "Грати"
+  },
+  "HD скин": {
+    "de": "HD-Skin",
+    "fr": "Skin HD",
+    "nl": "HD-skin",
+    "kk": "HD скин",
+    "uk": "HD-скін"
+  },
+  "Плащ": {
+    "de": "Umhang",
+    "fr": "Cape",
+    "nl": "Cape",
+    "kk": "Плащ",
+    "uk": "Плащ"
+  },
+  "3D модель": {
+    "de": "3D-Modell",
+    "fr": "Modèle 3D",
+    "nl": "3D-model",
+    "kk": "3D үлгісі",
+    "uk": "3D-модель"
+  },
+  "проверка": {
+    "de": "wird geprüft",
+    "fr": "vérification",
+    "nl": "controleren",
+    "kk": "тексерілуде",
+    "uk": "перевірка"
+  },
+  "Серверы": {
+    "de": "Server",
+    "fr": "Serveurs",
+    "nl": "Servers",
+    "kk": "Серверлер",
+    "uk": "Сервери"
+  },
+  "ожидание списка": {
+    "de": "warte auf Liste",
+    "fr": "en attente de la liste",
+    "nl": "wachten op lijst",
+    "kk": "тізім күтілуде",
+    "uk": "очікування списку"
+  },
+  "Моды, скин, плащ и ресурс-паки будут подготовлены перед запуском.": {
+    "de": "Mods, Skin, Umhang und Ressourcenpakete werden vor dem Start vorbereitet.",
+    "fr": "Les mods, le skin, la cape et les packs de ressources sont préparés avant le lancement.",
+    "nl": "Mods, skin, cape en bronpakketten worden voor de start voorbereid.",
+    "kk": "Модтар, скин, плащ және ресурс пакеттері іске қосу алдында дайындалады.",
+    "uk": "Моди, скін, плащ і пакети ресурсів готуються перед запуском."
+  },
+  "Серверные сборки": {
+    "de": "Server-Modpacks",
+    "fr": "Modpacks de serveur",
+    "nl": "Servermodpacks",
+    "kk": "Сервер жинақтары",
+    "uk": "Серверні збірки"
+  },
+  "Локальные карточки Lite/Normal/Ultra скрыты. Каталог показывает только Modrinth и сборки поддерживаемых серверов.": {
+    "de": "Modrinth und unterstützte Server-Modpacks durchsuchen.",
+    "fr": "Parcourez Modrinth et les modpacks de serveur compatibles.",
+    "nl": "Blader door Modrinth en ondersteunde servermodpacks.",
+    "kk": "Modrinth пен қолдау көрсетілетін сервер жинақтарын шолыңыз.",
+    "uk": "Перегляньте Modrinth і підтримувані серверні збірки."
+  },
+  "Лаунчер проверяет релизы из настроенного update feed.": {
+    "de": "Der Launcher prüft die eingestellte Updatequelle.",
+    "fr": "Le lanceur vérifie la source de mises à jour configurée.",
+    "nl": "De launcher controleert de ingestelde updatebron.",
+    "kk": "Лаунчер орнатылған жаңарту көзін тексереді.",
+    "uk": "Лаунчер перевіряє налаштоване джерело оновлень."
+  },
+  "Содержимое сборки": {
+    "de": "Instanzinhalte",
+    "fr": "Contenu de l’instance",
+    "nl": "Instantie-inhoud",
+    "kk": "Жинақ мазмұны",
+    "uk": "Вміст збірки"
+  },
+  "Пока ничего не установлено.": {
+    "de": "Noch nichts installiert.",
+    "fr": "Rien n’est installé.",
+    "nl": "Nog niets geïnstalleerd.",
+    "kk": "Әзірге ештеңе орнатылмаған.",
+    "uk": "Поки нічого не встановлено."
+  },
+  "ВАШ MINECRAFT. ВАШИ ПРАВИЛА.": {
+    "de": "DEIN MINECRAFT. DEINE REGELN.",
+    "fr": "VOTRE MINECRAFT. VOS RÈGLES.",
+    "nl": "JOUW MINECRAFT. JOUW REGELS.",
+    "kk": "ӨЗ MINECRAFT-ЫҢ. ӨЗ ЕРЕЖЕҢ.",
+    "uk": "ТВІЙ MINECRAFT. ТВОЇ ПРАВИЛА."
+  },
+  "Любимые сборки, моды и миры — в одном месте. Настройте свой Minecraft и возвращайтесь к игре.": {
+    "de": "Deine Lieblingsinstanzen, Mods und Welten an einem Ort. Passe Minecraft an und spiele weiter.",
+    "fr": "Vos instances, mods et mondes préférés au même endroit. Personnalisez Minecraft et reprenez la partie.",
+    "nl": "Je favoriete instanties, mods en werelden bij elkaar. Pas Minecraft aan en speel verder.",
+    "kk": "Таңдаулы жинақтар, модтар мен әлемдер бір жерде. Minecraft ойынын баптап, ойынды жалғастырыңыз.",
+    "uk": "Улюблені збірки, моди та світи в одному місці. Налаштуйте Minecraft і повертайтеся до гри."
+  },
+  "Свои сборки": {
+    "de": "Deine Instanzen",
+    "fr": "Vos instances",
+    "nl": "Je instanties",
+    "kk": "Жинақтарыңыз",
+    "uk": "Ваші збірки"
+  },
+  "Microsoft и офлайн": {
+    "de": "Microsoft und offline",
+    "fr": "Microsoft et hors ligne",
+    "nl": "Microsoft en offline",
+    "kk": "Microsoft және желісіз",
+    "uk": "Microsoft та офлайн"
+  },
+  "Лицензионный аккаунт Microsoft или локальный офлайн-профиль.": {
+    "de": "Microsoft-Konto oder lokales Offline-Profil.",
+    "fr": "Compte Microsoft ou profil local hors ligne.",
+    "nl": "Microsoft-account of lokaal offlineprofiel.",
+    "kk": "Microsoft аккаунты немесе жергілікті офлайн профиль.",
+    "uk": "Обліковий запис Microsoft або локальний офлайн-профіль."
+  },
+  "Вход откроется в браузере Microsoft. Лаунчер не запрашивает ваш пароль.": {
+    "de": "Die Anmeldung öffnet sich im Browser. Der Launcher fragt nie nach deinem Passwort.",
+    "fr": "La connexion s’ouvre dans le navigateur. Le lanceur ne demande jamais votre mot de passe.",
+    "nl": "Aanmelden gebeurt in je browser. De launcher vraagt nooit om je wachtwoord.",
+    "kk": "Кіру браузерде ашылады. Лаунчер құпиясөзіңізді ешқашан сұрамайды.",
+    "uk": "Вхід відкриється у браузері. Лаунчер ніколи не запитує пароль."
+  },
+  "Офлайн-профиль работает на одиночной игре и серверах без online-mode.": {
+    "de": "Offline-Profile funktionieren im Einzelspiel und auf Servern ohne online-mode.",
+    "fr": "Les profils hors ligne fonctionnent en solo et sur les serveurs sans online-mode.",
+    "nl": "Offlineprofielen werken in singleplayer en op servers zonder online-mode.",
+    "kk": "Офлайн профильдер жеке ойында және online-mode өшірілген серверлерде жұмыс істейді.",
+    "uk": "Офлайн-профілі працюють у грі наодинці й на серверах без online-mode."
+  },
+  "Сборка": {
+    "de": "Instanz",
+    "fr": "Instance",
+    "nl": "Instantie",
+    "kk": "Жинақ",
+    "uk": "Збірка"
+  },
+  "готов к запуску": {
+    "de": "startbereit",
+    "fr": "prêt à lancer",
+    "nl": "klaar om te starten",
+    "kk": "іске қосуға дайын",
+    "uk": "готово до запуску"
+  },
+  "Запустить": {
+    "de": "Starten",
+    "fr": "Lancer",
+    "nl": "Starten",
+    "kk": "Іске қосу",
+    "uk": "Запустити"
+  },
+  "Остановить": {
+    "de": "Stoppen",
+    "fr": "Arrêter",
+    "nl": "Stoppen",
+    "kk": "Тоқтату",
+    "uk": "Зупинити"
+  },
+  "Остановить запуск": {
+    "de": "Start abbrechen",
+    "fr": "Annuler le lancement",
+    "nl": "Start annuleren",
+    "kk": "Іске қосуды тоқтату",
+    "uk": "Скасувати запуск"
+  },
+  "Версия": {
+    "de": "Version",
+    "fr": "Version",
+    "nl": "Versie",
+    "kk": "Нұсқа",
+    "uk": "Версія"
+  },
+  "ОЗУ": {
+    "de": "RAM",
+    "fr": "Mémoire vive",
+    "nl": "RAM",
+    "kk": "Жедел жад",
+    "uk": "Оперативна пам’ять"
+  },
+  "Аккаунты": {
+    "de": "Konten",
+    "fr": "Comptes",
+    "nl": "Accounts",
+    "kk": "Аккаунттар",
+    "uk": "Облікові записи"
+  },
+  "Добавить": {
+    "de": "Hinzufügen",
+    "fr": "Ajouter",
+    "nl": "Toevoegen",
+    "kk": "Қосу",
+    "uk": "Додати"
+  },
+  "Моды проекта": {
+    "de": "Instanz-Mods",
+    "fr": "Mods de l’instance",
+    "nl": "Mods van de instantie",
+    "kk": "Жинақ модтары",
+    "uk": "Моди збірки"
+  },
+  "Обновить": {
+    "de": "Aktualisieren",
+    "fr": "Actualiser",
+    "nl": "Vernieuwen",
+    "kk": "Жаңарту",
+    "uk": "Оновити"
+  },
+  "не выбран": {
+    "de": "nicht ausgewählt",
+    "fr": "non sélectionné",
+    "nl": "niet geselecteerd",
+    "kk": "таңдалмаған",
+    "uk": "не вибрано"
+  },
+  "Моды устанавливаются в пользовательскую папку выбранной версии Minecraft.": {
+    "de": "Mods werden in der gewählten Instanz installiert.",
+    "fr": "Les mods sont installés dans l’instance sélectionnée.",
+    "nl": "Mods worden in de gekozen instantie geïnstalleerd.",
+    "kk": "Модтар таңдалған жинаққа орнатылады.",
+    "uk": "Моди встановлюються у вибрану збірку."
+  },
+  "Установленные моды": {
+    "de": "Installierte Mods",
+    "fr": "Mods installés",
+    "nl": "Geïnstalleerde mods",
+    "kk": "Орнатылған модтар",
+    "uk": "Установлені моди"
+  },
+  "Открыть папку": {
+    "de": "Ordner öffnen",
+    "fr": "Ouvrir le dossier",
+    "nl": "Map openen",
+    "kk": "Қалтаны ашу",
+    "uk": "Відкрити теку"
+  },
+  "Готовность лаунчера": {
+    "de": "Launcher-Status",
+    "fr": "État du lanceur",
+    "nl": "Launcherstatus",
+    "kk": "Лаунчер дайындығы",
+    "uk": "Готовність лаунчера"
+  },
+  "Максимум:": {
+    "de": "Maximum:",
+    "fr": "Maximum :",
+    "nl": "Maximum:",
+    "kk": "Ең көбі:",
+    "uk": "Максимум:"
+  },
+  "МБ": {
+    "de": "MB",
+    "fr": "Mo",
+    "nl": "MB",
+    "kk": "МБ",
+    "uk": "МБ"
+  },
+  "Внешний вид": {
+    "de": "Darstellung",
+    "fr": "Apparence",
+    "nl": "Uiterlijk",
+    "kk": "Көрініс",
+    "uk": "Вигляд"
+  },
+  "Тема": {
+    "de": "Design",
+    "fr": "Thème",
+    "nl": "Thema",
+    "kk": "Тақырып",
+    "uk": "Тема"
+  },
+  "Язык": {
+    "de": "Sprache",
+    "fr": "Langue",
+    "nl": "Taal",
+    "kk": "Тіл",
+    "uk": "Мова"
+  },
+  "Язык интерфейса": {
+    "de": "Oberflächensprache",
+    "fr": "Langue de l’interface",
+    "nl": "Interfacetaal",
+    "kk": "Интерфейс тілі",
+    "uk": "Мова інтерфейсу"
+  },
+  "Обои применяются только в лаунчере. Файлы и ресурс-паки Minecraft не изменяются.": {
+    "de": "Der Hintergrund gilt nur für den Launcher. Minecraft-Dateien und Ressourcenpakete bleiben unverändert.",
+    "fr": "Le fond ne concerne que le lanceur. Les fichiers Minecraft et packs de ressources restent inchangés.",
+    "nl": "De achtergrond geldt alleen voor de launcher. Minecraft-bestanden en bronpakketten blijven ongewijzigd.",
+    "kk": "Фон тек лаунчерге әсер етеді. Minecraft файлдары мен ресурс пакеттері өзгермейді.",
+    "uk": "Тло впливає лише на лаунчер. Файли Minecraft і пакети ресурсів не змінюються."
+  },
+  "обои не выбраны": {
+    "de": "kein Hintergrund ausgewählt",
+    "fr": "aucun fond sélectionné",
+    "nl": "geen achtergrond geselecteerd",
+    "kk": "фон таңдалмаған",
+    "uk": "тло не вибрано"
+  },
+  "Потяните фото, чтобы выбрать область": {
+    "de": "Foto zur Bereichsauswahl ziehen",
+    "fr": "Faites glisser la photo pour choisir la zone",
+    "nl": "Sleep de foto om het gebied te kiezen",
+    "kk": "Аймақты таңдау үшін суретті сүйреңіз",
+    "uk": "Перетягніть фото для вибору ділянки"
+  },
+  "Кликните или потяните по фото — область сохранится.": {
+    "de": "Foto anklicken oder ziehen. Position wird automatisch gespeichert.",
+    "fr": "Cliquez ou faites glisser la photo. Position enregistrée automatiquement.",
+    "nl": "Klik of sleep de foto. De positie wordt automatisch opgeslagen.",
+    "kk": "Суретті басыңыз немесе сүйреңіз. Орны автоматты сақталады.",
+    "uk": "Натисніть або перетягніть фото. Позиція зберігається автоматично."
+  },
+  "Окно вернётся автоматически после закрытия Minecraft или остановки запуска.": {
+    "de": "Nach Spielende oder Startabbruch erscheint der Launcher wieder.",
+    "fr": "Le lanceur réapparaît après la fermeture de Minecraft ou l’annulation du lancement.",
+    "nl": "De launcher verschijnt weer nadat Minecraft sluit of het starten is geannuleerd.",
+    "kk": "Minecraft жабылғанда не іске қосу тоқтатылғанда лаунчер қайта ашылады.",
+    "uk": "Лаунчер повернеться після виходу з Minecraft або скасування запуску."
+  },
+  "По умолчанию выключены. Настройки сохраняются на устройстве.": {
+    "de": "Standardmäßig aus. Einstellungen werden lokal gespeichert.",
+    "fr": "Désactivé par défaut. Paramètres enregistrés sur cet appareil.",
+    "nl": "Standaard uit. Instellingen worden op dit apparaat opgeslagen.",
+    "kk": "Әдепкіде өшірулі. Баптаулар осы құрылғыда сақталады.",
+    "uk": "Типово вимкнено. Налаштування зберігаються на цьому пристрої."
+  },
+  "Цвет лаунчера по обложке трека Spotify": {
+    "de": "Launcher-Farbe vom Spotify-Cover",
+    "fr": "Couleur du lanceur selon la pochette Spotify",
+    "nl": "Launcherkleur uit Spotify-hoes",
+    "kk": "Spotify мұқабасынан лаунчер түсін алу",
+    "uk": "Колір лаунчера з обкладинки Spotify"
+  },
+  "Подключите Spotify в профиле. Ваш основной цвет останется сохранён.": {
+    "de": "Spotify im Profil verbinden. Eigene Akzentfarbe bleibt gespeichert.",
+    "fr": "Connectez Spotify dans le profil. Votre couleur d’accentuation reste enregistrée.",
+    "nl": "Verbind Spotify in je profiel. Je eigen accentkleur blijft bewaard.",
+    "kk": "Профильде Spotify қосыңыз. Екпін түсіңіз сақталады.",
+    "uk": "Підключіть Spotify у профілі. Ваш колір акценту збережеться."
+  },
+  "Визуализатор музыки": {
+    "de": "Musikvisualisierung",
+    "fr": "Visualiseur audio",
+    "nl": "Muziekvisualisatie",
+    "kk": "Музыка визуализаторы",
+    "uk": "Візуалізатор музики"
+  },
+  "Показывает историю громкости системного звука, включая Spotify. Не записывает звук и не использует микрофон. Останавливается при сворачивании.": {
+    "de": "Zeigt Systempegel einschließlich Spotify. Keine Aufnahme oder Mikrofonnutzung. Pausiert bei minimiertem Fenster.",
+    "fr": "Affiche les niveaux audio du système, Spotify inclus. N’enregistre pas et n’utilise pas le micro. En pause si la fenêtre est réduite.",
+    "nl": "Toont systeemgeluidsniveaus inclusief Spotify. Neemt geen audio op en gebruikt geen microfoon. Pauzeert bij minimaliseren.",
+    "kk": "Spotify қоса жүйелік дыбыс деңгейін көрсетеді. Дыбыс жазбайды, микрофонды қолданбайды. Терезені кішірейткенде кідіреді.",
+    "uk": "Показує рівень звуку системи, зокрема Spotify. Не записує звук і не використовує мікрофон. Зупиняється під час згортання."
+  },
+  "Обновления": {
+    "de": "Updates",
+    "fr": "Mises à jour",
+    "nl": "Updates",
+    "kk": "Жаңартулар",
+    "uk": "Оновлення"
+  },
+  "готово": {
+    "de": "bereit",
+    "fr": "prêt",
+    "nl": "gereed",
+    "kk": "дайын",
+    "uk": "готово"
+  },
+  "Проверить": {
+    "de": "Prüfen",
+    "fr": "Vérifier",
+    "nl": "Controleren",
+    "kk": "Тексеру",
+    "uk": "Перевірити"
+  },
+  "Установить": {
+    "de": "Installieren",
+    "fr": "Installer",
+    "nl": "Installeren",
+    "kk": "Орнату",
+    "uk": "Установити"
+  },
+  "логи": {
+    "de": "Protokolle",
+    "fr": "journaux",
+    "nl": "logboeken",
+    "kk": "журналдар",
+    "uk": "журнали"
+  },
+  "Собрать ZIP": {
+    "de": "ZIP exportieren",
+    "fr": "Exporter en ZIP",
+    "nl": "ZIP exporteren",
+    "kk": "ZIP экспорттау",
+    "uk": "Експортувати ZIP"
+  },
+  "Анализ краша": {
+    "de": "Absturz analysieren",
+    "fr": "Analyser le plantage",
+    "nl": "Crash analyseren",
+    "kk": "Ақауды талдау",
+    "uk": "Аналіз збою"
+  },
+  "Собирает Java, моды, логи и crash-reports без паролей и токенов.": {
+    "de": "Sammelt Java-Infos, Mods, Protokolle und Absturzberichte.",
+    "fr": "Recueille les informations Java, les mods, les journaux et les rapports de plantage.",
+    "nl": "Verzamelt Java-informatie, mods, logboeken en crashrapporten.",
+    "kk": "Java мәліметтерін, модтарды, журналдар мен ақау есептерін жинайды.",
+    "uk": "Збирає дані Java, моди, журнали й звіти про збої."
+  },
+  "Скин, плащ, соцсети и музыка текущего профиля.": {
+    "de": "Skin, Umhang, Links und Musik des aktuellen Profils.",
+    "fr": "Skin, cape, liens sociaux et musique du profil actuel.",
+    "nl": "Skin, cape, sociale links en muziek van het huidige profiel.",
+    "kk": "Ағымдағы профильдің скині, плащы, әлеуметтік сілтемелері және музыкасы.",
+    "uk": "Скін, плащ, посилання на соцмережі й музика поточного профілю."
+  },
+  "Соцсети": {
+    "de": "Soziale Netzwerke",
+    "fr": "Liens sociaux",
+    "nl": "Sociale links",
+    "kk": "Әлеуметтік желілер",
+    "uk": "Соціальні мережі"
+  },
+  "Скачать скин по нику": {
+    "de": "Skin nach Spielernamen laden",
+    "fr": "Télécharger le skin par pseudo",
+    "nl": "Skin downloaden op gebruikersnaam",
+    "kk": "Скинді ойыншы атымен жүктеу",
+    "uk": "Завантажити скін за іменем"
+  },
+  "Скин будет сохранён в профиль лаунчера и применён как текущий.": {
+    "de": "Skin wird im Profil gespeichert und angewendet.",
+    "fr": "Le skin sera enregistré dans votre profil et appliqué.",
+    "nl": "De skin wordt in je profiel opgeslagen en toegepast.",
+    "kk": "Скин профильге сақталып, қолданылады.",
+    "uk": "Скін буде збережено у профілі й застосовано."
+  },
+  "Сохранить профиль": {
+    "de": "Profil speichern",
+    "fr": "Enregistrer le profil",
+    "nl": "Profiel opslaan",
+    "kk": "Профильді сақтау",
+    "uk": "Зберегти профіль"
+  },
+  "Изображение обрезается по центру и сохраняется внутри лаунчера. Исходный файл больше не нужен.": {
+    "de": "Das Bild wird mittig zugeschnitten und im Launcher gespeichert. Das Original wird nicht mehr benötigt.",
+    "fr": "L’image est recadrée au centre et enregistrée dans le lanceur. L’original n’est plus nécessaire.",
+    "nl": "De afbeelding wordt vanuit het midden bijgesneden en opgeslagen in de launcher. Het origineel is niet meer nodig.",
+    "kk": "Сурет ортасынан қиылып, лаунчерде сақталады. Түпнұсқа қажет болмайды.",
+    "uk": "Зображення обрізається по центру й зберігається в лаунчері. Оригінал більше не потрібен."
+  },
+  "Minecraft запущен.": {
+    "de": "Minecraft läuft.",
+    "fr": "Minecraft est en cours d’exécution.",
+    "nl": "Minecraft draait.",
+    "kk": "Minecraft іске қосылған.",
+    "uk": "Minecraft запущено."
+  },
+  "Запуск отменён.": {
+    "de": "Start abgebrochen.",
+    "fr": "Lancement annulé.",
+    "nl": "Start geannuleerd.",
+    "kk": "Іске қосу тоқтатылды.",
+    "uk": "Запуск скасовано."
+  },
+  "Minecraft закрыт.": {
+    "de": "Minecraft geschlossen.",
+    "fr": "Minecraft fermé.",
+    "nl": "Minecraft afgesloten.",
+    "kk": "Minecraft жабылды.",
+    "uk": "Minecraft закрито."
+  },
+  "Остановка Minecraft...": {
+    "de": "Minecraft wird beendet…",
+    "fr": "Arrêt de Minecraft…",
+    "nl": "Minecraft stoppen…",
+    "kk": "Minecraft тоқтатылуда…",
+    "uk": "Зупинення Minecraft…"
+  },
+  "Моды уже актуальны.": {
+    "de": "Mods sind aktuell.",
+    "fr": "Les mods sont à jour.",
+    "nl": "Mods zijn bijgewerkt.",
+    "kk": "Модтар жаңартылған.",
+    "uk": "Моди актуальні."
+  },
+  "Выберите область изображения": {
+    "de": "Bildbereich wählen",
+    "fr": "Choisir la zone de l’image",
+    "nl": "Afbeeldingsgebied kiezen",
+    "kk": "Сурет аймағын таңдау",
+    "uk": "Вибрати ділянку зображення"
+  },
+  "Вкладки настроек": {
+    "de": "Einstellungsregister",
+    "fr": "Onglets des paramètres",
+    "nl": "Tabbladen met instellingen",
+    "kk": "Баптау қойындылары",
+    "uk": "Вкладки налаштувань"
+  },
+  "Файлы не найдены.": {
+    "de": "Keine Dateien gefunden.",
+    "fr": "Aucun fichier trouvé.",
+    "nl": "Geen bestanden gevonden.",
+    "kk": "Файлдар табылмады.",
+    "uk": "Файлів не знайдено."
+  },
+  "Custom": {
+    "de": "Benutzerdefiniert",
+    "fr": "Personnalisé",
+    "nl": "Aangepast",
+    "kk": "Теңшелген",
+    "uk": "Власна"
+  },
+  "Imported": {
+    "de": "Importiert",
+    "fr": "Importé",
+    "nl": "Geïmporteerd",
+    "kk": "Импортталған",
+    "uk": "Імпортована"
+  },
+  "Server": {
+    "de": "Server",
+    "fr": "Serveur",
+    "nl": "Server",
+    "kk": "Сервер",
+    "uk": "Сервер"
+  },
+  "Version": {
+    "de": "Version",
+    "fr": "Version",
+    "nl": "Versie",
+    "kk": "Нұсқа",
+    "uk": "Версія"
+  },
+  "Skin model": {
+    "de": "Skin-Modell",
+    "fr": "Modèle du skin",
+    "nl": "Skinmodel",
+    "kk": "Скин үлгісі",
+    "uk": "Модель скіна"
+  },
+  "Auto": {
+    "de": "Automatisch",
+    "fr": "Automatique",
+    "nl": "Automatisch",
+    "kk": "Автоматты",
+    "uk": "Автоматично"
+  },
+  "Classic / Wide": {
+    "de": "Klassisch / Breit",
+    "fr": "Classique / Large",
+    "nl": "Klassiek / Breed",
+    "kk": "Классикалық / Кең",
+    "uk": "Класична / Широка"
+  },
+  "Slim / Alex": {
+    "de": "Schmal / Alex",
+    "fr": "Fin / Alex",
+    "nl": "Smal / Alex",
+    "kk": "Жіңішке / Alex",
+    "uk": "Вузька / Alex"
+  },
+  "Modloader": {
+    "de": "Modloader",
+    "fr": "Chargeur de mods",
+    "nl": "Modloader",
+    "kk": "Мод жүктеушісі",
+    "uk": "Завантажувач модів"
+  },
+  "User mods": {
+    "de": "Instanz-Mods",
+    "fr": "Mods de l’instance",
+    "nl": "Mods van de instantie",
+    "kk": "Жинақ модтары",
+    "uk": "Моди збірки"
+  },
+  "Launcher": {
+    "de": "Launcher",
+    "fr": "Lanceur",
+    "nl": "Launcher",
+    "kk": "Лаунчер",
+    "uk": "Лаунчер"
+  },
+  "Profile": {
+    "de": "Profil",
+    "fr": "Profil",
+    "nl": "Profiel",
+    "kk": "Профиль",
+    "uk": "Профіль"
+  },
+  "Debug меню": {
+    "de": "Diagnose",
+    "fr": "Diagnostic",
+    "nl": "Diagnose",
+    "kk": "Диагностика",
+    "uk": "Діагностика"
+  },
+  "not found": {
+    "de": "nicht gefunden",
+    "fr": "introuvable",
+    "nl": "niet gevonden",
+    "kk": "табылмады",
+    "uk": "не знайдено"
+  },
+  "Cosmic": {
+    "de": "Kosmos",
+    "fr": "Cosmique",
+    "nl": "Kosmisch",
+    "kk": "Ғарыш",
+    "uk": "Космос"
+  },
+  "Light": {
+    "de": "Hell",
+    "fr": "Clair",
+    "nl": "Licht",
+    "kk": "Ашық",
+    "uk": "Світла"
+  },
+  "Deep": {
+    "de": "Tief",
+    "fr": "Profond",
+    "nl": "Diep",
+    "kk": "Терең",
+    "uk": "Глибока"
+  },
+  "Contrast": {
+    "de": "Kontrast",
+    "fr": "Contraste",
+    "nl": "Contrast",
+    "kk": "Контраст",
+    "uk": "Контраст"
+  },
+  "java из PATH": {
+    "de": "Java aus PATH",
+    "fr": "Java du PATH",
+    "nl": "Java uit PATH",
+    "kk": "PATH ішіндегі Java",
+    "uk": "Java з PATH"
+  },
+  "Уровни журнала": {
+    "de": "Protokollstufen",
+    "fr": "Niveaux de journalisation",
+    "nl": "Logniveaus",
+    "kk": "Журнал деңгейлері",
+    "uk": "Рівні журналу"
+  },
+  "Ошибки": {
+    "de": "Fehler",
+    "fr": "Erreurs",
+    "nl": "Fouten",
+    "kk": "Қателер",
+    "uk": "Помилки"
+  },
+  "Предупреждения": {
+    "de": "Warnungen",
+    "fr": "Avertissements",
+    "nl": "Waarschuwingen",
+    "kk": "Ескертулер",
+    "uk": "Попередження"
+  },
+  "Отладка": {
+    "de": "Debug",
+    "fr": "Débogage",
+    "nl": "Foutopsporing",
+    "kk": "Жөндеу",
+    "uk": "Налагодження"
+  },
+  "Не удалось открыть папку сборки.": {
+    "de": "Instanzordner lässt sich nicht öffnen.",
+    "fr": "Impossible d’ouvrir le dossier de l’instance.",
+    "nl": "Kan de instantiemap niet openen.",
+    "kk": "Жинақ қалтасы ашылмады.",
+    "uk": "Не вдалося відкрити теку збірки."
+  },
+  "Не удалось открыть папку логов.": {
+    "de": "Protokollordner lässt sich nicht öffnen.",
+    "fr": "Impossible d’ouvrir le dossier des journaux.",
+    "nl": "Kan de logboekmap niet openen.",
+    "kk": "Журналдар қалтасы ашылмады.",
+    "uk": "Не вдалося відкрити теку журналів."
+  },
+  "Выбрано": {
+    "de": "Ausgewählt",
+    "fr": "Sélectionné",
+    "nl": "Geselecteerd",
+    "kk": "Таңдалған",
+    "uk": "Вибрано"
+  },
+  "Для Horizon нужен Microsoft-аккаунт с Minecraft Java Edition.": {
+    "de": "Horizon erfordert ein Microsoft-Konto mit Minecraft Java Edition.",
+    "fr": "Horizon nécessite un compte Microsoft avec Minecraft Java Edition.",
+    "nl": "Horizon vereist een Microsoft-account met Minecraft Java Edition.",
+    "kk": "Horizon үшін Minecraft Java Edition бар Microsoft аккаунты қажет.",
+    "uk": "Для Horizon потрібен обліковий запис Microsoft із Minecraft Java Edition."
+  },
+  "Показывать снапшоты Minecraft": {
+    "de": "Minecraft-Snapshots anzeigen",
+    "fr": "Afficher les snapshots Minecraft",
+    "nl": "Minecraft-snapshots tonen",
+    "kk": "Minecraft сынақ нұсқаларын көрсету",
+    "uk": "Показувати знімки Minecraft"
+  },
+  "Добавляет тестовые версии в список при создании сборки. Для снапшотов рекомендуется Vanilla; загрузчики модов доступны не для всех версий.": {
+    "de": "Zeigt beim Erstellen Entwicklungsversionen. Für Snapshots wird Vanilla empfohlen. Modloader unterstützen eventuell nicht jede Version.",
+    "fr": "Ajoute les versions de développement à la création. Vanilla est conseillé pour les snapshots. Certains chargeurs ne prennent pas toutes les versions en charge.",
+    "nl": "Toont ontwikkelversies bij het aanmaken. Vanilla wordt aanbevolen voor snapshots. Modloaders ondersteunen soms niet elke versie.",
+    "kk": "Жинақ жасағанда әзірленіп жатқан нұсқаларды қосады. Сынақ нұсқаларына Vanilla ұсынылады. Жүктеушілер барлық нұсқаларды қолдамауы мүмкін.",
+    "uk": "Додає версії в розробці під час створення збірки. Для знімків рекомендовано Vanilla. Завантажувачі можуть підтримувати не всі версії."
+  },
+  "Подготовка ресурсов Minecraft Rust": {
+    "de": "Minecraft-Rust-Ressourcen werden vorbereitet",
+    "fr": "Préparation des ressources Minecraft Rust",
+    "nl": "Minecraft Rust-bronnen voorbereiden",
+    "kk": "Minecraft Rust ресурстары дайындалуда",
+    "uk": "Підготовка ресурсів Minecraft Rust"
+  },
+  "Звуки и музыка Minecraft Rust": {
+    "de": "Minecraft-Rust-Klänge und Musik",
+    "fr": "Sons et musique de Minecraft Rust",
+    "nl": "Geluiden en muziek van Minecraft Rust",
+    "kk": "Minecraft Rust дыбыстары мен музыкасы",
+    "uk": "Звуки й музика Minecraft Rust"
+  },
+  "Профиль сохранён. Кнопки Discord Activity обновлены.": {
+    "de": "Profil gespeichert. Discord-Aktivitätsschaltflächen aktualisiert.",
+    "fr": "Profil enregistré. Boutons d’activité Discord mis à jour.",
+    "nl": "Profiel opgeslagen. Discord-activiteitsknoppen bijgewerkt.",
+    "kk": "Профиль сақталды. Discord белсенділік түймелері жаңартылды.",
+    "uk": "Профіль збережено. Кнопки активності Discord оновлено."
+  },
+  "Minecraft did not create a process. See preparation logs for the cause.": {
+    "de": "Kein Minecraft-Prozess gestartet. Vorbereitungsprotokoll prüfen.",
+    "fr": "Aucun processus Minecraft lancé. Consultez le journal de préparation.",
+    "nl": "Minecraft-proces niet gestart. Bekijk het voorbereidingslogboek.",
+    "kk": "Minecraft процесі іске қосылмады. Дайындық журналын тексеріңіз.",
+    "uk": "Процес Minecraft не запустився. Перевірте журнал підготовки."
+  },
+  "Checking Java": {
+    "de": "Java wird geprüft",
+    "fr": "Vérification de Java",
+    "nl": "Java controleren",
+    "kk": "Java тексерілуде",
+    "uk": "Перевірка Java"
+  },
+  "Building resource packs": {
+    "de": "Ressourcenpakete werden erstellt",
+    "fr": "Création des packs de ressources",
+    "nl": "Bronpakketten maken",
+    "kk": "Ресурс пакеттері жасалуда",
+    "uk": "Створення пакетів ресурсів"
+  },
+  "Removing UNIQUE mods": {
+    "de": "UNIQUE-Mods werden entfernt",
+    "fr": "Suppression des mods UNIQUE",
+    "nl": "UNIQUE-mods verwijderen",
+    "kk": "UNIQUE модтары өшірілуде",
+    "uk": "Видалення модів UNIQUE"
+  },
+  "Обновление": {
+    "de": "Aktualisieren",
+    "fr": "Mettre à jour",
+    "nl": "Bijwerken",
+    "kk": "Жаңарту",
+    "uk": "Оновити"
+  },
+  "Выбрать фото, GIF или видео": {
+    "de": "Bild, GIF oder Video auswählen",
+    "fr": "Choisir une image, un GIF ou une vidéo",
+    "nl": "Afbeelding, GIF of video kiezen",
+    "kk": "Сурет, GIF не видео таңдау",
+    "uk": "Вибрати зображення, GIF або відео"
+  },
+  "Видео не поддерживается. Выберите MP4 (H.264) или WebM.": {
+    "de": "Video nicht unterstützt. MP4 (H.264) oder WebM wählen.",
+    "fr": "Vidéo non prise en charge. Choisissez MP4 (H.264) ou WebM.",
+    "nl": "Video niet ondersteund. Kies MP4 (H.264) of WebM.",
+    "kk": "Видеоға қолдау жоқ. MP4 (H.264) не WebM таңдаңыз.",
+    "uk": "Відео не підтримується. Виберіть MP4 (H.264) або WebM."
+  },
+  "Не удалось открыть обои.": {
+    "de": "Hintergrund lässt sich nicht öffnen.",
+    "fr": "Impossible d’ouvrir le fond.",
+    "nl": "Kan de achtergrond niet openen.",
+    "kk": "Фон ашылмады.",
+    "uk": "Не вдалося відкрити тло."
+  },
+  "Найти сборку": {
+    "de": "Modpacks suchen",
+    "fr": "Trouver des modpacks",
+    "nl": "Modpacks zoeken",
+    "kk": "Жинақтарды іздеу",
+    "uk": "Знайти збірки"
+  },
+  "Создать или импортировать сборку": {
+    "de": "Instanz erstellen oder importieren",
+    "fr": "Créer ou importer une instance",
+    "nl": "Instantie maken of importeren",
+    "kk": "Жинақ жасау не импорттау",
+    "uk": "Створити або імпортувати збірку"
+  },
+  "Страницы результатов": {
+    "de": "Ergebnisseiten",
+    "fr": "Pages de résultats",
+    "nl": "Resultaatpagina’s",
+    "kk": "Нәтиже беттері",
+    "uk": "Сторінки результатів"
+  },
+  "Страница": {
+    "de": "Seite",
+    "fr": "Page",
+    "nl": "Pagina",
+    "kk": "Бет",
+    "uk": "Сторінка"
+  },
+  "Предыдущая": {
+    "de": "Zurück",
+    "fr": "Précédent",
+    "nl": "Vorige",
+    "kk": "Алдыңғы",
+    "uk": "Попередня"
+  },
+  "Следующая": {
+    "de": "Weiter",
+    "fr": "Suivant",
+    "nl": "Volgende",
+    "kk": "Келесі",
+    "uk": "Наступна"
+  },
+  "Прогресс загрузки": {
+    "de": "Downloadfortschritt",
+    "fr": "Progression du téléchargement",
+    "nl": "Downloadvoortgang",
+    "kk": "Жүктеу барысы",
+    "uk": "Перебіг завантаження"
+  },
+  "Загрузки": {
+    "de": "Downloads",
+    "fr": "Téléchargements",
+    "nl": "Downloads",
+    "kk": "Жүктеулер",
+    "uk": "Завантаження"
+  },
+  "Загрузка": {
+    "de": "Wird heruntergeladen",
+    "fr": "Téléchargement",
+    "nl": "Downloaden",
+    "kk": "Жүктелуде",
+    "uk": "Завантажується"
+  },
+  "Размер уточняется": {
+    "de": "Größe wird ermittelt",
+    "fr": "Calcul de la taille",
+    "nl": "Grootte bepalen",
+    "kk": "Өлшем анықталуда",
+    "uk": "Визначення розміру"
+  },
+  "Не удалось открыть релиз. Повторите проверку обновлений.": {
+    "de": "Release lässt sich nicht öffnen. Erneut nach Updates suchen.",
+    "fr": "Impossible d’ouvrir la version. Recherchez à nouveau les mises à jour.",
+    "nl": "Kan de release niet openen. Controleer opnieuw op updates.",
+    "kk": "Шығарылым ашылмады. Жаңартуларды қайта тексеріңіз.",
+    "uk": "Не вдалося відкрити випуск. Знову перевірте оновлення."
+  },
+  "Доступно обновление": {
+    "de": "Update verfügbar",
+    "fr": "Mise à jour disponible",
+    "nl": "Update beschikbaar",
+    "kk": "Жаңарту бар",
+    "uk": "Доступне оновлення"
+  },
+  "Что нового": {
+    "de": "Neuerungen",
+    "fr": "Nouveautés",
+    "nl": "Wat is er nieuw",
+    "kk": "Жаңалықтар",
+    "uk": "Що нового"
+  },
+  "Скачать с GitHub": {
+    "de": "Von GitHub herunterladen",
+    "fr": "Télécharger depuis GitHub",
+    "nl": "Downloaden van GitHub",
+    "kk": "GitHub сайтынан жүктеу",
+    "uk": "Завантажити з GitHub"
+  },
+  "Проверка GitHub при запуске и каждые 30 минут.": {
+    "de": "Prüft GitHub beim Start und alle 30 Minuten.",
+    "fr": "Vérifie GitHub au lancement puis toutes les 30 minutes.",
+    "nl": "Controleert GitHub bij het starten en elke 30 minuten.",
+    "kk": "GitHub іске қосқанда және әр 30 минут сайын тексеріледі.",
+    "uk": "Перевіряє GitHub під час запуску й кожні 30 хвилин."
+  },
+  "релиз не опубликован": {
+    "de": "Release nicht veröffentlicht",
+    "fr": "version non publiée",
+    "nl": "release niet gepubliceerd",
+    "kk": "шығарылым жарияланбаған",
+    "uk": "випуск не опубліковано"
+  },
+  "доступно": {
+    "de": "verfügbar",
+    "fr": "disponible",
+    "nl": "beschikbaar",
+    "kk": "қолжетімді",
+    "uk": "доступно"
+  },
+  "актуально": {
+    "de": "aktuell",
+    "fr": "à jour",
+    "nl": "bijgewerkt",
+    "kk": "жаңартылған",
+    "uk": "актуально"
+  },
+  "Первый стабильный релиз ещё не опубликован на GitHub.": {
+    "de": "Die erste stabile Version ist noch nicht auf GitHub veröffentlicht.",
+    "fr": "La première version stable n’est pas encore publiée sur GitHub.",
+    "nl": "De eerste stabiele versie staat nog niet op GitHub.",
+    "kk": "Алғашқы тұрақты нұсқа GitHub сайтында әлі жарияланбаған.",
+    "uk": "Першу стабільну версію ще не опубліковано на GitHub."
+  },
+  "Доступна новая версия. Посмотрите список изменений и скачайте её с GitHub.": {
+    "de": "Neue Version verfügbar. Änderungen lesen und Version von GitHub herunterladen.",
+    "fr": "Nouvelle version disponible. Consultez les changements et téléchargez-la sur GitHub.",
+    "nl": "Nieuwe versie beschikbaar. Lees de wijzigingen en download de versie van GitHub.",
+    "kk": "Жаңа нұсқа бар. Өзгерістерді оқып, GitHub сайтынан жүктеңіз.",
+    "uk": "Доступна нова версія. Перегляньте зміни й завантажте її з GitHub."
+  },
+  "GitHub ограничил число запросов. Повторите проверку позже.": {
+    "de": "GitHub-Anfragelimit erreicht. Später erneut prüfen.",
+    "fr": "Limite de requêtes GitHub atteinte. Réessayez plus tard.",
+    "nl": "GitHub-verzoeklimiet bereikt. Probeer het later opnieuw.",
+    "kk": "GitHub сұраулар шегіне жетті. Кейінірек тексеріңіз.",
+    "uk": "Вичерпано ліміт запитів GitHub. Перевірте пізніше."
+  },
+  "Не удалось проверить обновления. Проверьте подключение к интернету.": {
+    "de": "Updateprüfung fehlgeschlagen. Internetverbindung prüfen.",
+    "fr": "Recherche de mises à jour impossible. Vérifiez votre connexion Internet.",
+    "nl": "Controle op updates mislukt. Controleer de internetverbinding.",
+    "kk": "Жаңартулар тексерілмеді. Интернет байланысын тексеріңіз.",
+    "uk": "Не вдалося перевірити оновлення. Перевірте інтернет-з’єднання."
+  },
+  "Автор релиза не добавил описание изменений.": {
+    "de": "Keine Änderungsliste vom Autor bereitgestellt.",
+    "fr": "L’auteur n’a pas fourni de liste des changements.",
+    "nl": "De auteur heeft geen wijzigingen vermeld.",
+    "kk": "Автор өзгерістер тізімін бермеген.",
+    "uk": "Автор не надав переліку змін."
+  },
+  "Установлена версия": {
+    "de": "Installierte Version",
+    "fr": "Version installée",
+    "nl": "Geïnstalleerde versie",
+    "kk": "Орнатылған нұсқа",
+    "uk": "Установлена версія"
+  },
+  "Проверяю доступные релизы...": {
+    "de": "Verfügbare Versionen werden geprüft…",
+    "fr": "Recherche des versions disponibles…",
+    "nl": "Beschikbare releases controleren…",
+    "kk": "Қолжетімді нұсқалар тексерілуде…",
+    "uk": "Перевірка доступних випусків…"
+  },
+  "Установлена актуальная версия лаунчера.": {
+    "de": "Der Launcher ist aktuell.",
+    "fr": "Le lanceur est à jour.",
+    "nl": "De launcher is bijgewerkt.",
+    "kk": "Лаунчер жаңартылған.",
+    "uk": "Лаунчер оновлено до останньої версії."
   }
 };
