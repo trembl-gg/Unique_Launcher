@@ -10,7 +10,7 @@ const { sendAuthCallback, sendMicrosoftStart } = require('./lib/auth-callback');
 const { checkBuild } = require('./lib/build-check');
 const { ensureHorizonResources } = require('./lib/horizon-resources');
 const { syncHorizonInstance } = require('./lib/horizon-instance');
-const { reportCrash } = require('./lib/crash-review');
+const { reportCrash, crashHistory } = require('./lib/crash-review');
 const { GameLogs } = require('./lib/game-logs');
 const { LauncherUpdates, RELEASES_URL } = require('./lib/launcher-updates');
 const releaseNotes = require('./lib/release-notes.json');
@@ -3962,6 +3962,13 @@ ipcMain.handle('build-instance-shared', (_,payload={})=>{
   } catch {return {success:false};}
 });
 
+registerHandler('instance-crash-history',(_,payload={})=>{
+  const owner=localOwner(payload);
+  const item=findBuildInstance(owner,payload.instanceId);
+  if(!item||item.id!==payload.instanceId)return {success:false};
+  return {success:true,entries:crashHistory(store,owner,item.id)};
+});
+
 registerHandler('profile-compare', async (_,payload={})=>{
   try {
     const owner=localOwner(payload);
@@ -5112,7 +5119,7 @@ ipcMain.handle('launch-horizon', async (event, payload = {}) => {
     onFinish: code => {
       activeLaunches.delete(key);
       event.sender.send('launch-closed', code);
-      void reportCrash({state,code,logs,store,analyze:core.analyzeCrash,instanceId:instance.id,
+      void reportCrash({owner:session.nickname,state,code,logs,store,analyze:core.analyzeCrash,instanceId:instance.id,
         send:data=>event.sender.send('game-crashed',data)}).catch(()=>{});
     }
   });
@@ -5211,7 +5218,7 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
       activeLaunches.delete(user.sessionToken);
       stopPlayingDiscordRpc();
       event.sender.send('launch-closed', code);
-      void reportCrash({state:launchState,code,logs:gameLogs,store,analyze:core.analyzeCrash,instanceId:settings.activeInstanceId,
+      void reportCrash({owner:nickname,state:launchState,code,logs:gameLogs,store,analyze:core.analyzeCrash,instanceId:settings.activeInstanceId,
         send:data=>event.sender.send('game-crashed',data)}).catch(()=>{});
     }
   });

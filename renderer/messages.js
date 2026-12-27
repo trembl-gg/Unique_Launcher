@@ -3,6 +3,9 @@
   // Keep this order aligned with each message row.
   const languages=['ru','en','es','de','fr','nl','kk','uk'];
   const catalog={
+    crashes:['История сбоев','Crash history','Historial de fallos','Absturzverlauf','Historique des plantages','Crashgeschiedenis','Ақаулар тарихы','Історія збоїв'],
+    noCrashes:['Нет записей','No records','Sin registros','Keine Einträge','Aucune entrée','Geen gegevens','Жазба жоқ','Немає записів'],
+    recent:['Последние 12 сбоев на этом устройстве','Last 12 crashes on this device','Últimos 12 fallos en este dispositivo','Letzte 12 Abstürze auf diesem Gerät','12 derniers plantages sur cet appareil','Laatste 12 crashes op dit apparaat','Осы құрылғыдағы соңғы 12 ақау','Останні 12 збоїв на цьому пристрої'],
     updates:[
       {one:'Доступно {count} обновление',few:'Доступно {count} обновления',many:'Доступно {count} обновлений',other:'Доступно {count} обновления'},
       {one:'{count} update available',other:'{count} updates available'},

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {eventModule,reportCrash}=require('../lib/crash-review');
+const {eventModule,reportCrash,crashHistory}=require('../lib/crash-review');
 const {analyzeCrash}=require('../lib/launcher-core.node');
 const now=Date.now();
 const xml='<Event><TimeCreated SystemTime="'+new Date(now).toISOString()+'"/><Data Name="ProcessId">0x64</Data><Data Name="AppName">javaw.exe</Data><Data Name="ExceptionCode">c0000005</Data><Data Name="ModuleName">fixture.dll</Data></Event>';
@@ -21,7 +21,7 @@ assert.equal(eventModule(xml,100,now-1,now+2,'other.exe'),'');
     assert(!fs.readFileSync(logs.file,'utf8').includes('sensitive-value'));
   }finally{fs.rmSync(root,{recursive:true,force:true});}
   const disk=new Map(), data=[];
-  const args={code:1,state:{process:{pid:100}},logs:{root:'guest',evidence:'java.lang.OutOfMemoryError: my-secret',collect:async()=>{}},
+  const args={owner:"A",instanceId:"one",code:1,state:{process:{pid:100}},logs:{root:'guest',evidence:'java.lang.OutOfMemoryError: my-secret',collect:async()=>{}},
     store:{get:(k,v)=>disk.get(k)||v,set:(k,v)=>disk.set(k,v)},analyze:analyzeCrash,send:item=>data.push(item)};
   for(let i=0;i<3;i++)await reportCrash(args);
   assert.equal(data[2].diagnosis.kind,'memory');
@@ -29,5 +29,9 @@ assert.equal(eventModule(xml,100,now-1,now+2,'other.exe'),'');
   assert(!JSON.stringify([...disk.values(),data]).includes('my-secret'));
   await reportCrash({...args,code:0});
   assert.equal(data.length,3);
+  for(let n=0;n<12;n++)await reportCrash(args);
+  assert.equal(crashHistory(args.store,'A','one').length,12);
+  assert.deepEqual(crashHistory(args.store,'B','one'),[]);
+  assert.deepEqual(crashHistory(args.store,'A','two'),[]);
   console.log('PASS crash history and Application Error PID, executable, exception and time filters');
 })().catch(e=>{console.error(e);process.exitCode=1;});

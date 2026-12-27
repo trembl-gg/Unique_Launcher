@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('api', {
   discoverProfiles: (payload) => ipcRenderer.invoke('profile-discover', payload),
   compareProfiles: (payload) => ipcRenderer.invoke('profile-compare', payload),
   sharedOptions: (payload) => ipcRenderer.invoke('build-instance-shared', payload),
+  crashHistory: (payload) => ipcRenderer.invoke('instance-crash-history', payload),
   favoriteServer: (payload) => ipcRenderer.invoke('build-instance-favorite', payload),
   packVersions: (payload) => ipcRenderer.invoke('pack-versions', payload),
   packApply: (payload) => ipcRenderer.invoke('pack-apply', payload),

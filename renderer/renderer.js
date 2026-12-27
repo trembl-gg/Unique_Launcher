@@ -1268,6 +1268,7 @@ function renderInstanceList() {
           ${instance.source === 'modrinth' && instance.modrinthProjectId ? '<button type="button" class="tiny-button pack-versions" data-instance-id="'+escapeHtml(instance.id)+'">'+packLabel(instance.id)+'</button>' : ''}
           ${buildInstances.length>1?'<button type="button" class="tiny-button instance-compare" data-instance-id="'+escapeHtml(instance.id)+'">'+messageForUI('compare')+'</button>':''}
           ${instance.engine!=='horizon'?'<button type="button" class="tiny-button instance-share" data-instance-id="'+escapeHtml(instance.id)+'">'+messageForUI('shared')+'</button>':''}
+          <button type="button" class="tiny-button instance-crashes" data-instance-id="${escapeHtml(instance.id)}">${messageForUI('crashes')}</button>
           ${instance.engine!=='horizon'?'<button type="button" class="tiny-button instance-favorite" data-instance-id="'+escapeHtml(instance.id)+'">'+messageForUI('server')+'</button>':''}
           <button class="tiny-button instance-favorite" type="button" data-instance-id="${escapeHtml(instance.id)}" aria-pressed="${Boolean(instance.favorite)}">${instance.favorite ? '★ В избранном' : '☆ В избранное'}</button>
           <button class="tiny-button instance-content" type="button" data-instance-id="${escapeHtml(instance.id)}" data-content="mods">Моды</button>
@@ -5200,6 +5201,17 @@ instanceList?.addEventListener('click', async (event) => {
   const compareButton=event.target.closest('.instance-compare');
   const favoriteButton=event.target.closest('.instance-favorite');
   if(favoriteButton)return configureServer(favoriteButton.dataset.instanceId);
+  const historyButton=event.target.closest('.instance-crashes');
+  if(historyButton){
+    const user=activeUser,id=historyButton.dataset.instanceId;
+    if(!user)return;
+    const result=await window.api.crashHistory(instancePayload(user,id)).catch(()=>null);
+    if(user!==activeUser)return;
+    const format=new Intl.DateTimeFormat(document.documentElement.lang,{dateStyle:'medium',timeStyle:'short'});
+    const rows=(result?.entries||[]).map(entry=>infoRow(format.format(entry.date)+' · '+entry.signature));
+    return showActionDialog({title:messageForUI('crashes'),notice:true,confirmText:'OK',rows,
+      message:result?.success?messageForUI(rows.length?'recent':'noCrashes'):uiText('Сборка недоступна','Instance unavailable','Instancia no disponible')});
+  }
   const shareButton=event.target.closest('.instance-share');
   if(shareButton)return configureShared(shareButton.dataset.instanceId);
   if(compareButton)return compareInstance(compareButton.dataset.instanceId);

@@ -175,6 +175,7 @@
     discoverProfiles: (payload) => invoke('profile-discover', payload),
     compareProfiles: (payload) => invoke('profile-compare', payload),
     sharedOptions: (payload) => invoke('build-instance-shared', payload),
+    crashHistory: (payload) => invoke('instance-crash-history', payload),
     favoriteServer: (payload) => invoke('build-instance-favorite', payload),
     packVersions: (payload) => invoke('pack-versions', payload),
     packApply: (payload) => invoke('pack-apply', payload),
