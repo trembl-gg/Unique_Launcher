@@ -1,6 +1,12 @@
 const assert=require('node:assert/strict');
 const {eventModule,reportCrash,crashHistory}=require('../lib/crash-review');
 const {analyzeCrash}=require('../lib/launcher-core.node');
+const renderer=require('node:fs').readFileSync('renderer/renderer.js','utf8');
+const mask=require('node:vm').runInNewContext(renderer.slice(renderer.indexOf('function privateLogLine'),renderer.indexOf('function appendLog('))+';privateLogLine');
+const sample=String.raw`C:\Users\Sample User\.minecraft\mods\demo.jar: java.lang.OutOfMemoryError user@example.org 192.0.2.5 syntheticUser 01234567-89ab-cdef-0123-456789abcdef Bearer test-secret --accessToken test-value synthetic-session`;
+const masked=mask(sample,{nickname:'SyntheticUser',sessionToken:'synthetic-session'});
+assert.doesNotMatch(masked,/Sample User|example.org|192\.0|synthetic|01234567|test-secret|test-value/i);
+assert.match(masked,/demo\.jar: java\.lang\.OutOfMemoryError/);
 const now=Date.now();
 const xml='<Event><TimeCreated SystemTime="'+new Date(now).toISOString()+'"/><Data Name="ProcessId">0x64</Data><Data Name="AppName">javaw.exe</Data><Data Name="ExceptionCode">c0000005</Data><Data Name="ModuleName">fixture.dll</Data></Event>';
 assert.equal(eventModule(xml,100,now-10,now,'javaw.exe'),'fixture.dll');

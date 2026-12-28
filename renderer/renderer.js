@@ -1845,6 +1845,23 @@ function renderLaunchLog(reset = false) {
   document.getElementById('clear-log').disabled = !launchLogEntries.length;
   if (follow) launchLog.scrollTop = launchLog.scrollHeight;
 }
+// Redact before rendering so selecting only part of a value cannot bypass
+// masking. Preserve exception names, versions, file names and stack frames.
+function privateLogLine(line, user) {
+  const safe=user?.sessionToken?line.split(user.sessionToken).join('[REDACTED]'):line;
+  let output=safe
+    .replace(/(\b(?:Bearer|Basic)[ \t]+)[^\s,"']+/gi,'$1[REDACTED]')
+    .replace(/(\b(?:[\w.-]{0,64}token|signature|password|client_secret|auth\.hwid|sessionid|xuid|uuid|username)["']?[ \t]*(?:[=:][ \t]*|[ \t]+))(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,"'&]+)/gi,'$1[REDACTED]')
+    .replace(/([\\/](?:users|home)[\\/]+)[^\\/\r\n]+(?=[\\/]|$)/gi,'$1[USER]')
+    .replace(/\b[a-z0-9._%+-]{1,64}@[a-z0-9.-]+\.[a-z]{2,}\b/gi,'[EMAIL]')
+    .replace(/\b(?:[a-f0-9]{32}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})\b/gi,'[ID]')
+    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[IP]');
+  if(/^[a-z0-9_]{3,16}$/i.test(user?.nickname||'')){
+    output=output.replace(new RegExp('\\b'+user.nickname+'\\b','gi'),'[PLAYER]');
+  }
+  return output;
+}
+
 function appendLog(value, fallbackLevel = 'info') {
   const text = String(value?.message ?? value ?? '').trim();
   if (!text || text.startsWith('[lifecycle]')) return;
@@ -1852,7 +1869,7 @@ function appendLog(value, fallbackLevel = 'info') {
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim() || line.trimStart().startsWith('[lifecycle]')) continue;
     const level = explicitLevel || (/\b(error|fatal|severe)\b|ошибк|ошибка|аварийн/i.test(line) ? 'error' : /\bwarn(?:ing)?\b|предупрежден/i.test(line) ? 'warn' : /\bdebug\b/i.test(line) ? 'debug' : fallbackLevel);
-    launchLogEntries.push({ level, message: localizer.value(line.replace(/^\[(?:debug|error|warn|info)\]\s*/i, ''), {}, 'text').slice(0, 8192) });
+    launchLogEntries.push({ level, message: localizer.value(privateLogLine(line,activeUser).replace(/^\[(?:debug|error|warn|info)\]\s*/i, ''), {}, 'text').slice(0, 8192) });
   }
   launchLogEntries.splice(0, Math.max(0, launchLogEntries.length - 400));
   let characters = launchLogEntries.reduce((total, entry) => total + entry.message.length, 0);
