@@ -1389,58 +1389,14 @@ async function downloadVerifiedFile(file, targetPath) {
   };
 }
 
-function normalizeMrpackPath(filePath) {
-  return String(filePath || '')
-    .replace(/\\/g, '/')
-    .replace(/^\/+/, '')
-    .replace(/^\.\/+/, '');
-}
-
-function getMrpackTargetPath(root, minecraftVersion, relativePath) {
-  const normalized = normalizeMrpackPath(relativePath);
-  const fileName = sanitizeDownloadFileName(path.basename(normalized), 'modrinth-file.bin');
-  if (/^mods\/.+\.jar$/i.test(normalized)) {
-    return path.join(getUserModsPath(minecraftVersion), fileName);
-  }
-  return safeJoinPath(root, normalized);
-}
-
-function extractMrpackOverrides(zip, root, minecraftVersion) {
-  const prefixes = ['overrides/', 'client-overrides/'];
-  const extracted = [];
-
-  for (const entry of zip.getEntries()) {
-    if (entry.isDirectory) continue;
-    const entryName = normalizeMrpackPath(entry.entryName);
-    const prefix = prefixes.find((item) => entryName.startsWith(item));
-    if (!prefix) continue;
-
-    const relativePath = entryName.slice(prefix.length);
-    const target = getMrpackTargetPath(root, minecraftVersion, relativePath);
-    if (!target) continue;
-
-    ensureDir(path.dirname(target));
-    backupExistingFile(target, 'modrinth-override');
-    fs.writeFileSync(target, entry.getData());
-    extracted.push(path.basename(target));
-  }
-
-  return extracted;
-}
-
 async function installMrpackArchive(packPath, payload = {}, metadata = {}) {
   const selectedMinecraftVersion = String(payload.minecraftVersion || '1.20.1').trim();
   const selectedLoader = getModrinthLoaderFilter(payload.loader || payload.modLoader || 'fabric');
   const root = getGameRoot();
-  ensureDir(root);
-
-  const zip = new AdmZip(packPath);
-  const indexEntry = zip.getEntry('modrinth.index.json');
-  if (!indexEntry) {
-    throw new Error('modrinth.index.json not found in .mrpack.');
-  }
-
-  const index = JSON.parse(indexEntry.getData().toString('utf8'));
+  const context = instanceContext.getStore();
+  if (!context?.newInstance) throw Error('unsafe');
+  const {index,installed,overrides,skipped} = await require('./lib/mrpack').install(
+    packPath,root,Boolean(context.packUpdate),downloadVerifiedFile,verifyExpectedHashes);
   const dependencies = index.dependencies && typeof index.dependencies === 'object' ? index.dependencies : {};
   const minecraftVersion = String(dependencies.minecraft || selectedMinecraftVersion || '1.20.1');
   const fabricLoaderVersion = String(dependencies['fabric-loader'] || '');
@@ -1465,38 +1421,6 @@ async function installMrpackArchive(packPath, payload = {}, metadata = {}) {
         : loader === 'forge'
           ? forgeVersion
           : '';
-  const files = Array.isArray(index.files) ? index.files : [];
-  const installed = [];
-  const skipped = [];
-
-  for (const entry of files) {
-    if (entry?.env?.client === 'unsupported') {
-      skipped.push(normalizeMrpackPath(entry.path));
-      continue;
-    }
-    const downloads = Array.isArray(entry.downloads) ? entry.downloads.filter(Boolean) : [];
-    if (!downloads.length) {
-      skipped.push(normalizeMrpackPath(entry.path));
-      continue;
-    }
-
-    const target = getMrpackTargetPath(root, minecraftVersion, entry.path);
-    if (!target) {
-      skipped.push(normalizeMrpackPath(entry.path));
-      continue;
-    }
-
-    const downloaded = await downloadVerifiedFile({
-      url: downloads[0],
-      filename: path.basename(target),
-      size: entry.fileSize,
-      hashes: entry.hashes || {}
-    }, target);
-    installed.push(downloaded);
-  }
-
-  const overrides = extractMrpackOverrides(zip, root, minecraftVersion);
-
   return {
     minecraftVersion,
     loader,
@@ -1647,117 +1571,32 @@ async function installModrinthModpackProject(payload = {}) {
     throw new Error('Selected Modrinth version has no .mrpack file.');
   }
 
-  const tempDir = path.join(app.getPath('temp'), 'unique-launcher-modrinth', `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`);
-  const tempPackPath = path.join(tempDir, sanitizeDownloadFileName(file.filename, 'modrinth-pack.mrpack'));
   const root = getGameRoot();
-  ensureDir(tempDir);
-  ensureDir(root);
+  const tempDir = fs.mkdtempSync(path.join(app.getPath('temp'), 'unique-mrpack-'));
+  const tempPackPath = path.join(tempDir, 'download.mrpack');
 
   try {
     const context = instanceContext.getStore();
     if (context?.packUpdate) {
       if (!packs.compatible(context.packUpdate, version) || version.id !== payload.versionId ||
           !new URL(file.url).pathname.startsWith('/data/'+version.project_id+'/versions/'+version.id+'/')) throw Error('incompatible');
-      packs.validateFile(file.url, file.hashes, file.size);
     }
+    packs.validateFile(file.url,file.hashes,file.size);
     await downloadVerifiedFile(file, tempPackPath);
     if (!verifyExpectedHashes(tempPackPath,file.hashes)) throw Error('unverified');
-    const zip = new AdmZip(tempPackPath);
-    const entries = zip.getEntries();
-    if (entries.length > 20000 || entries.some(e=>e.header.size > 128*1024**2) ||
-        entries.reduce((n,e)=>n+e.header.size,0) > 1024**3) throw Error('unsafe');
-    const indexEntry = zip.getEntry('modrinth.index.json');
-    if (!indexEntry) {
-      throw new Error('modrinth.index.json not found in .mrpack.');
-    }
-
-    const index = JSON.parse(indexEntry.getData().toString('utf8'));
-    const dependencies = index.dependencies && typeof index.dependencies === 'object' ? index.dependencies : {};
-    const minecraftVersion = String(dependencies.minecraft || selectedMinecraftVersion || '1.20.1');
-    const fabricLoaderVersion = String(dependencies['fabric-loader'] || '');
-    const quiltLoaderVersion = String(dependencies['quilt-loader'] || '');
-    const forgeVersion = String(dependencies.forge || '');
-    const neoforgeVersion = String(dependencies.neoforge || dependencies['neo-forge'] || '');
-    const loader = dependencies['fabric-loader']
-      ? 'fabric'
-      : dependencies['quilt-loader']
-        ? 'quilt'
-        : (dependencies.neoforge || dependencies['neo-forge'])
-          ? 'neoforge'
-          : dependencies.forge
-            ? 'forge'
-            : selectedLoader || 'vanilla';
-    const loaderVersion = loader === 'fabric'
-      ? fabricLoaderVersion
-      : loader === 'quilt'
-        ? quiltLoaderVersion
-        : loader === 'neoforge'
-          ? neoforgeVersion
-          : loader === 'forge'
-            ? forgeVersion
-            : '';
-    const files = Array.isArray(index.files) ? index.files : [];
-    const installed = [];
-    const skipped = [];
-
-    if (files.length > 20000) throw Error('unsafe');
-    for (const entry of files) {
-      if (entry?.env?.client === 'unsupported') {
-        continue;
-      }
-      const downloads = Array.isArray(entry.downloads) ? entry.downloads.filter(Boolean) : [];
-      if (!downloads.length) {
-        skipped.push(normalizeMrpackPath(entry.path));
-        continue;
-      }
-
-      const target = getMrpackTargetPath(root, minecraftVersion, entry.path);
-      if (!target) {
-        skipped.push(normalizeMrpackPath(entry.path));
-        continue;
-      }
-
-      if (context?.packUpdate) {
-        packs.validateFile(downloads[0],entry.hashes,entry.fileSize);
-        packs.target(root,entry.path);
-      }
-      const downloaded = await downloadVerifiedFile({
-        url: downloads[0],
-        filename: path.basename(target),
-        size: entry.fileSize,
-        hashes: entry.hashes || {}
-      }, target);
-      if (!verifyExpectedHashes(target,entry.hashes)) throw Error('unverified');
-      installed.push(downloaded);
-    }
-
-    const overrides = extractMrpackOverrides(zip, root, minecraftVersion);
+    const result = await installMrpackArchive(tempPackPath,payload,{
+      name:version.name||projectId, versionNumber:version.version_number
+    });
     const source = packs.identity(version);
-    let pack;
-    if (source && !skipped.length && context?.newInstance) {
+    if (source && !result.skipped.length && context?.newInstance) {
       try {
-        pack = { ...source, game:minecraftVersion, loader, files:packs.manifest(root,sha256File) };
-        if (!context.packUpdate) store.set(packKey(context.owner,context.instanceId),pack);
+        result.pack = { ...source, game:result.minecraftVersion, loader:result.loader, files:packs.manifest(root,sha256File) };
+        if (!context.packUpdate) store.set(packKey(context.owner,context.instanceId),result.pack);
       } catch (error) {
         if (context.packUpdate || error.message !== 'unsafe') throw error;
       }
     }
-
-    return {
-      pack,
-      minecraftVersion,
-      loader,
-      fabricLoaderVersion,
-      quiltLoaderVersion,
-      forgeVersion,
-      neoforgeVersion,
-      loaderVersion: loaderVersion || 'latest',
-      installed,
-      overrides,
-      skipped,
-      packName: String(index.name || version.name || projectId),
-      versionNumber: String(index.versionId || version.version_number || '')
-    };
+    return result;
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
@@ -4186,13 +4025,12 @@ registerHandler('pack-apply', async (_,payload = {}) => {
       const stagingId = createBuildInstanceId();
       stage = instancePaths.root(payload.nickname, stagingId);
       if (path.dirname(stage)!==path.dirname(root)) throw Error('unsafe');
-      fs.mkdirSync(stage);
-      temporary = stage;
       const result = await instanceContext.run({
         owner:payload.nickname, instanceId:stagingId, newInstance:true, packUpdate:state
       }, () => installModrinthModpackProject({
         projectId:state.project, versionId:payload.to, minecraftVersion:state.game, loader:state.loader
       }));
+      temporary = stage;
       if (!result.pack || result.pack.version !== payload.to || result.pack.game !== state.game ||
           result.pack.loader !== state.loader || result.loaderVersion !== instance.loaderVersion ||
           result.skipped.length) throw Error('incompatible');
