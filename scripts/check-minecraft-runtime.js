@@ -134,6 +134,31 @@ async function argumentsFor(root, id, custom, quickPlay) {
     fs.writeFileSync(path.join(root, 'assets', 'objects', hash.slice(0, 2), hash), 'wrong');
     await assets();
     assert.equal(transfers, 3);
+    const large=Buffer.alloc(1024*1024+17,7);
+    const asset={hash:sha1(large),size:large.length};
+    const file=path.join(root,'assets','objects',asset.hash.slice(0,2),asset.hash);
+    const idx=path.join(root,'assets','indexes','large.json');
+    fs.mkdirSync(path.dirname(file),{recursive:true});
+    fs.writeFileSync(file,large);
+    fs.writeFileSync(idx,JSON.stringify({objects:{one:asset,two:asset}}));
+    let repairs=0;
+    const verify=(stop=()=>{})=>verifyAssets(root,'large',async()=>{
+      repairs++;
+      fs.writeFileSync(file,large);
+    },stop,()=>{});
+    await verify();
+    assert.equal(repairs,0);
+    let checks=0;
+    await assert.rejects(verify(()=>{if(++checks===3)throw Error('cancel');}),/cancel/);
+    assert.equal(repairs,0);
+    fs.appendFileSync(file,'extra');
+    await verify();
+    assert.equal(repairs,1);
+    fs.writeFileSync(file,Buffer.alloc(large.length));
+    await verify();
+    assert.equal(repairs,2);
+    fs.writeFileSync(idx,JSON.stringify({objects:{one:asset,two:{...asset,size:1}}}));
+    await assert.rejects(verify(),/asset size/);
     await assert.rejects(verifyAssets(root, '34', download, () => { throw Error('cancel'); }, () => {}), /cancel/);
 
     for (const id of ['1.16', '1.16.5', '1.17.1', '1.18']) assert.equal(advice(id, 'ru').level, 'security');
