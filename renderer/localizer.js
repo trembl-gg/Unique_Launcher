@@ -1,4 +1,10 @@
 class Localizer {
+  static backendPatterns(rows) {
+    return rows.flatMap(row=>[row.ru,row.en].map(template=>{
+      const parts=template.split('{1}').map(part=>part.replace(/[.*+?^$(){}|[\]\\]/g,'\\$&'));
+      return {...row,match:new RegExp('^'+parts.join('(.+)')+'$')};
+    }));
+  }
   constructor(dictionary, language) {
     this.dictionary = dictionary;
     this.aliases = new Map();

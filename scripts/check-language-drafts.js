@@ -47,3 +47,15 @@ for(const match of html.matchAll(/>([^<>]*[А-Яа-я][^<>]*)<|(?:aria-label|pla
   const label=(match[1]||match[2]).trim();
   assert(known.has(label)||navigation.includes("'"+label+"'"),label);
 }
+
+ctx.window.translationPatterns.push(...Localizer.backendPatterns(ctx.window.backendPatterns));
+const dictionary=Object.fromEntries([...ctx.window.backendLabels,...ctx.window.interfaceLabels].map(row=>[row.ru,row]));
+const actions=new Localizer(dictionary,()=>lang);
+for(lang of ['ru','en','es',...langs]){
+  for(const row of ctx.window.backendPatterns){
+    for(const key of ['ru','en'])assert.equal(actions.value(row[key].replace('{1}','key.test'),{},'text'),row[lang].replace('{1}','key.test'));
+  }
+  for(const row of Object.values(dictionary).filter(row=>['Concurrent change','Not enough disk space.','Could not load Spotify artwork.'].includes(row.en))){
+    assert.equal(actions.value(row.en,{},'text'),row[lang]);
+  }
+}

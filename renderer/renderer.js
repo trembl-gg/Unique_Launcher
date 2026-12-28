@@ -958,10 +958,7 @@ const navigationLabels={
 for(const [key,row] of Object.entries(window.languageDrafts))Object.assign(window.extraTranslations[key],row);
 for(const pattern of window.translationPatterns)Object.assign(pattern,window.patternDrafts[pattern.en]);
 for(const row of [...window.backendLabels,...window.interfaceLabels])window.extraTranslations[row.ru]=row;
-for(const row of window.backendPatterns){
-  const escaped=row.ru.split('{1}').map(part=>part.replaceAll('.','\\.'));
-  window.translationPatterns.push({...row,match:new RegExp('^'+escaped.join('(.+)')+'$')});
-}
+window.translationPatterns.push(...window.Localizer.backendPatterns(window.backendPatterns));
 const byEnglish=new Map(Object.values(window.extraTranslations).map(row=>[row.en,row]));
 for(const [i,lang] of betaLanguages.entries()){
   const translate=en=>navigationLabels[en]?.[i]||byEnglish.get(en)?.[lang]||en;
