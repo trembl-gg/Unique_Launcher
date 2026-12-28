@@ -25,6 +25,8 @@ Categories=Game;
 Terminal=false
 EOF
 if [[ ${1:-deb} == rpm ]]; then
+  # Upstream test shebangs refer to a project-local CoffeeScript interpreter.
+  find "$app/node_modules/performance-now/test" -type f -name '*.coffee' -exec chmod a-x {} +
   top="$(mktemp -d)"
   export RPM_STAGE="$stage"
   cat > "$top/launcher.spec" <<'SPEC'
