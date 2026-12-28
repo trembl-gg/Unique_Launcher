@@ -1273,7 +1273,7 @@ function renderInstanceList() {
           ${buildInstances.length>1?'<button type="button" class="tiny-button instance-compare" data-instance-id="'+escapeHtml(instance.id)+'">'+messageForUI('compare')+'</button>':''}
           ${instance.engine!=='horizon'?'<button type="button" class="tiny-button instance-share" data-instance-id="'+escapeHtml(instance.id)+'">'+messageForUI('shared')+'</button>':''}
           <button type="button" class="tiny-button instance-crashes" data-instance-id="${escapeHtml(instance.id)}">${messageForUI('crashes')}</button>
-          ${instance.engine!=='horizon'?'<button type="button" class="tiny-button instance-favorite" data-instance-id="'+escapeHtml(instance.id)+'">'+messageForUI('server')+'</button>':''}
+          ${instance.engine!=='horizon'?'<button type="button" class="tiny-button instance-server" data-instance-id="'+escapeHtml(instance.id)+'">'+messageForUI('server')+'</button>':''}
           <button class="tiny-button instance-favorite" type="button" data-instance-id="${escapeHtml(instance.id)}" aria-pressed="${Boolean(instance.favorite)}">${instance.favorite ? '★ В избранном' : '☆ В избранное'}</button>
           <button class="tiny-button instance-content" type="button" data-instance-id="${escapeHtml(instance.id)}" data-content="mods">Моды</button>
           <button class="tiny-button instance-content" type="button" data-instance-id="${escapeHtml(instance.id)}" data-content="resourcepack">Текстуры</button>
@@ -5222,8 +5222,8 @@ document.getElementById('pack-import-url-button').addEventListener('click', asyn
 });
 instanceList?.addEventListener('click', async (event) => {
   const compareButton=event.target.closest('.instance-compare');
-  const favoriteButton=event.target.closest('.instance-favorite');
-  if(favoriteButton)return configureServer(favoriteButton.dataset.instanceId);
+  const serverButton=event.target.closest('.instance-server');
+  if(serverButton)return configureServer(serverButton.dataset.instanceId);
   const historyButton=event.target.closest('.instance-crashes');
   if(historyButton){
     const user=activeUser,id=historyButton.dataset.instanceId;

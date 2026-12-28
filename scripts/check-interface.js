@@ -255,7 +255,16 @@ const assert = require('node:assert/strict');
       await page.click('#import-existing-instance');
       await page.click('#action-dialog-confirm');
       await page.waitForFunction(()=>buildInstances.length===2);
-      const favorite=page.locator('.instance-favorite').first();
+      const id=await page.locator('.instance-favorite').first().getAttribute('data-instance-id');
+      const star=page.locator('.instance-favorite[data-instance-id="'+id+'"]');
+      const originalStar=await star.getAttribute('aria-pressed');
+      for(const expected of [String(originalStar!=='true'),originalStar]){
+        await star.click();
+        await page.waitForFunction(({id,expected})=>document.querySelector('.instance-favorite[data-instance-id="'+id+'"]')?.getAttribute('aria-pressed')===expected,{id,expected},{timeout:3000});
+        assert.equal(await page.locator('#action-dialog[open]').count(),0);
+      }
+      console.log('PASS star toggles independently from Quick Play');
+      const favorite=page.locator('.instance-server[data-instance-id="'+id+'"]');
       await favorite.click();
       await page.locator('#action-dialog input').nth(0).fill('QA server');
       await page.locator('#action-dialog input').nth(1).fill('example.org');
