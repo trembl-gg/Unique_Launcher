@@ -1815,7 +1815,7 @@ async function importExistingMinecraftBuild(payload) {
     profile={name:item.name.slice(0,55)+' (Test)',root:instancePaths.root(owner,item.id),version:item.minecraftVersion,
       loader:item.loader,loaderVersion:item.loaderVersion,supported:true};
   }else profile=profileTools.discover(payload.sourcePath)[payload.index];
-  if (!profile?.supported || (payload.diagnostic!==true && (profile.name!==payload.name || profile.version!==payload.version || profile.loader!==payload.loader)) ||
+  if (!profile?.supported || (payload.diagnostic!==true && (!profile.sourceId || profile.sourceId!==payload.sourceId || profile.name!==payload.name || profile.version!==payload.version || profile.loader!==payload.loader)) ||
     activeLaunches.size || activeWriters>1) throw Error('Import unavailable. Check the selected instance.');
   beginImportedInstance();
   const copied=await profileTools.copyProfile(profile,getGameRoot(),payload.diagnostic!==true&&payload.worlds===true,payload.options===true,payload.diagnostic===true?payload.disabledMod:null);

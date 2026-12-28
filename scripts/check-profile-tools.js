@@ -31,6 +31,18 @@ const { discover,copyProfile,snapshot,compare } = require('../lib/profile-tools'
     assert.equal(discover(path.join(source,'mixed'))[0].supported,false);
     add('composite/profile.json',{metadata:{game_version:'1.20.1',loader:'fabric',loader_version:{id:'fabric-loader-0.16.0-1.20.1'}}});
     assert.equal(discover(path.join(source,'composite'))[0].loaderVersion,'0.16.0');
+    for(const dir of ['alpha','beta'])add(dir+'/profile.json',{name:'Same',game_version:'1.20.1',loader:'fabric',loader_version:'0.16.0'});
+    const identify=dir=>discover(path.join(source,dir))[0].sourceId;
+    const initial=identify('alpha');
+    assert(initial && initial===identify('alpha'));
+    assert.notEqual(initial,identify('beta'));
+    add('alpha/profile.json',{name:'Same',game_version:'1.20.1',loader:'fabric',loader_version:'0.16.1'});
+    assert.notEqual(initial,identify('alpha'));
+    const game={uid:'net.minecraft',version:'1.20.1'};
+    for(const components of [[game,game],[null],[game,{uid:'net.minecraftforge'}],[game]]){
+      add('malformed/mmc-pack.json',{components});
+      assert.equal(discover(path.join(source,'malformed'))[0].supported,false);
+    }
     const original=fs.promises.copyFile, disk=fs.statfsSync;
     const attempt=()=>copyProfile(list.find(x=>x.supported),path.join(tmp,'failed'),true,true);
     try {
