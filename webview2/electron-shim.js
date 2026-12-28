@@ -246,6 +246,13 @@ function createElectronShim({ handlers, emitEvent, root }) {
     },
     clipboard: {
       writeText: (text) => {
+        if (process.platform === 'linux') {
+          const result = childProcess.spawnSync('/usr/bin/xclip', ['-selection','clipboard','-in'], {
+            input:String(text || ''), timeout:3000, stdio:['pipe','ignore','ignore']
+          });
+          if (result.status !== 0) throw Error('Clipboard unavailable');
+          return;
+        }
         const child = childProcess.spawn('clip.exe', { windowsHide: true });
         child.stdin.end(String(text || ''));
       }

@@ -7,6 +7,8 @@ export GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1
 dbus-run-session -- xvfb-run -a -s '-screen 0 1440x900x24' bash -euc '
   eval "$(printf "temporary-ci-only" | gnome-keyring-daemon --unlock --components=secrets)"
   export GNOME_KEYRING_CONTROL
+  node scripts/check-linux-vault.js --desktop
+  node scripts/check-linux-stdio.js "${2:-.}"
   timeout 60 "${1:-target/release/unique-launcher}" --smoke-test | tee "$HOME/roundtrip"
   grep -F "PASS WebKitGTK renderer -> Rust -> Node -> renderer" "$HOME/roundtrip"
-' bash "${1:-}"
+' bash "${1:-}" "${2:-.}"

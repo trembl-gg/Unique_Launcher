@@ -13,6 +13,20 @@ function emitEvent(channel, data) {
   else events.emit(channel, data);
 }
 
+if (process.platform === 'linux' && stdioTransport) {
+  process.umask(0o077);
+  // Compatibility with the current backend until the shared platform paths land.
+  // Keep a fresh installation out of the read-only package directory.
+  const fs = require('node:fs');
+  const base = process.env.APPDATA;
+  if (!base || !path.isAbsolute(base)) throw Error('Missing desktop data directory');
+  const profile = path.join(base,'minecraft-launcher','launcher-data.json');
+  if (!fs.existsSync(profile)) {
+    const { LauncherStore } = require(path.join(root,'lib/launcher-store'));
+    new LauncherStore(profile).set('gameStorageRoot',path.join(path.dirname(profile),'game-data'));
+  }
+}
+
 const { createElectronShim } = require('./electron-shim');
 const electronShim = createElectronShim({ handlers, emitEvent, root });
 const originalLoad = Module._load;
