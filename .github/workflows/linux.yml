@@ -35,6 +35,8 @@ jobs:
           restore-keys: linux-webkit-24-${{ hashFiles('Cargo.lock', 'core/Cargo.lock') }}-
       - name: Load Linux core addon
         run: bash scripts/build-linux-core.sh
+      - name: Check launch arguments with the isolated loopback Java fixture
+        run: node scripts/check-minecraft-runtime.js --java-probe
       - name: Host tests
         run: cargo test --locked
       - name: Build desktop
