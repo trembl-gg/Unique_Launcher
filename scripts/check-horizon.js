@@ -106,6 +106,10 @@ const { packageHorizon } = require('./package-horizon');
       done(null, JSON.stringify({ ...JSON.parse(data), minecraft: version })));
     const alternate = { ...options, resources: extra, minecraftVersion: '26.4.1' };
     await assert.rejects(prepareHorizonLaunch(alternate, api('26.3')), /совместимый/);
+    for(const language of ['en','de','es','fr','nl','kk','uk']){
+      await assert.rejects(prepareHorizonLaunch({...alternate,language},api('26.3')),err=>
+        err.message.includes('26.3')&&err.message.includes(alternate.minecraftVersion)&&!err.message.includes('совместимый'));
+    }
     assert.equal((await prepareHorizonLaunch(alternate, api('26.4.1'))).args[1], extra);
     const plan = await prepareHorizonLaunch(options, probe);
     assert.equal(plan.session.access_token, options.auth.access_token);

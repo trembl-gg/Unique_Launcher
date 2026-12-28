@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {languages,catalog,message,date,number}=require('../renderer/messages').launcherMessages;
-const placeholders={updates:['count'],importing:['name'],imported:['name'],installedCount:['count'],searchCount:['count'],downloadingItem:['name'],readyInstance:['name'],skinApplied:['name']};
+const placeholders={horizonMismatch:['game','client','assets'],updates:['count'],importing:['name'],imported:['name'],installedCount:['count'],searchCount:['count'],downloadingItem:['name'],readyInstance:['name'],skinApplied:['name']};
 for(const [key,row] of Object.entries(catalog)){
   assert.equal(row.length,languages.length,key);
   for(const [i,lang] of languages.entries()){

@@ -5139,7 +5139,7 @@ ipcMain.handle('launch-horizon', async (event, payload = {}) => {
     if (auth?.access_token) logs.secrets.push(auth.access_token);
     state.checkpoint();
     state.setStage('horizon-api');
-    const plan = await prepareHorizonLaunch({ executable: client.horizonExecutable, resources: client.horizonResources, minecraftVersion: instance.minecraftVersion, root, auth });
+    const plan = await prepareHorizonLaunch({ executable: client.horizonExecutable, resources: client.horizonResources, minecraftVersion: instance.minecraftVersion, root, auth, language: settings.language });
     state.setStage('horizon-resources');
     plan.args[1] = await ensureHorizonResources({
       resources: client.horizonResources,
