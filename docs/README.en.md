@@ -1,29 +1,29 @@
 # UNIQUE LAUNCHER
 
-**[Русский](README.md) · English · [Deutsch](README.de.md) · [Español](README.es.md)**
+**[Русский](../README.md) · English · [Deutsch](README.de.md) · [Español](README.es.md)**
 
 [![GitHub Stars](https://img.shields.io/github/stars/trembl-gg/Unique_Launcher?style=for-the-badge&logo=github&color=740091)](https://github.com/trembl-gg/Unique_Launcher/stargazers) [![Release Downloads](https://img.shields.io/github/downloads/trembl-gg/Unique_Launcher/total?style=for-the-badge&logo=github&label=Release%20downloads&color=740091)](https://github.com/trembl-gg/Unique_Launcher/releases)
 
 **Minecraft for Windows · Java and Horizon · Rust + WebView2**
 
-[Download](https://github.com/trembl-gg/Unique_Launcher/releases/latest) · [Installation](#installation) · [Changelog](CHANGELOG.md) · [Local QA](docs/local-1.1.0-qa.md)
+[Download](https://github.com/trembl-gg/Unique_Launcher/releases/latest) · [Installation](#installation) · [Changelog](../CHANGELOG.md) · [Local QA](local-1.1.0-qa.md)
 
-> **1.2.0** · [What's new](CHANGELOG.md) · [Updating and recovery](docs/installer.md)
+> **1.2.0** · [What's new](../CHANGELOG.md) · [Updating and recovery](installer.md)
 
-![Home screen with a winter overlay on OLED](docs/screenshots/winter-oled.webp)
+![Home screen with a winter overlay on OLED](screenshots/winter-oled.webp)
 
 - **Separate instances.** Switch between worlds and mod collections. Java instances can use the Modrinth catalog. The Rust client Horizon uses its own folders and checks resource versions.
 - **Customization.** Choose a palette, button shape and panel opacity. Add a live Wallpaper Engine background or enable a seasonal overlay. In winter, shake off snow and build snowmen.
 - **Pre-launch checks.** Find out whether Java is compatible and which files are missing. Log4j warnings depend on instance metadata; checks do not guarantee the safety of third-party mods.
-- **Resource saving.** The economy mode pauses wallpaper capture and decorative effects. In a local debug test involving 20 switches, process-tree Private Bytes fell from 531 to 374 MiB after optimization. [Test conditions and limitations](docs/local-1.1.0-qa.md)
+- **Resource saving.** The economy mode pauses wallpaper capture and decorative effects. In a local debug test involving 20 switches, process-tree Private Bytes fell from 531 to 374 MiB after optimization. [Test conditions and limitations](local-1.1.0-qa.md)
 
 ## Interface
 
 | Home · Graphite | Customization · Light |
 | --- | --- |
-| [![Instance selection and launch](docs/screenshots/play.webp)](docs/screenshots/play.webp) | [![Palettes and seasonal themes](docs/screenshots/customization.webp)](docs/screenshots/customization.webp) |
+| [![Instance selection and launch](screenshots/play.webp)](screenshots/play.webp) | [![Palettes and seasonal themes](screenshots/customization.webp)](screenshots/customization.webp) |
 | **Instance library** | **Storage and diagnostics** |
-| [![Instances and mod management](docs/screenshots/profiles.webp)](docs/screenshots/profiles.webp) | [![Game folder, updates and diagnostics](docs/screenshots/diagnostics.webp)](docs/screenshots/diagnostics.webp) |
+| [![Instances and mod management](screenshots/profiles.webp)](screenshots/profiles.webp) | [![Game folder, updates and diagnostics](screenshots/diagnostics.webp)](screenshots/diagnostics.webp) |
 
 ## Installation
 
@@ -37,7 +37,7 @@ Screenshots show version 1.2.0. Available features vary by release.
 
 UNIQUE LAUNCHER is a desktop Minecraft launcher for Windows with a native Rust shell and WebView2. It brings together Microsoft and offline sign-in, local instance preparation, Modrinth, player profiles and Minecraft launch.
 
-Rust handles the window and system integrations. The game backend uses the Rust module `core/` for profile storage, downloads, Modrinth search, mod loader preparation, world imports and exchanging Microsoft tokens for a game session. Node.js still handles IPC, launch orchestration and integrations. The interface uses HTML/CSS/JavaScript. [Migration scope and verification commands](docs/rust-migration.md).
+Rust handles the window and system integrations. The game backend uses the Rust module `core/` for profile storage, downloads, Modrinth search, mod loader preparation, world imports and exchanging Microsoft tokens for a game session. Node.js still handles IPC, launch orchestration and integrations. The interface uses HTML/CSS/JavaScript. [Migration scope and verification commands](rust-migration.md).
 
 The project aims to provide a controlled gaming environment: configure a profile, select client resources and launch a prepared Fabric instance without manually managing files.
 
@@ -51,7 +51,7 @@ On installed Windows builds, an update button appears when a newer stable GitHub
 
 The pre-launch check identifies the required Java version, Horizon compatibility and resources to download. If Mojang metadata is unavailable, the estimated Java version is marked accordingly. This check does not launch the game.
 
-In settings, enable the optional [live Wallpaper Engine background](docs/interface-design.md). Sliders support mouse input, arrow keys, Home and End. Reduce animations disables smooth transitions.
+In settings, enable the optional [live Wallpaper Engine background](interface-design.md). Sliders support mouse input, arrow keys, Home and End. Reduce animations disables smooth transitions.
 
 ## Features
 
@@ -99,7 +99,7 @@ npm run check
 npm test
 ```
 
-Building requires NSIS 3, Rust and Node.js. [Windows CI](.github/workflows/windows.yml) builds without an external Horizon kit. [Client preparation and update verification](docs/local-1.1.0-qa.md).
+Building requires NSIS 3, Rust and Node.js. [Windows CI](../.github/workflows/windows.yml) builds without an external Horizon kit. [Client preparation and update verification](local-1.1.0-qa.md).
 
 ```powershell
 npm run dist

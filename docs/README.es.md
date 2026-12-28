@@ -1,29 +1,29 @@
 # UNIQUE LAUNCHER
 
-**[Русский](README.md) · [English](README.en.md) · [Deutsch](README.de.md) · Español**
+**[Русский](../README.md) · [English](README.en.md) · [Deutsch](README.de.md) · Español**
 
 [![GitHub Stars](https://img.shields.io/github/stars/trembl-gg/Unique_Launcher?style=for-the-badge&logo=github&color=740091)](https://github.com/trembl-gg/Unique_Launcher/stargazers) [![Release Downloads](https://img.shields.io/github/downloads/trembl-gg/Unique_Launcher/total?style=for-the-badge&logo=github&label=Release%20downloads&color=740091)](https://github.com/trembl-gg/Unique_Launcher/releases)
 
 **Minecraft para Windows · Java y Horizon · Rust + WebView2**
 
-[Descargar](https://github.com/trembl-gg/Unique_Launcher/releases/latest) · [Instalación](#instalación) · [Cambios](CHANGELOG.md) · [Pruebas locales](docs/local-1.1.0-qa.md)
+[Descargar](https://github.com/trembl-gg/Unique_Launcher/releases/latest) · [Instalación](#instalación) · [Cambios](../CHANGELOG.md) · [Pruebas locales](local-1.1.0-qa.md)
 
-> **1.2.0** · [Novedades](CHANGELOG.md) · [Actualización y recuperación](docs/installer.md)
+> **1.2.0** · [Novedades](../CHANGELOG.md) · [Actualización y recuperación](installer.md)
 
-![Pantalla principal con tema invernal sobre OLED](docs/screenshots/winter-oled.webp)
+![Pantalla principal con tema invernal sobre OLED](screenshots/winter-oled.webp)
 
 - **Instancias independientes.** Cambia entre mundos y colecciones de mods. Para Java está disponible el catálogo de Modrinth. El cliente Rust Horizon utiliza sus propias carpetas y comprueba la versión de sus recursos.
 - **Personalización.** Elige la paleta, la forma de los botones y la transparencia de los paneles. Añade un fondo animado de Wallpaper Engine o activa una capa estacional. En invierno puedes quitar la nieve y hacer muñecos de nieve.
 - **Comprobación antes de jugar.** Identifica la versión de Java necesaria y los archivos que faltan. Los avisos de Log4j dependen de los metadatos de la instancia; esta comprobación no garantiza la seguridad de los mods de terceros.
-- **Ahorro de recursos.** El modo de ahorro pausa la captura del fondo y los efectos decorativos. En una prueba local de depuración con 20 cambios, los Private Bytes del árbol de procesos bajaron de 531 a 374 MiB tras la optimización. [Condiciones y límites de las pruebas](docs/local-1.1.0-qa.md)
+- **Ahorro de recursos.** El modo de ahorro pausa la captura del fondo y los efectos decorativos. En una prueba local de depuración con 20 cambios, los Private Bytes del árbol de procesos bajaron de 531 a 374 MiB tras la optimización. [Condiciones y límites de las pruebas](local-1.1.0-qa.md)
 
 ## Interfaz
 
 | Inicio · Graphite | Personalización · Light |
 | --- | --- |
-| [![Selección de instancia y lanzamiento](docs/screenshots/play.webp)](docs/screenshots/play.webp) | [![Paletas y temas estacionales](docs/screenshots/customization.webp)](docs/screenshots/customization.webp) |
+| [![Selección de instancia y lanzamiento](screenshots/play.webp)](screenshots/play.webp) | [![Paletas y temas estacionales](screenshots/customization.webp)](screenshots/customization.webp) |
 | **Biblioteca de instancias** | **Almacenamiento y diagnóstico** |
-| [![Instancias y gestión de mods](docs/screenshots/profiles.webp)](docs/screenshots/profiles.webp) | [![Carpeta del juego, actualizaciones y diagnóstico](docs/screenshots/diagnostics.webp)](docs/screenshots/diagnostics.webp) |
+| [![Instancias y gestión de mods](screenshots/profiles.webp)](screenshots/profiles.webp) | [![Carpeta del juego, actualizaciones y diagnóstico](screenshots/diagnostics.webp)](screenshots/diagnostics.webp) |
 
 ## Instalación
 
@@ -37,7 +37,7 @@ Las capturas muestran la versión 1.2.0. Las funciones disponibles dependen de l
 
 UNIQUE LAUNCHER es un launcher de Minecraft para Windows con una interfaz de escritorio nativa en Rust y WebView2. Integra el acceso mediante Microsoft o sin conexión, la preparación de instancias locales, Modrinth, perfiles y el inicio de Minecraft.
 
-Rust gestiona la ventana y las integraciones con el sistema. El módulo Rust `core/` se encarga de los perfiles, las descargas, la búsqueda en Modrinth, la preparación de cargadores, la importación de mundos y el intercambio de tokens de Microsoft por una sesión de juego. Node.js sigue gestionando IPC, el lanzamiento del juego y las integraciones. La interfaz utiliza HTML/CSS/JavaScript. [Alcance de la migración y comandos de verificación](docs/rust-migration.md).
+Rust gestiona la ventana y las integraciones con el sistema. El módulo Rust `core/` se encarga de los perfiles, las descargas, la búsqueda en Modrinth, la preparación de cargadores, la importación de mundos y el intercambio de tokens de Microsoft por una sesión de juego. Node.js sigue gestionando IPC, el lanzamiento del juego y las integraciones. La interfaz utiliza HTML/CSS/JavaScript. [Alcance de la migración y comandos de verificación](rust-migration.md).
 
 ## Versiones y actualizaciones
 
@@ -49,7 +49,7 @@ En Windows aparece un botón de actualización cuando hay una versión estable m
 
 La comprobación previa indica la versión de Java requerida, la compatibilidad con Horizon y los recursos que faltan. Si no se dispone de metadatos de Mojang, la estimación de Java se marca por separado. La comprobación no inicia el juego.
 
-En los ajustes se puede activar el [fondo animado de Wallpaper Engine](docs/interface-design.md), desactivado por defecto. Los controles deslizantes admiten el ratón, las flechas y las teclas Inicio y Fin. Reducir animaciones desactiva las transiciones suaves.
+En los ajustes se puede activar el [fondo animado de Wallpaper Engine](interface-design.md), desactivado por defecto. Los controles deslizantes admiten el ratón, las flechas y las teclas Inicio y Fin. Reducir animaciones desactiva las transiciones suaves.
 
 ## Funciones
 
@@ -96,7 +96,7 @@ npm run check
 npm test
 ```
 
-Para compilar se requiere NSIS 3, Rust y Node.js. [CI de Windows](.github/workflows/windows.yml) compila sin un paquete externo de Horizon. [Preparación del cliente y verificación de actualizaciones](docs/local-1.1.0-qa.md).
+Para compilar se requiere NSIS 3, Rust y Node.js. [CI de Windows](../.github/workflows/windows.yml) compila sin un paquete externo de Horizon. [Preparación del cliente y verificación de actualizaciones](local-1.1.0-qa.md).
 
 ```powershell
 npm run dist
