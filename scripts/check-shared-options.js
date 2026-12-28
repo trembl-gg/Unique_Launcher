@@ -21,11 +21,23 @@ try {
   const original=read();apply(plan,item,to);apply(plan,item,to);
   assert.equal(fs.readFileSync(file+'.unique-backup','utf8'),original);
   assert.equal(read(),'resourcePacks:["local"]\ngamma:0.5\nlang:fr_fr\n');
-  apply(plan,item,to,true);
+  fs.writeFileSync(path.join(from,'options.txt'),'lang:de_de\ngamma:0.8\n');
+  const refresh=previous=>template(item,item,from,to,['language','graphics'],[],previous);
+  const legacy={...plan,applied:true};
+  delete legacy.original;
+  const updated=refresh(refresh(legacy));
+  apply(updated,item,to);
+  assert.match(read(),/^lang:de_de/m);
+  assert.match(read(),/^gamma:0.8/m);
+  apply(updated,item,to,true);
   assert.equal(read(),'resourcePacks:["local"]\nlang:en_us\n');
   // The player can intentionally return to a pre-template value in game.
   assert.throws(()=>apply({...plan,applied:true},item,to));
   fs.writeFileSync(file,'lang:uk_ua\n');
   assert.throws(()=>apply(plan,item,to));assert.equal(read(),'lang:uk_ua\n');
+  const reapproved=refresh({...plan,applied:true});
+  apply(reapproved,item,to);
+  apply(reapproved,item,to,true);
+  assert.equal(read(),'lang:uk_ua\n');
   console.log('PASS scoped settings, compatibility, restore and in-game conflicts');
 }finally{fs.rmSync(tmp,{recursive:true,force:true});}

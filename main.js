@@ -3957,7 +3957,7 @@ ipcMain.handle('build-instance-shared', (_,payload={})=>{
     if(payload.action==='save'){
       const source=findBuildInstance(owner,payload.source);
       if(!source || source.id!==payload.source || root===gameStorage.root) throw Error('Invalid source');
-      const plan=sharedOptions.template(source,target,instancePaths.root(owner,source.id),root,payload.groups,payload.exclude??current?.exclude);
+      const plan=sharedOptions.template(source,target,instancePaths.root(owner,source.id),root,payload.groups,payload.exclude??current?.exclude,current);
       store.set(key,plan);
     } else if(payload.action==='restore'||payload.action==='disable'){
       if(payload.action==='restore' && current) sharedOptions.apply(current,target,root,true);
