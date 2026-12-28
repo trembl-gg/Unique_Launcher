@@ -14,7 +14,7 @@ const { discover,copyProfile,snapshot,compare } = require('../lib/profile-tools'
     };
     add('prism/mmc-pack.json',{components:[{uid:'net.minecraft',version:'1.20.1'},{uid:'net.fabricmc.fabric-loader',version:'0.16.0'}]});
     add('modrinth/profile.json',{name:'Test',game_version:'1.20.1',loader:'fabric'});
-    add('curse/minecraftinstance.json',{name:'Test',gameVersion:'1.20.1',baseModLoader:{name:'forge-47.2.0'}});
+    add('curse/minecraftinstance.json',{name:'Test',gameVersion:'1.20.1',baseModLoader:{name:'forge-47.2.0-beta'}});
     add('unsupported/profile.json',{game_version:'1.7.10',loader:'other'});
     for(const dir of ['prism/.minecraft','modrinth','curse']){
       add(dir+'/mods/demo.jar.disabled','dummy');
@@ -26,6 +26,28 @@ const { discover,copyProfile,snapshot,compare } = require('../lib/profile-tools'
     const list=discover(source);
     assert.equal(list.length,4);
     assert.equal(list.filter(x=>x.supported).length,3);
+    assert.equal(list.find(x=>x.kind==='CurseForge').loaderVersion,'47.2.0-beta');
+    add('mixed/mmc-pack.json',{components:[{uid:'net.minecraft',version:'1.20.1'},{uid:'net.minecraftforge',version:'47.2.0'},{uid:'net.fabricmc.fabric-loader',version:'0.16.0'}]});
+    assert.equal(discover(path.join(source,'mixed'))[0].supported,false);
+    add('composite/profile.json',{metadata:{game_version:'1.20.1',loader:'fabric',loader_version:{id:'fabric-loader-0.16.0-1.20.1'}}});
+    assert.equal(discover(path.join(source,'composite'))[0].loaderVersion,'0.16.0');
+    const original=fs.promises.copyFile, disk=fs.statfsSync;
+    const attempt=()=>copyProfile(list.find(x=>x.supported),path.join(tmp,'failed'),true,true);
+    try {
+      fs.statfsSync=()=>({bavail:0,bsize:4096});
+      await assert.rejects(attempt(),/disk space/);
+      fs.statfsSync=disk;
+      let copied=0;
+      fs.promises.copyFile=async (...args)=>{
+        if(copied++) throw Error('EIO');
+        return original(...args);
+      };
+      await assert.rejects(attempt(),/EIO/);
+      assert.deepEqual(fs.readdirSync(tmp),['source']);
+    } finally {
+      fs.promises.copyFile=original;
+      fs.statfsSync=disk;
+    }
     for (const item of list.filter(x=>x.supported)) {
       const dest=path.join(tmp,item.kind);
       assert.equal(await copyProfile(item,dest,true,true),2);
