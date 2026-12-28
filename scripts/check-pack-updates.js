@@ -14,6 +14,20 @@ const {PackCatalog,swap,manifest,target} = require('../lib/pack-updates');
   assert.equal((await catalog.newer(state)).length,1);
   await catalog.newer(state);
   assert.equal(calls,1);
+  const history=Array.from({length:120},(_,n)=>{
+    const id='V'+n;
+    return {...candidate,id,version_type:n<60?'release':'beta',date_published:new Date(1700000000000+n*1000).toISOString(),
+      files:[{...candidate.files[0],url:candidate.files[0].url.replace('/B/','/'+id+'/')}],changelog:'a'.repeat(5000)};
+  });
+  const long=new PackCatalog(async()=>[...history,{...candidate,game_versions:'1.20.10'}]);
+  const releases=await long.newer(state);
+  assert.equal(releases.length,25);
+  assert.equal(releases[0].version,'V59');
+  assert.equal(releases[0].notes.length,4000);
+  releases[0].label='local';
+  assert.notEqual((await long.newer(state))[0].label,'local');
+  assert.equal((await long.newer({...state,channel:'beta'}))[0].version,'V119');
+  assert.equal((await long.cache.values().next().value.list).length,52);
   const limited=new PackCatalog(async()=>{throw Object.assign(Error(),{statusCode:429,retryAfter:'90'});});
   await assert.rejects(limited.newer(state),/limit/);
   await assert.rejects(limited.newer(state,true),/limit/);
@@ -29,6 +43,35 @@ const {PackCatalog,swap,manifest,target} = require('../lib/pack-updates');
     for(const key of ['../file','config/../../bad','saves/level.dat','mods/NUL.jar','config/alt:stream'])assert.throws(()=>target(root,key),/unsafe/);
     assert.throws(()=>swap(args),/ENOSPC/);
     assert.equal(hash(path.join(root,'config/x')),root);
+    // Exercise each move, metadata failure, and a second failure during undo.
+    const rename=fs.renameSync;
+    for(let fail=1;fail<=9;fail++){
+      const src=path.join(tmp,'profile'+fail), next=path.join(tmp,'stage'+fail);
+      for(const folder of [src,next]){
+        fs.mkdirSync(path.join(folder,'mods'),{recursive:true});
+        fs.mkdirSync(path.join(folder,'config'));
+        fs.writeFileSync(path.join(folder,'config/x'),folder);
+        fs.writeFileSync(path.join(folder,'mods',folder===src?'old.jar':'new.jar'),folder+'-mod');
+      }
+      const before=manifest(src,hash),after=manifest(next,hash);
+      let moves=0;
+      try{
+        fs.renameSync=(...parts)=>{
+          if(++moves===fail)throw Error('locked');
+          return rename(...parts);
+        };
+        assert.throws(()=>swap({...args,root:src,stage:next,before,after}),fail<=4?/locked/:fail<=8?/recovery/:/ENOSPC/);
+      }finally{fs.renameSync=rename;}
+      if(fail<=4||fail===9){
+        assert.deepEqual(manifest(src,hash),before);
+        assert.deepEqual(manifest(next,hash),after);
+      }else{
+        const retained=new Set(fs.readdirSync(tmp,{recursive:true}).map(n=>path.join(tmp,n)).filter(n=>fs.statSync(n).isFile()).map(hash));
+        for(const value of [...Object.values(before),...Object.values(after)])assert(retained.has(value));
+      }
+    }
+    const fixed={...args.before,'mods/fixed.jar':'expected'};
+    assert.throws(()=>swap({...args,before:fixed,after:fixed}),/conflict/);
     fs.writeFileSync(path.join(root,'config/x'),'personal');
     assert.throws(()=>swap(args),/conflict/);
     assert.equal(hash(path.join(root,'config/x')),'personal');
