@@ -373,7 +373,7 @@ const currentVersion = require('../package.json').version;
     });
     assert.equal(await page.locator('.wallpaper-video').count(), 0);
     await page.evaluate(() => window.__uniqueDispatch({ type: 'event', channel: 'download-progress', data: { id: 'qa', state: 'active', name: 'Minecraft client', received: 2097152, total: 8388608 } }));
-    assert((await page.locator('#download-amount').textContent()).includes('2.0 / 8.0 МБ · 25%'));
+    assert((await page.locator('#download-amount').textContent()).includes('2,0 / 8,0 МБ · 25%'));
     assert.equal(await page.locator('#download-meter').getAttribute('value'), '25');
     await page.screenshot({ path: '.tools/qa-download-progress.png' });
     await page.evaluate(() => renderDownloadProgress({ id: 'qa', state: 'done' }));

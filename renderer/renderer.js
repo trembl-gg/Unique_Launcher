@@ -971,6 +971,10 @@ function applyLanguage(language) {
   const copy = languageStrings[language] || languageStrings.ru;
   document.documentElement.lang = language || 'ru';
   translateStaticLabels(language || 'ru');
+  if (sizeLocale && sizeLocale!==document.documentElement.lang) {
+    if (activeDownloads.size) renderDownloadProgress(activeDownloads.values().next().value);
+    else document.getElementById('download-banner').hidden=true;
+  }
   const emptyOption=fields.activeInstance?.options[0];
   if(emptyOption&&!emptyOption.value&&!buildInstances.length){
     emptyOption.textContent=copy.create;
@@ -4806,14 +4810,15 @@ async function launchMinecraft(input=null) {
       launchStatus.textContent = 'Запуск отменён.';
       return;
     }
-    launchStatus.textContent = result.error;
-    appendLog(`Ошибка: ${result.error}`);
+    const failureText = localizer.value(String(result.error || messageForUI('lifecycle-error')),{},'text');
+    launchStatus.textContent = failureText;
+    appendLog(failureText, 'error');
     if (result.code === 'BUILD_INSTANCE_REQUIRED') {
       setLauncherSection('library');
     }
     if (result.code === 'JAVA_REQUIRED') {
       const major = [17, 21, 25].find(version => version >= result.minimumJava);
-      const install = await showActionDialog({ title: 'Java ' + (major || result.minimumJava), message: result.error, confirmText: 'Установить' });
+      const install = await showActionDialog({ title: 'Java ' + (major || result.minimumJava), message: failureText, confirmText: 'Установить' });
       if (install && major) await installJava(major, launchStatus);
       else if (install) await window.api.openExternal(result.javaInstallUrl);
     }
@@ -5712,7 +5717,7 @@ fields.minecraftVersion.addEventListener('input', () => {
 });
 
 const activeDownloads = new Map();
-let downloadHideTimer;
+let downloadHideTimer, sizeFormat, sizeLocale;
 function renderDownloadProgress(data) {
   if (!data) return;
   const id = data.id || 'minecraft';
@@ -5728,7 +5733,12 @@ function renderDownloadProgress(data) {
   const percent = known ? Math.min(100, Math.floor(received / total * 100)) : items.length === 1 && Number.isFinite(items[0].percent) ? items[0].percent : null;
   banner.hidden = false;
   document.getElementById('download-name').textContent = items.length > 1 ? `${localizer.value('Загрузки', {}, 'text')}: ${items.length}` : items[0].name || localizer.value('Загрузка', {}, 'text');
-  document.getElementById('download-amount').textContent = known ? `${(received / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} ${localizer.value('МБ', {}, 'text')} · ${percent}%` : percent == null ? localizer.value('Размер уточняется', {}, 'text') : `${percent}%`;
+  const locale=document.documentElement.lang || 'ru';
+  if(sizeLocale!==locale){
+    sizeFormat=new Intl.NumberFormat(locale,{minimumFractionDigits:1,maximumFractionDigits:1});
+    sizeLocale=locale;
+  }
+  document.getElementById('download-amount').textContent = known ? `${sizeFormat.format(received / 1048576)} / ${sizeFormat.format(total / 1048576)} ${localizer.value('МБ', {}, 'text')} · ${percent}%` : percent == null ? localizer.value('Размер уточняется', {}, 'text') : `${percent}%`;
   const meter = document.getElementById('download-meter');
   if (percent == null) meter.removeAttribute('value'); else meter.value = percent;
   if (percent >= 100) { activeDownloads.delete(id); if (!activeDownloads.size) downloadHideTimer = setTimeout(() => { banner.hidden = true; }, 1200); }
@@ -5888,7 +5898,7 @@ function applyStreamerMode(enabled) {
       return true;
     } catch (error) {
       document.getElementById('streamer-mode').checked = streamerApplied === true;
-      status.textContent = `Streamer mode: ${error.message}`;
+      status.textContent = localizer.value('Streamer mode',{},'text') + ': ' + localizer.value(String(error.message || error),{},'text');
       return false;
     }
   });

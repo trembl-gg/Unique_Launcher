@@ -137,6 +137,17 @@ const assert = require('node:assert/strict');
         for(const section of ['main','library','create','profile']){
           await page.click(targets[section]);await audit(section);
         }
+        const progress=await page.evaluate(()=>{
+          if(document.documentElement.lang==='ru')renderDownloadProgress({id:'locale-test',received:2097152,total:8388608});
+          const text=document.getElementById('download-amount').textContent;
+          if(document.documentElement.lang==='uk')renderDownloadProgress({id:'locale-test',state:'done'});
+          return text;
+        });
+        const expected=await page.evaluate(lang=>{
+          const fmt=new Intl.NumberFormat(lang,{minimumFractionDigits:1});
+          return fmt.format(2)+' / '+fmt.format(8)+' ';
+        },lang);
+        assert(progress.startsWith(expected),lang+' '+progress+' expected '+expected);
         console.log('PASS navigation',lang);
       }
       assert.deepEqual(errors,[]);return;
