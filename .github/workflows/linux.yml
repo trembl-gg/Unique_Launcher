@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '26'
+          node-version: '26.13.0'
       - name: Desktop dependencies
         run: |
           sudo apt-get update -qq
@@ -39,5 +39,14 @@ jobs:
         run: cargo test --locked
       - name: Build desktop
         run: cargo build --release --locked
+      - name: Package and install in disposable runner
+        run: |
+          bash scripts/package-linux.sh
+          sudo apt-get install --no-install-recommends -y ./unique-launcher-amd64.deb
       - name: WebKitGTK IPC
-        run: bash scripts/smoke-linux.sh
+        run: bash scripts/smoke-linux.sh /usr/bin/unique-launcher /usr/lib/unique-launcher
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-amd64-preview
+          path: unique-launcher-amd64.deb*
+          if-no-files-found: error

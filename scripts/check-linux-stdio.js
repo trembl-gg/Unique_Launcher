@@ -5,6 +5,14 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const root = path.resolve(process.argv[2] || '.');
 const data = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'unique-linux-'));
+const core = require(path.join(root,'lib/launcher-core.node'));
+const library = name => ({name:'org.example:test:1:natives-'+name, rules:[{action:'allow',os:{name}}]});
+const plan = core.loaderPlan(data,'1.20.1',{
+  id:'linux-fixture',libraries:['windows','linux','osx'].map(library),
+  arguments:{jvm:['-Dcp=a${classpath_separator}b'],game:[]}
+},{},'forge','1',{name:'linux',arch:process.arch,release:require('node:os').release()});
+assert.deepEqual(plan.jvmArgs,['-Dcp=a:b']);
+assert.deepEqual(plan.downloads.map(item=>path.basename(item.path)),['test-1-natives-linux.jar']);
 const profile = path.join(data,'minecraft-launcher','launcher-data.json');
 const { LauncherStore } = require(path.join(root,'lib/launcher-store'));
 fs.mkdirSync(path.dirname(profile));

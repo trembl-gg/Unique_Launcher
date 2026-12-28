@@ -17,6 +17,19 @@ use std::{
 use tao::event_loop::EventLoopProxy;
 
 pub fn project_root() -> Result<PathBuf, String> {
+    #[cfg(target_os = "linux")]
+    {
+        let exe = env::current_exe().map_err(|e| e.to_string())?;
+        let installed = Path::new("/usr/lib/unique-launcher");
+        if exe.parent() == Some(installed) {
+            for name in ["main.js", "node/node", "renderer/index.html", "lib/launcher-core.node"] {
+                if !installed.join(name).is_file() {
+                    return Err(format!("Incomplete Linux package: missing {name}"));
+                }
+            }
+            return Ok(installed.to_path_buf());
+        }
+    }
     let mut candidates = Vec::new();
     if let Some(root) = env::var_os("UNIQUE_WEBVIEW2_ROOT") {
         candidates.push(PathBuf::from(root));
@@ -81,7 +94,16 @@ impl Backend {
             });
         let mut command = Command::new(node(root)?);
         #[cfg(target_os = "linux")]
-        command.env("APPDATA",env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p|p.is_absolute()).unwrap_or_else(||PathBuf::from(env::var_os("HOME").unwrap_or_default()).join(".local/share"))).env_remove("NODE_OPTIONS").env_remove("NODE_PATH");
+        {
+            let data = env::var_os("XDG_DATA_HOME").map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .or_else(|| env::var_os("HOME").map(PathBuf::from)
+                    .filter(|p| p.is_absolute()).map(|p| p.join(".local/share")))
+                .ok_or("Missing home directory")?;
+            command.env("APPDATA", data)
+                .env_remove("NODE_OPTIONS")
+                .env_remove("NODE_PATH");
+        }
         command
             .arg("--optimize-for-size")
             .arg(root.join("webview2/node-backend.js"))
