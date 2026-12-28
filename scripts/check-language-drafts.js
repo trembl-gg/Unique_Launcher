@@ -55,7 +55,8 @@ for(lang of ['ru','en','es',...langs]){
   for(const row of ctx.window.backendPatterns){
     for(const key of ['ru','en'])assert.equal(actions.value(row[key].replace('{1}','key.test'),{},'text'),row[lang].replace('{1}','key.test'));
   }
-  for(const row of Object.values(dictionary).filter(row=>['Concurrent change','Not enough disk space.','Could not load Spotify artwork.'].includes(row.en))){
+  for(const row of Object.values(dictionary)){
+    assert.equal(actions.value(row.ru,{},'text'),row[lang]);
     assert.equal(actions.value(row.en,{},'text'),row[lang]);
   }
 }
