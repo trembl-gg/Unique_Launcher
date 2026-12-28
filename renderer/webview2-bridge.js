@@ -255,7 +255,7 @@
     onDownloadProgress: (callback) => on('download-progress', callback),
     minecraftClick: () => invoke('minecraft-click'),
     getWallpaperMedia: (payload) => invoke('wallpaper-media', payload),
-    wallpaperEngine: rustHost ? {
+    wallpaperEngine: rustHost && !window.__UNIQUE_LINUX__ ? {
       list: () => invoke('wallpaper-engine-scenes'),
       properties: id => invoke('wallpaper-engine-definitions', id),
       update: settings => invoke('wallpaper-engine-update', settings),

@@ -4,6 +4,9 @@ use std::{
 };
 use wry::http::{Request, Response};
 
+#[cfg(target_os = "linux")]
+pub const RENDERER_URL: &str = "unique://localhost/renderer/index.html";
+#[cfg(not(target_os = "linux"))]
 pub const RENDERER_URL: &str = "http://unique.localhost/renderer/index.html";
 
 pub fn is_renderer_url(source: &str) -> bool {
@@ -69,6 +72,9 @@ mod tests {
         assert!(is_renderer_url(&request.uri().to_string()));
         assert!(is_renderer_url(&format!("{RENDERER_URL}#main")));
         for source in [
+            "unique://localhost.evil/renderer/index.html",
+            "unique://localhost/renderer/index.html?q=1",
+            "unique://user@localhost/renderer/index.html",
             "http://unique.localhost/renderer/other.html",
             "https://example.com/renderer/index.html",
             "http://unique.localhost.evil/renderer/index.html",
