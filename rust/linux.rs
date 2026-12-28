@@ -96,13 +96,32 @@ fn run() -> Result<(), String> {
             }
             true
         });
+    if smoke && std::env::var_os("UNIQUE_SMOKE_GUEST").is_some() {
+        builder = builder.with_initialization_script("window.__UNIQUE_GUEST_TEST__=true;");
+    }
     if smoke {
         builder = builder.with_initialization_script(
             r#"
         addEventListener('DOMContentLoaded',async()=>{
-          const settings=await window.api.getSettings();
-          if(typeof settings.language==='string' && document.querySelector('#guest-button'))
-            window.ipc.postMessage(JSON.stringify({channel:'linux-smoke-ok',id:0}));
+          const button=document.querySelector('#guest-button');
+          const settings=await window.api.getSettings({});
+          const post=channel=>window.ipc.postMessage(JSON.stringify({channel,id:0}));
+          if(typeof settings.language!=='string' || !button) return;
+          if(window.__UNIQUE_GUEST_TEST__) {
+            if((await window.api.getCurrentSession())?.success) return;
+            document.getElementById('guest-nick').value='LinuxWebKit';
+            button.click();
+            for(let n=0;n<400;n++){
+              await new Promise(resolve=>setTimeout(resolve,100));
+              if(document.querySelector('#account-switch option[data-nickname="LinuxWebKit"]')
+                  && !document.getElementById('launcher-screen').classList.contains('hidden')
+                  && !button.disabled && !document.getElementById('guest-message').textContent.trim()){
+                post('linux-smoke-ok');return;
+              }
+            }
+            post('linux-smoke-failed');return;
+          }
+          post('linux-smoke-ok');
         },{once:true});"#,
         );
     }
@@ -158,7 +177,12 @@ fn run() -> Result<(), String> {
             Event::UserEvent(HostEvent::Invoke(body))=>{
                 let Ok(protocol::Invoke{id,channel,payload})=serde_json::from_str(&body) else{return};
                 let result=match channel.as_str(){
-                    "linux-smoke-ok" if smoke && verified=>{
+                    "linux-smoke-failed" if smoke=>{
+                        eprintln!("Guest form failed to enter dashboard");
+                        backend.take();
+                        std::process::exit(3);
+                    }
+                    "linux-smoke-ok" if smoke && verified && backend.as_ref().is_some_and(|b|b.ready.load(Ordering::Acquire))=>{
                         println!("PASS WebKitGTK renderer -> Rust -> Node -> renderer");
                         *flow=ControlFlow::Exit;
                         return;
@@ -178,6 +202,7 @@ fn run() -> Result<(), String> {
                     "updates-check"=>Ok(json!({"state":"disabled"})),
                     "audio-peak"=>Ok(json!(0)),
                     "audio-meter-stop"|"memory-mode"=>Ok(json!(false)),
+                    "streamer-mode" if payload==false=>Ok(json!({"success":true,"enabled":false})),
                     "launch-horizon"|"updates-install"|"install-java"|"streamer-mode"=>Ok(json!({"success":false,"error":"Unavailable on Linux. Use system packages for Java and updates."})),
                     _ if pending.len()>=128 || pending.contains_key(&id)=>Err("Too many pending requests".to_string()),
                     _=>match backend.as_mut().ok_or_else(||"Backend stopped".to_string()).and_then(|b|b.invoke(&json!({"id":id,"channel":channel,"payload":payload}))){
