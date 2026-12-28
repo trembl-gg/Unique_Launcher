@@ -75,6 +75,16 @@ const { discover,copyProfile,snapshot,compare } = require('../lib/profile-tools'
     const changed=compare(a,b);
     assert.equal(changed.length,1);assert.equal(changed[0].previousVersion,'1.0');
     assert.equal(changed[0].modVersion,'2.0');assert(changed[0].disabled);
+    jar('renamed.jar','2.0');
+    const pair=await snapshot(path.dirname(mods));
+    assert.deepEqual(compare(pair,pair),[]);
+    for(const [left,right] of [[pair,b],[b,pair]]){
+      const diff=compare(left,right);
+      assert.equal(diff.length,1);
+      assert.equal(diff[0].disabled,false);
+      assert.equal(diff[0].kind,left===pair?'−':'+');
+    }
+    fs.unlinkSync(path.join(mods,'renamed.jar'));
     jar('second.jar','3.0');
     assert.equal(compare(a,await snapshot(path.dirname(mods))).length,3);
     console.log('PASS Prism, CurseForge and Modrinth folder imports, exclusions, duplicate target, disabled state comparison');
