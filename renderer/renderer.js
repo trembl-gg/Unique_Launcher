@@ -1854,8 +1854,9 @@ function renderLaunchLog(reset = false) {
 function privateLogLine(line, user) {
   const safe=user?.sessionToken?line.split(user.sessionToken).join('[REDACTED]'):line;
   let output=safe
+    .replace(/(\b(?:set-)?cookie["']?[ \t]*[:=])[^\r\n]*/gi,'$1[REDACTED]')
     .replace(/(\b(?:Bearer|Basic)[ \t]+)[^\s,"']+/gi,'$1[REDACTED]')
-    .replace(/(\b(?:[\w.-]{0,64}token|signature|password|client_secret|auth\.hwid|sessionid|xuid|uuid|username)["']?[ \t]*(?:[=:][ \t]*|[ \t]+))(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,"'&]+)/gi,'$1[REDACTED]')
+    .replace(/(\b(?:[\w.-]{0,64}token|signature|password|client[_-]?secret|(?:x-)?api[_-]?key|auth\.hwid|sessionid|xuid|uuid|username)["']?[ \t]*(?:[=:][ \t]*|[ \t]+))(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,"'&]+)/gi,'$1[REDACTED]')
     .replace(/([\\/](?:users|home)[\\/]+)[^\\/\r\n]+(?=[\\/]|$)/gi,'$1[USER]')
     .replace(/\b[a-z0-9._%+-]{1,64}@[a-z0-9.-]+\.[a-z]{2,}\b/gi,'[EMAIL]')
     .replace(/\b(?:[a-f0-9]{32}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})\b/gi,'[ID]')

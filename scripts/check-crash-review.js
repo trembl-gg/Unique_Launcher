@@ -7,6 +7,9 @@ const sample=String.raw`C:\Users\Sample User\.minecraft\mods\demo.jar: java.lang
 const masked=mask(sample,{nickname:'SyntheticUser',sessionToken:'synthetic-session'});
 assert.doesNotMatch(masked,/Sample User|example.org|192\.0|synthetic|01234567|test-secret|test-value/i);
 assert.match(masked,/demo\.jar: java\.lang\.OutOfMemoryError/);
+const headers=mask('X-Api-Key: hidden-key\n{"clientSecret":"hidden-secret"}\nSet-Cookie: sid=hidden-cookie; Path=/\nCookie: a=hidden-a; b=hidden-b\njava.lang.Error',{});
+assert.doesNotMatch(headers,/hidden/);
+assert.match(headers,/java\.lang\.Error/);
 const now=Date.now();
 const xml='<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Application Error"/><EventID Qualifiers="0">1000</EventID><TimeCreated SystemTime="'+new Date(now).toISOString()+'"/></System><EventData><Data Name="ProcessId">0x64</Data><Data Name="AppName">javaw.exe</Data><Data Name="ExceptionCode">c0000005</Data><Data Name="ModuleName">fixture.dll</Data></EventData></Event>';
 assert.equal(eventModule(xml,100,now-10,now,'javaw.exe'),'fixture.dll');

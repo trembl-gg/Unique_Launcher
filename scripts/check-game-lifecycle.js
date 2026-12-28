@@ -34,6 +34,9 @@ async function test() {
     }
     assert.doesNotMatch(events[0], /hidden/);
     assert.match(events[0], /REDACTED/);
+    const headers=logs.write('stderr', 'X-Api-Key: hidden-key\n{"clientSecret":"hidden-secret"}\nSet-Cookie: sid=hidden-cookie; Path=/\nCookie: a=hidden-a; b=hidden-b\njava.lang.Error');
+    assert.doesNotMatch(headers,/hidden/);
+    assert.match(headers,/java\.lang\.Error/);
     logs.write('stderr', 'session-secret --accessToken minecraft-secret -Dproject.auth.token=private');
     fs.writeFileSync(path.join(gameRoot, 'logs', 'latest.log'), 'new log');
     fs.writeFileSync(path.join(gameRoot, 'crash-reports', 'crash-new.txt'), 'Exception: test crash');
