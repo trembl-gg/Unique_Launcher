@@ -8,11 +8,15 @@ const masked=mask(sample,{nickname:'SyntheticUser',sessionToken:'synthetic-sessi
 assert.doesNotMatch(masked,/Sample User|example.org|192\.0|synthetic|01234567|test-secret|test-value/i);
 assert.match(masked,/demo\.jar: java\.lang\.OutOfMemoryError/);
 const now=Date.now();
-const xml='<Event><TimeCreated SystemTime="'+new Date(now).toISOString()+'"/><Data Name="ProcessId">0x64</Data><Data Name="AppName">javaw.exe</Data><Data Name="ExceptionCode">c0000005</Data><Data Name="ModuleName">fixture.dll</Data></Event>';
+const xml='<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Application Error"/><EventID Qualifiers="0">1000</EventID><TimeCreated SystemTime="'+new Date(now).toISOString()+'"/></System><EventData><Data Name="ProcessId">0x64</Data><Data Name="AppName">javaw.exe</Data><Data Name="ExceptionCode">c0000005</Data><Data Name="ModuleName">fixture.dll</Data></EventData></Event>';
 assert.equal(eventModule(xml,100,now-10,now,'javaw.exe'),'fixture.dll');
 assert.equal(eventModule(xml,101,now-10,now,'javaw.exe'),'');
 assert.equal(eventModule(xml,100,now+1,now+2,'javaw.exe'),'');
 assert.equal(eventModule(xml,100,now-1,now+2,'other.exe'),'');
+for(const bad of [xml.replace('Application Error','Other'),xml.replace('>1000<','>1001<'),xml.replace('c0000005','e0434352'),xml.replace('fixture.dll','C:/Users/private.dll')]){
+  assert.equal(eventModule(bad,100,now-10,now,'javaw.exe'),'');
+  assert.equal(eventModule(bad+xml,100,now-10,now,'javaw.exe'),'fixture.dll');
+}
 (async()=>{
   const fs=require('node:fs'),path=require('node:path');
   const {GameLogs}=require('../lib/game-logs');
