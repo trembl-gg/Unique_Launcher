@@ -50,6 +50,10 @@ for(const match of html.matchAll(/>([^<>]*[А-Яа-я][^<>]*)<|(?:aria-label|pla
 
 ctx.window.translationPatterns.push(...Localizer.backendPatterns(ctx.window.backendPatterns));
 const dictionary=Object.fromEntries([...ctx.window.backendLabels,...ctx.window.interfaceLabels].map(row=>[row.ru,row]));
+const redirectExample='http://127.0.0.1:48128/spotify/callback';
+const redirectRow=ctx.window.backendLabels.find(row=>row.ru.includes(redirectExample));
+assert(dictionary['Некорректная аватарка.']);
+for(const locale of ['ru','en','es',...langs])assert(redirectRow[locale].includes(redirectExample),locale);
 const actions=new Localizer(dictionary,()=>lang);
 for(lang of ['ru','en','es',...langs]){
   for(const row of ctx.window.backendPatterns){

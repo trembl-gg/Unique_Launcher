@@ -3085,14 +3085,15 @@ window.patternDrafts = {
 window.backendLabels = [
   {
     "ru": "Для Spotify нужен локальный callback, например http://127.0.0.1:48128/spotify/callback. Зарегистрируйте тот же адрес в Spotify Dashboard.",
-    "en": "Spotify needs a local callback. Register the exact Redirect URI in Spotify Dashboard.",
-    "es": "Spotify requiere una devolución local. Registra el Redirect URI exacto en Spotify Dashboard.",
-    "de": "Spotify benötigt einen lokalen Rückruf. Exakte Redirect URI im Spotify Dashboard registrieren.",
-    "fr": "Spotify nécessite un rappel local. Enregistrez le Redirect URI exact dans Spotify Dashboard.",
-    "nl": "Spotify vereist een lokale callback. Registreer de exacte Redirect URI in Spotify Dashboard.",
-    "kk": "Spotify жергілікті кері байланысты қажет етеді. Нақты Redirect URI мәнін Spotify Dashboard ішінде тіркеңіз.",
-    "uk": "Spotify потребує локального зворотного виклику. Зареєструйте точний Redirect URI в Spotify Dashboard."
+    "en": "Use a local redirect URI for Spotify, for example http://127.0.0.1:48128/spotify/callback. Register the same URI in Spotify Dashboard.",
+    "es": "Usa una URI de redirección local para Spotify, por ejemplo http://127.0.0.1:48128/spotify/callback. Registra la misma URI en Spotify Dashboard.",
+    "de": "Verwende für Spotify eine lokale Weiterleitungsadresse, z. B. http://127.0.0.1:48128/spotify/callback. Registriere dieselbe Adresse im Spotify Dashboard.",
+    "fr": "Utilisez une adresse de redirection locale pour Spotify, par exemple http://127.0.0.1:48128/spotify/callback. Enregistrez la même adresse dans Spotify Dashboard.",
+    "nl": "Gebruik voor Spotify een lokaal omleidingsadres, bijvoorbeeld http://127.0.0.1:48128/spotify/callback. Registreer hetzelfde adres in Spotify Dashboard.",
+    "kk": "Spotify үшін жергілікті қайта бағыттау мекенжайын көрсетіңіз, мысалы http://127.0.0.1:48128/spotify/callback. Сол мекенжайды Spotify Dashboard бөлімінде тіркеңіз.",
+    "uk": "Для Spotify вкажіть локальну адресу переспрямування, наприклад http://127.0.0.1:48128/spotify/callback. Зареєструйте ту саму адресу в Spotify Dashboard."
   },
+  {"ru":"Некорректная аватарка.","en":"Invalid instance icon.","es":"El icono de la instancia no es válido.","de":"Ungültiges Instanzsymbol.","fr":"Icône d’instance non valide.","nl":"Ongeldig pictogram voor deze instantie.","kk":"Жинақ белгішесі жарамсыз.","uk":"Некоректна піктограма збірки."},
   {
     "ru": "Spotify не вернул код авторизации.",
     "en": "Spotify returned no authorization code.",
