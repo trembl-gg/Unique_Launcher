@@ -31,3 +31,10 @@ assert.throws(()=>message('de','updates'));
 console.log('PASS locale keys, placeholders, counts, dates and fallback across eight catalogs');
 
 for(const lang of languages)assert.match(require('../renderer/version-advice')('1.18',lang).message,/CVE-2021-44228/);
+
+for(const file of ['main.js','lib/launch-session.js']){
+  const code=require('node:fs').readFileSync(file,'utf8');
+  for(const [,stage] of code.matchAll(/\.setStage\(['"]([\w-]+)['"]\)/g)){
+    assert(Object.hasOwn(catalog,'stage-'+stage),'Untranslated launch stage '+stage);
+  }
+}
