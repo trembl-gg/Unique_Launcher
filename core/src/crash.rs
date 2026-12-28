@@ -48,7 +48,7 @@ const RULES: &[(&str, &str, &str, &str)] = &[
 #[napi]
 pub fn analyze_crash(code: u32, text: String) -> Value {
     let mut report =
-        json!({"revision":1,"range":"runtime","kind":"unknown","confidence":"unknown"});
+        json!({"revision":2,"range":"runtime","kind":"unknown","confidence":"unknown"});
     if code == 0xc0000005 {
         report["kind"] = json!("native");
         report["confidence"] = json!("confirmed");
@@ -76,7 +76,10 @@ pub fn analyze_crash(code: u32, text: String) -> Value {
     }
     for line in text.lines().rev() {
         let trimmed = line.trim();
-        if trimmed.contains("[WARN")
+        if trimmed.contains("[CHAT]")
+            || trimmed.contains("/DEBUG")
+            || trimmed.contains("[DEBUG")
+            || trimmed.contains("[WARN")
             || trimmed.contains("/WARN")
             || trimmed.contains("[INFO")
             || trimmed.contains("/INFO")
@@ -84,8 +87,20 @@ pub fn analyze_crash(code: u32, text: String) -> Value {
             continue;
         }
         for &(pattern, kind, source, confidence) in RULES {
-            if trimmed.contains(pattern) {
-                return json!({"revision":1,"range":"runtime","kind":kind,"confidence":confidence,"source":source,"signature":pattern});
+            let Some((prefix, suffix)) = trimmed.split_once(pattern) else {
+                continue;
+            };
+            // A class listed in diagnostics or quoted in chat is not an exception.
+            let exception =
+                pattern.starts_with("java.") || pattern.starts_with("org.spongepowered.");
+            let context = prefix.trim_end();
+            let exception_start = context.is_empty()
+                || context.ends_with("Caused by:")
+                || context.ends_with("Suppressed:")
+                || context.ends_with("]:")
+                || (context.starts_with("Exception in thread ") && context.ends_with('"'));
+            if !exception || (exception_start && (suffix.is_empty() || suffix.starts_with(':'))) {
+                return json!({"revision":2,"range":"runtime","kind":kind,"confidence":confidence,"source":source,"signature":pattern});
             }
         }
     }
@@ -99,10 +114,23 @@ mod tests {
     fn ignores_warning_and_unknown() {
         for line in [
             "[main/WARN] java.lang.OutOfMemoryError",
+            "[main/DEBUG] java.lang.OutOfMemoryError",
+            "[CHAT] Caused by: java.lang.OutOfMemoryError",
+            "Supported exceptions: java.lang.OutOfMemoryError",
+            "java.lang.OutOfMemoryErrorHandler",
             "Last mod in log: Example",
             "",
         ] {
             assert_eq!(analyze_crash(1, line.into())["kind"], "unknown");
+        }
+    }
+    #[test]
+    fn recognizes_jvm_and_loader_headers() {
+        for line in [
+            "Exception in thread \"main\" java.lang.OutOfMemoryError: Java heap space",
+            "[main/ERROR] [loader]: java.lang.OutOfMemoryError: GC overhead limit exceeded",
+        ] {
+            assert_eq!(analyze_crash(1, line.into())["kind"], "memory");
         }
     }
     #[test]
