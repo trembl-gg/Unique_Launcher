@@ -326,6 +326,35 @@ const assert = require('node:assert/strict');
       assert.equal(await page.locator('#modrinth-installed-mods .mod-toggle:visible').count(),0);
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('#modrinth-installed-mods .mod-toggle:visible').count(),1);
+      const stress=await page.evaluate(()=>{
+        const target=modrinthInstalledMods, original=[...target.children];
+        const economy=document.body.classList.contains('economy');
+        const id=getActiveBuildInstance().id;
+        const filter=value=>{
+          localModSearch.value=value;
+          localModSearch.dispatchEvent(new Event('input',{bubbles:true}));
+          return target.querySelectorAll('li:not([hidden])').length;
+        };
+        try {
+          document.body.classList.add('economy');
+          renderInstalledModsList(target,Array.from({length:1000},(_,i)=>({
+            modId:'stress'+i,name:'sample'+i+'.jar',enabled:i%2===0,sizeMb:'1',
+            displayName:'Длинное название Long mod title '.repeat(6)+i
+          })));
+          const counts=[filter('disabled fabric'),filter('enabled название long'),filter('stress999 disabled 1.20.1')];
+          const row=target.lastElementChild;
+          const fits=row.scrollWidth<=row.clientWidth+1 && row.clientWidth>0;
+          const blocked=updateAllMods.disabled;
+          counts.push(filter('not-found-fixture'),filter(''));
+          return {counts,blocked,fits,same:id===getActiveBuildInstance().id};
+        }finally{
+          target.replaceChildren(...original);
+          document.body.classList.toggle('economy',economy);
+          filter('');
+        }
+      });
+      assert.deepEqual(stress,{counts:[500,500,1,0,1000],blocked:true,fits:true,same:true});
+      console.log('PASS economy search across 1000 mods and long bilingual names');
       console.log('PASS Ctrl+F filters active instance and local mods, Escape resets');
       await page.evaluate(()=>window.__uniqueDispatch({type:'event',channel:'game-crashed',data:{code:1,instanceId:currentSettings.activeInstanceId,diagnosis:{kind:'memory',confidence:'confirmed',signature:'java.lang.OutOfMemoryError'}}}));
       await page.waitForSelector('#game-crash-screen[open]');
