@@ -43,6 +43,16 @@ const {PackCatalog,swap,manifest,target} = require('../lib/pack-updates');
     for(const key of ['../file','config/../../bad','saves/level.dat','mods/NUL.jar','config/alt:stream'])assert.throws(()=>target(root,key),/unsafe/);
     assert.throws(()=>swap(args),/ENOSPC/);
     assert.equal(hash(path.join(root,'config/x')),root);
+    for(const folder of [root,stage]){
+      let guards=0;
+      const file=path.join(folder,'config/x');
+      const guard=()=>{if(++guards===2)fs.writeFileSync(file,'concurrent edit');};
+      assert.throws(()=>swap({...args,guard}),/conflict/);
+      assert.equal(hash(file),'concurrent edit');
+      fs.writeFileSync(file,folder);
+      assert.deepEqual(manifest(root,hash),args.before);
+      assert.deepEqual(manifest(stage,hash),args.after);
+    }
     // Exercise each move, metadata failure, and a second failure during undo.
     const rename=fs.renameSync;
     for(let fail=1;fail<=9;fail++){
