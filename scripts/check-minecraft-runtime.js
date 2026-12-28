@@ -8,6 +8,36 @@ const { Client, Authenticator } = require('minecraft-launcher-core');
 const { createClient, loggingOptions, prepareAssetIndex, verifyAssets } = require('../lib/minecraft-runtime');
 const advice = require('../renderer/version-advice');
 
+// Optional JDK 17+ smoke test. Only our own test class receives the game
+// arguments. No Minecraft binaries, account files or external server are used.
+async function runJavaProbe(root, command, port) {
+  const entry = command.indexOf('Modded');
+  assert(entry >= 0);
+  const source = path.join(root,'QuickProbe.java');
+  fs.writeFileSync(source,`import java.net.*;
+import java.util.*;
+class QuickProbe {
+  public static void main(String[] args) throws Exception {
+    var flags = Arrays.asList(args);
+    int modern = flags.indexOf("--quickPlayMultiplayer");
+    String target = modern >= 0 ? args[modern + 1]
+      : args[flags.indexOf("--server")+1] + ":" + args[flags.indexOf("--port")+1];
+    int port = Integer.parseInt(System.getProperty("fixture.port"));
+    if (!target.equals("127.0.0.1:" + port)) throw new IllegalArgumentException();
+    try (var socket = new Socket()) {
+      socket.connect(new InetSocketAddress("127.0.0.1",port),2000);
+      socket.setSoTimeout(2000);
+      if (!new String(socket.getInputStream().readAllBytes()).equals("fixture")) throw new AssertionError();
+    }
+    System.out.println("OK");
+  }
+}`);
+  const run = require('node:util').promisify(require('node:child_process').execFile);
+  const response = await run('java',['-Xmx96m','-Dfixture.port='+port,source,...command.slice(entry+1)],
+    {cwd:root,windowsHide:true,timeout:15000});
+  assert.equal(response.stdout.trim(),'OK');
+}
+
 async function argumentsFor(root, id, custom, quickPlay) {
   const metadata = { id, mainClass: 'Vanilla', libraries: [], arguments: {
     game: ['--username', '${auth_player_name}', '--assetIndex', '${assets_index_name}', '--userType', '${user_type}',
@@ -70,6 +100,10 @@ async function argumentsFor(root, id, custom, quickPlay) {
         const saved=favorite.normalize(instance,{name:'QA',host:address.address,port:address.port});
         const quick=favorite.quick(instance,saved,{...saved,id:instance.id},[]);
         const command=await argumentsFor(root,minecraftVersion,'fabric-local-'+minecraftVersion,quick);
+        if(process.argv.includes('--java-probe')){
+          await runJavaProbe(root,command,address.port);
+          console.log('PASS local Java argument probe',minecraftVersion);
+        }
         if(quick.type==='legacy'){
           assert(command.includes('--server')&&command.includes('--port'));
           await dial(command[command.indexOf('--server')+1],command[command.indexOf('--port')+1]);
