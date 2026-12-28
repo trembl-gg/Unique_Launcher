@@ -343,6 +343,39 @@ const assert = require('node:assert/strict');
       const clone=path.join(path.dirname(folder),testId);
       assert.equal(fs.readFileSync(path.join(clone,'mods/tool.jar.disabled'),'utf8'),installed());
       assert(!fs.existsSync(path.join(clone,'saves')));
+      for (const kind of ['Prism','CurseForge']) {
+        const prism=kind==='Prism';
+        const root=path.join(profile,'source');
+        fs.renameSync(root,path.join(profile,'previous-'+kind));
+        const data=prism?path.join(root,'.minecraft'):root;
+        fs.mkdirSync(path.join(data,'mods'),{recursive:true});
+        fs.writeFileSync(path.join(data,'mods/local.jar.disabled'),kind);
+        fs.writeFileSync(path.join(data,'launcher_accounts.json'),'private fixture');
+        if(prism){
+          fs.writeFileSync(path.join(root,'instance.cfg'),'name=Prism');
+          fs.writeFileSync(path.join(root,'mmc-pack.json'),JSON.stringify({components:[
+            {uid:'net.minecraft',version:'1.20.1'},{uid:'net.fabricmc.fabric-loader',version:'0.16.0'}
+          ]}));
+        }else{
+          fs.writeFileSync(path.join(root,'minecraftinstance.json'),JSON.stringify({
+            name:kind,gameVersion:'1.20.1',baseModLoader:{name:'forge-47.2.0'}
+          }));
+        }
+        await page.click('#rail-create-instance');
+        await page.click('[data-creation-tab="import"]');
+        await page.click('#import-existing-instance');
+        await page.waitForSelector('#action-dialog[open]');
+        assert((await page.innerText('#action-dialog')).includes(kind));
+        await page.click('#action-dialog-confirm');
+        await page.waitForFunction(name=>buildInstances.some(i=>i.name===name),kind,{timeout:5000});
+        const item=await page.evaluate(name=>buildInstances.find(i=>i.name===name),kind);
+        assert.equal(item.loader,prism?'fabric':'forge');
+        assert.equal(item.loaderVersion,prism?'0.16.0':'47.2.0');
+        const dest=path.join(path.dirname(folder),item.id);
+        for(const dir of [data,dest])assert.equal(fs.readFileSync(path.join(dir,'mods/local.jar.disabled'),'utf8'),kind);
+        assert(!fs.existsSync(path.join(dest,'launcher_accounts.json')));
+        console.log('PASS GUI import',kind);
+      }
       console.log('PASS isolated test copy with one disabled mod and no worlds');
       console.log('PASS cancelled import, folder import, comparison and crash summary via GUI');
       assert.deepEqual(errors,[]);
