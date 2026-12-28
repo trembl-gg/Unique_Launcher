@@ -1,0 +1,22 @@
+name: Fedora RPM
+on:
+  push:
+    branches: [feature/linux-x64]
+  pull_request:
+    paths: ['scripts/*linux*', 'scripts/*fedora*', '.github/workflows/fedora.yml', 'rust/**', 'core/**', 'lib/**', 'webview2/*.js', 'package*.json', 'Cargo.*']
+permissions:
+  contents: read
+jobs:
+  rpm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and install on Fedora 44 x86_64
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src fedora:44 bash scripts/fedora-ci.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unique-launcher-fedora44-x86_64
+          path: unique-launcher-*.rpm*
+          if-no-files-found: error

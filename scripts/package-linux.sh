@@ -9,7 +9,7 @@ stage="$(mktemp -d)"
 app="$stage/usr/lib/unique-launcher"
 mkdir -p "$app"/{node,webview2} "$stage"/{DEBIAN,usr/bin,usr/share/applications,usr/share/pixmaps}
 install -m755 target/release/unique-launcher "$app/"
-install -m755 "$(node -p process.execPath)" "$app/node/node"
+if [[ ${1:-deb} == rpm ]]; then ln -s /usr/bin/node "$app/node/node"; else install -m755 "$(node -p process.execPath)" "$app/node/node"; fi
 cp main.js package.json unique.png "$app/"
 cp -R lib renderer node_modules "$app/"
 cp webview2/{electron-shim,node-backend}.js "$app/webview2/"
@@ -24,6 +24,35 @@ Icon=unique-launcher
 Categories=Game;
 Terminal=false
 EOF
+if [[ ${1:-deb} == rpm ]]; then
+  top="$(mktemp -d)"
+  export RPM_STAGE="$stage"
+  cat > "$top/launcher.spec" <<'SPEC'
+%global debug_package %{nil}
+Name: unique-launcher
+Version: %{appversion}
+Release: 0.1.preview%{?dist}
+Summary: UNIQUE Launcher Linux desktop preview
+License: LicenseRef-Proprietary
+ExclusiveArch: x86_64
+Requires: gtk3, webkit2gtk4.1, libsecret, /usr/bin/secret-tool, gnome-keyring, xdg-utils, xclip, ca-certificates, nodejs >= 22
+Recommends: java-21-openjdk
+%description
+UNIQUE Launcher preview for Fedora with WebKitGTK and a Rust N-API module.
+%install
+mkdir -p %{buildroot}
+cp -a "$RPM_STAGE/usr" %{buildroot}/
+%files
+/usr/bin/unique-launcher
+/usr/lib/unique-launcher
+/usr/share/applications/unique-launcher.desktop
+/usr/share/pixmaps/unique-launcher.png
+SPEC
+  rpmbuild -bb --define "_topdir $top" --define "appversion ${version%~linux1}" "$top/launcher.spec"
+  cp "$top"/RPMS/x86_64/unique-launcher-*.rpm .
+  for file in unique-launcher-*.rpm; do sha256sum "$file" | tee "$file.sha256"; done
+  exit 0
+fi
 cat > "$stage/DEBIAN/control" <<EOF
 Package: unique-launcher
 Version: $version
