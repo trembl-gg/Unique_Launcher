@@ -36,14 +36,15 @@ fn external(payload: &Value) -> Result<Value, String> {
 }
 
 fn open(target: &str) -> Result<Value, String> {
-    let mut child = Command::new("/usr/bin/xdg-open")
-        .arg(target)
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    std::thread::spawn(move || {
-        let _ = child.wait();
-    });
-    Ok(json!(true))
+    opener_result(Command::new("/usr/bin/xdg-open").arg(target).status())
+}
+
+fn opener_result(status: std::io::Result<std::process::ExitStatus>) -> Result<Value, String> {
+    match status {
+        Ok(status) if status.success() => Ok(json!(true)),
+        Ok(status) => Err(format!("xdg-open failed ({status}). Check the default desktop application.")),
+        Err(error) => Err(format!("Cannot run xdg-open: {error}")),
+    }
 }
 
 fn selected(path: Option<std::path::PathBuf>) -> Value {
@@ -73,6 +74,7 @@ fn run() -> Result<(), String> {
     let mut backend = Some(backend::Backend::start(&root, events.create_proxy())?);
     let ipc = events.create_proxy();
     let drops = events.create_proxy();
+    let desktop = events.create_proxy();
     let mut builder = WebViewBuilder::new()
         .with_custom_protocol("unique".into(),move |_,req| {
             if req.uri().authority().map(|a|a.as_str()) != Some("localhost") {
@@ -190,11 +192,6 @@ fn run() -> Result<(), String> {
                     "window-control"=>{ action(payload.as_str().unwrap_or_default(),flow);Ok(json!(true)) }
                     "window-is-maximized"=>Ok(json!(window.is_maximized())),
                     "window-drag"=>window.drag_window().map(|_|json!(true)).map_err(|e|e.to_string()),
-                    "open-external-url"=>external(&payload),
-                    "open-directory"=>match payload.as_str().map(std::path::Path::new){
-                        Some(p) if p.is_absolute() && p.is_dir()=>open(p.to_str().unwrap()),
-                        _=>Err("Invalid folder".into())
-                    },
                     "dropped-files"=>Ok(json!(std::mem::take(&mut dropped))),
                     "choose-file"=>Ok(selected(rfd::FileDialog::new().pick_file())),
                     "choose-directory"=>Ok(selected(rfd::FileDialog::new().pick_folder())),
@@ -205,6 +202,23 @@ fn run() -> Result<(), String> {
                     "streamer-mode" if payload==false=>Ok(json!({"success":true,"enabled":false})),
                     "launch-horizon"|"updates-install"|"install-java"|"streamer-mode"=>Ok(json!({"success":false,"error":"Unavailable on Linux. Use system packages for Java and updates."})),
                     _ if pending.len()>=128 || pending.contains_key(&id)=>Err("Too many pending requests".to_string()),
+                    "open-external-url"|"open-directory"=>{
+                        let proxy=desktop.clone();
+                        let browser=channel=="open-external-url";
+                        let worker=std::thread::Builder::new().spawn(move || {
+                            let result=if browser { external(&payload) } else {
+                                match payload.as_str() {
+                                    Some(dir) if std::path::Path::new(dir).is_absolute() && std::path::Path::new(dir).is_dir()=>open(dir),
+                                    _=>Err("Invalid folder".into())
+                                }
+                            };
+                            let _=proxy.send_event(HostEvent::Message(protocol::reply(id,result)));
+                        });
+                        match worker {
+                            Ok(_)=>{pending.insert(id,channel);return;}
+                            Err(e)=>Err(e.to_string()),
+                        }
+                    }
                     _=>match backend.as_mut().ok_or_else(||"Backend stopped".to_string()).and_then(|b|b.invoke(&json!({"id":id,"channel":channel,"payload":payload}))){
                         Ok(())=>{pending.insert(id,channel);return;}
                         Err(e)=>Err(e),
@@ -221,6 +235,12 @@ fn run() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn desktop_handler_failure_is_reported() {
+        use std::os::unix::process::ExitStatusExt;
+        assert!(opener_result(Ok(std::process::ExitStatus::from_raw(4 << 8))).is_err());
+        assert_eq!(opener_result(Ok(std::process::ExitStatus::from_raw(0))), Ok(json!(true)));
+    }
     #[test]
     fn reject_untrusted_navigation_and_program_urls() {
         for url in [
