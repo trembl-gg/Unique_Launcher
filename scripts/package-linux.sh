@@ -29,8 +29,8 @@ Package: unique-launcher
 Version: $version
 Architecture: amd64
 Maintainer: UNIQUE Launcher contributors <noreply@github.com>
-Depends: libc6 (>= 2.39), libstdc++6, libgtk-3-0t64, libwebkit2gtk-4.1-0, libxdo3, libssl3t64, ca-certificates, xdg-utils, libsecret-tools, xclip
-Recommends: gnome-keyring, xdg-desktop-portal-gtk, openjdk-21-jre
+Depends: libc6 (>= 2.39), libstdc++6, libgtk-3-0t64, libwebkit2gtk-4.1-0, libxdo3, libssl3t64, ca-certificates, xdg-utils, libsecret-tools, xclip, gnome-keyring | keepassxc
+Recommends: xdg-desktop-portal-gtk, openjdk-21-jre
 Description: UNIQUE Launcher Linux desktop preview (WebKitGTK)
 EOF
 chmod 755 "$stage"

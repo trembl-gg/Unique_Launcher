@@ -3,7 +3,7 @@ on:
   push:
     branches: [feature/linux-x64]
   pull_request:
-    paths: ['rust/**', 'core/**', 'lib/**', 'renderer/**', 'webview2/*.js', 'scripts/*linux*', 'main.js', 'Cargo.*', '.github/workflows/linux.yml']
+    paths: ['rust/**', 'core/**', 'lib/**', 'renderer/**', 'webview2/*.js', 'scripts/*linux*', 'main.js', 'package.json', 'package-lock.json', 'scripts/check-minecraft-runtime.js', 'Cargo.*', '.github/workflows/linux.yml']
 permissions:
   contents: read
 jobs:
@@ -44,6 +44,7 @@ jobs:
       - name: Package and install in disposable runner
         run: |
           bash scripts/package-linux.sh
+          sha256sum -c unique-launcher-amd64.deb.sha256
           sudo apt-get install --no-install-recommends -y ./unique-launcher-amd64.deb
       - name: WebKitGTK IPC
         run: bash scripts/smoke-linux.sh /usr/bin/unique-launcher /usr/lib/unique-launcher

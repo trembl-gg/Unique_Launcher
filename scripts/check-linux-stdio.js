@@ -45,5 +45,18 @@ async function invoke(channel,payload) {
   assert.equal((await invoke('auth-guest',{nickname:'LinuxSmoke'})).success,true);
   assert.equal((await invoke('auth-current-session',{})).user.nickname,'LinuxSmoke');
   assert(!fs.readFileSync(profile,'utf8').includes('sessionToken'));
+  const nickname = 'LinuxSmoke';
+  const created = await invoke('build-instance-create',{nickname,name:'Linux Fixture',minecraftVersion:'1.20.1',loader:'fabric'});
+  assert.equal(created.success,true,created.error);
+  assert(created.instance.id);
+  const restored = await invoke('build-instances-list',{nickname});
+  assert.equal(restored.success,true,restored.error);
+  assert.equal(restored.activeInstanceId,created.instance.id);
+  const active = restored.instances.find(item=>item.id===restored.activeInstanceId);
+  assert.equal(active.name,'Linux Fixture');
+  assert.equal(active.minecraftVersion,'1.20.1');
+  assert.equal(active.loader,'fabric');
+  assert.equal(new LauncherStore(profile).get('gameStorageRoot'),path.join(data,'game'));
+  console.log('PASS active Java profile restored after backend restart');
   console.log('PASS isolated Node restart, guest session and encrypted storage');
 })().catch(error=>{ console.error(error);process.exitCode=1; });
