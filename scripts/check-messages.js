@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {languages,catalog,message,date,number}=require('../renderer/messages').launcherMessages;
+const placeholders={updates:['count'],importing:['name'],imported:['name'],installedCount:['count'],searchCount:['count'],downloadingItem:['name'],readyInstance:['name'],skinApplied:['name']};
 for(const [key,row] of Object.entries(catalog)){
   assert.equal(row.length,languages.length,key);
   for(const [i,lang] of languages.entries()){
@@ -16,8 +17,10 @@ for(const [key,row] of Object.entries(catalog)){
     }
     for(const form of typeof value==='string'?[value]:Object.values(value)){
       assert(form.trim());
-      assert.deepEqual(form.match(/\{[^}]*\}/g)||[],key==='updates'?['{count}']:[]);
-      assert(!/[{}]/.test(form.replace('{count}','')));
+      const fields=placeholders[key]||[];
+      assert.deepEqual(form.match(/\{[^}]*\}/g)||[],fields.map(k=>'{'+k+'}'));
+      assert(!/[{}]/.test(form.replace(/\{\w+\}/g,'')));
+      if(fields.includes('name'))assert(message(lang,key,{name:'<QA> $1'}).includes('<QA> $1'));
     }
     assert(date(lang,new Date(2026,11,30)).includes('2026'));
   }

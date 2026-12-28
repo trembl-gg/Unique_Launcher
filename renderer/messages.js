@@ -3,6 +3,15 @@
   // Keep this order aligned with each message row.
   const languages=['ru','en','es','de','fr','nl','kk','uk'];
   const catalog={
+    importing:["Импортируем {name}…","Importing {name}…","Importando {name}…","Importiere {name}…","Importation de {name}…","{name} importeren…","{name} импортталуда…","Імпортуємо {name}…"],
+    imported:["Импортировано: {name}.","Imported: {name}.","Importado: {name}.","Importiert: {name}.","Importé : {name}.","Geïmporteerd: {name}.","Импортталды: {name}.","Імпортовано: {name}."],
+    installedCount:["Установлено файлов: {count}.","Files installed: {count}.","Archivos instalados: {count}.","Installierte Dateien: {count}.","Fichiers installés : {count}.","Geïnstalleerde bestanden: {count}.","Орнатылған файлдар: {count}.","Установлено файлів: {count}."],
+    searchCount:["Найдено: {count}.","Found: {count}.","Resultados: {count}.","Gefunden: {count}.","Résultats : {count}.","Gevonden: {count}.","Табылды: {count}.","Знайдено: {count}."],
+    downloadingItem:["Скачиваю {name}…","Downloading {name}…","Descargando {name}…","Lade {name} herunter…","Téléchargement de {name}…","{name} downloaden…","{name} жүктелуде…","Завантаження {name}…"],
+    readyInstance:["Сборка {name} готова к запуску.","{name} is ready to launch.","{name} está lista para iniciarse.","{name} ist startbereit.","{name} est prête à être lancée.","{name} is klaar om te starten.","{name} іске қосуға дайын.","Збірка {name} готова до запуску."],
+    skinApplied:["Скин {name} установлен.","Skin for {name} applied.","Skin de {name} aplicada.","Skin von {name} angewendet.","Skin de {name} appliqué.","Skin van {name} toegepast.","{name} скині орнатылды.","Скін {name} застосовано."],
+    updating:["Обновление","Updating","Actualizando","Aktualisierung","Mise à jour","Bijwerken","Жаңарту","Оновлення"],
+    searchingModrinth:["Поиск в Modrinth…","Searching Modrinth…","Buscando en Modrinth…","Modrinth wird durchsucht…","Recherche sur Modrinth…","Zoeken op Modrinth…","Modrinth іздеуі…","Пошук у Modrinth…"],
     offerSeason:['Включить сезонные темы автоматически?','Enable automatic seasonal themes?','¿Activar temas automáticos?','Saisonale Designs automatisch aktivieren?','Activer les thèmes saisonniers automatiquement ?','Seizoensthema’s automatisch inschakelen?','Маусымдық тақырыптарды автоматты түрде қосу керек пе?','Автоматично вмикати сезонні теми?'],
     keepLocal:['Оставить настройки этой сборки','Keep instance values','Conservar valores locales','Instanzwerte behalten','Conserver les valeurs locales','Instantiewaarden behouden','Жинақ мәндерін сақтау','Зберегти значення збірки'],
     channelUrl:["Укажите ссылку на канал YouTube или Twitch.","Enter a YouTube or Twitch channel URL.","Introduce la URL del canal de YouTube o Twitch.","YouTube- oder Twitch-Kanal-URL eingeben.","Saisissez l’URL d’une chaîne YouTube ou Twitch.","Voer een YouTube- of Twitch-kanaal-URL in.","YouTube не Twitch арнасының сілтемесін енгізіңіз.","Введіть посилання на канал YouTube або Twitch."],

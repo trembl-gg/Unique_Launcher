@@ -1701,7 +1701,7 @@ async function importExistingInstance() {
   renderInstanceList();
   renderInstanceRail();
   await refreshMods();
-  if (buildLibraryStatus) buildLibraryStatus.textContent = `Imported ${result.instance?.name || folder.name}.`;
+  if (buildLibraryStatus) buildLibraryStatus.textContent = messageForUI('imported',{name:result.instance?.name||folder.name});
   openBuildLibrary();
 }
 
@@ -1710,7 +1710,7 @@ async function importMrpack() {
   if (!window.api.chooseFile || !window.api.importModrinthModpack) return;
   const file = await window.api.chooseFile({ filters: [{ name: 'Modrinth modpack', extensions: ['mrpack'] }] });
   if (!file) return;
-  if (buildLibraryStatus) buildLibraryStatus.textContent = `Importing ${file.name}...`;
+  if (buildLibraryStatus) buildLibraryStatus.textContent = messageForUI('importing',{name:file.name});
   const result = await window.api.importModrinthModpack({
     nickname: activeUser?.nickname || '',
     filePath: file.path,
@@ -1738,7 +1738,7 @@ async function importMrpack() {
     quiltLoaderVersion: result.quiltLoaderVersion || currentSettings?.quiltLoaderVersion || 'latest'
   });
   await refreshMods();
-  if (buildLibraryStatus) buildLibraryStatus.textContent = `Imported ${result.packName || file.name}. Files: ${result.installedCount || 0}.`;
+  if (buildLibraryStatus) buildLibraryStatus.textContent = messageForUI('imported',{name:result.packName||file.name})+' '+messageForUI('installedCount',{count:result.installedCount||0});
   openBuildLibrary();
 }
 
@@ -1770,7 +1770,7 @@ async function selectBuildProfile(profileId, fromCatalog = false) {
   await saveSettings({ buildProfile: profileId });
   if (fromCatalog && buildLibraryStatus) {
     const profile = buildProfileOptions.find((entry) => entry.id === profileId);
-    buildLibraryStatus.textContent = `Скачиваю ${getBuildProfileTitle(profile)}...`;
+    buildLibraryStatus.textContent = messageForUI('downloadingItem',{name:getBuildProfileTitle(profile)});
   }
   if (fromCatalog && window.api.installBuildProfile) {
     const result = await window.api.installBuildProfile({
@@ -1789,7 +1789,7 @@ async function selectBuildProfile(profileId, fromCatalog = false) {
 
   if (fromCatalog && buildLibraryStatus) {
     const profile = buildProfileOptions.find((entry) => entry.id === profileId);
-    buildLibraryStatus.textContent = `${getBuildProfileTitle(profile)} подготовлена. Можно запускать игру.`;
+    buildLibraryStatus.textContent = messageForUI('readyInstance',{name:getBuildProfileTitle(profile)});
   }
 }
 
@@ -3744,14 +3744,14 @@ async function searchModrinthPacks(page = 0) {
 
   renderModrinthProjects(modrinthPackResults, result.projects || [], 'modpack');
   renderCatalogPagination(modrinthPackResults, result.totalHits || 0, page, 12, searchModrinthPacks);
-  setStatusText(modrinthPackStatus, `Найдено сборок: ${result.totalHits || result.projects?.length || 0}.`, 'success');
+  setStatusText(modrinthPackStatus, messageForUI('searchCount',{count:result.totalHits??result.projects?.length??0}), 'success');
 }
 
 async function searchModrinthContent(page = 0) {
   page = Number.isInteger(page) && page >= 0 ? page : 0;
   const revision = ++modrinthContentRevision;
   const type = getSelectedContentType();
-  setStatusText(modrinthContentStatus, `Searching Modrinth ${formatModrinthProjectType(type)}...`);
+  setStatusText(modrinthContentStatus,messageForUI('searchingModrinth'));
   let result;
   try { result = await window.api.searchModrinth({
     type,
@@ -3770,7 +3770,7 @@ async function searchModrinthContent(page = 0) {
 
   renderModrinthProjects(modrinthContentResults, result.projects || [], type);
   renderCatalogPagination(modrinthContentResults, result.totalHits || 0, page, 16, searchModrinthContent);
-  setStatusText(modrinthContentStatus, `Found: ${result.totalHits || result.projects?.length || 0}.`, 'success');
+  setStatusText(modrinthContentStatus, messageForUI('searchCount',{count:result.totalHits??result.projects?.length??0}), 'success');
 }
 
 async function importModrinthByRef(inputRef = '') {
@@ -3818,7 +3818,7 @@ async function importModrinthByRef(inputRef = '') {
     `Imported ${result.project?.title || result.packName || ref}: ${result.installedCount || 0} files.`,
     'success'
   );
-  buildLibraryStatus.textContent = `Импортирована сборка ${result.packName || result.project?.title || ref}.`;
+  buildLibraryStatus.textContent = messageForUI('imported',{name:result.packName||result.project?.title||ref});
   if (result.instance) openBuildLibrary();
 }
 
@@ -3829,7 +3829,7 @@ async function installModrinthProject(button) {
   const type = normalizeModrinthProjectType(button.dataset.projectType || getSelectedContentType());
   button.disabled = true;
   button.textContent = 'Installing...';
-  setStatusText(status, `Installing ${formatModrinthProjectType(type)}...`);
+  setStatusText(status,localizer.value('Установка...',{},'text'));
   let result;
   try { result = await window.api.installModrinthProject({
     nickname: activeUser?.nickname || '',
@@ -3882,7 +3882,7 @@ async function installModrinthMod(button) {
     return;
   }
 
-  setStatusText(modrinthModStatus, `Установлено файлов: ${result.installedCount || 0}.`, 'success');
+  setStatusText(modrinthModStatus,messageForUI('installedCount',{count:result.installedCount||0}),'success');
   await refreshMods();
 }
 
@@ -4414,7 +4414,7 @@ function applyMemoryLimit() {
 function renderSystemMemory() {
   if (!systemMemory || !systemInfo) return;
   const lang = document.documentElement.lang || 'ru';
-  const words = ({ ru: ['Установлено', 'доступно Windows', 'свободно', 'ГБ', 'Гц'], en: ['Installed', 'usable by Windows', 'free', 'GB', 'Hz'], es: ['Instalada', 'utilizable por Windows', 'libre', 'GB', 'Hz'] })[lang] || ['Installed', 'usable', 'free', 'GB', 'Hz'];
+  const words = ({ de:['Installiert','Für Windows nutzbar','Frei','GB','Hz'],fr:['Installée','Utilisable par Windows','Libre','Go','Hz'],nl:['Geïnstalleerd','Bruikbaar door Windows','Vrij','GB','Hz'],kk:['Орнатылған','Windows үшін қолжетімді','Бос','ГБ','Гц'],uk:['Установлено','Доступно Windows','Вільно','ГБ','Гц'],ru: ['Установлено', 'доступно Windows', 'свободно', 'ГБ', 'Гц'], en: ['Installed', 'usable by Windows', 'free', 'GB', 'Hz'], es: ['Instalada', 'utilizable por Windows', 'libre', 'GB', 'Hz'] })[lang] || ['Installed', 'usable', 'free', 'GB', 'Hz'];
   const format = value => Number.isFinite(Number(value)) && value != null ? new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(value / 1024) : '—';
   systemMemory.textContent = `${words[0]}: ${format(systemInfo.installedMemoryMb ?? systemInfo.totalMemoryMb)} ${words[3]} · ${systemInfo.refreshRate || '—'} ${words[4]}`;
   systemMemory.title = `${words[1]}: ${format(systemInfo.totalMemoryMb)} ${words[3]}; ${words[2]}: ${format(systemInfo.availableMemoryMb)} ${words[3]}; ${systemInfo.monitorName || ''}`;
@@ -4665,7 +4665,7 @@ async function downloadSkinByNickname() {
   }
   await refreshPlayerPreviewAssets();
   await refreshUserHeadAvatar();
-  if (skinLookupStatus) skinLookupStatus.textContent = `Скин ${nickname} установлен.`;
+  if (skinLookupStatus) skinLookupStatus.textContent = messageForUI('skinApplied',{name:nickname});
 }
 
 async function selectCape() {
@@ -5766,7 +5766,7 @@ window.api.onSetupExit?.(async () => {
   if (!(await window.api.getLaunchState()).active && !launchActive) await controlWindow('close');
 });
 window.api.onUpdateProgress?.(percent => {
-  const label = currentSettings?.language === 'en' ? 'Updating' : currentSettings?.language === 'es' ? 'Actualizando' : 'Обновление';
+  const label = messageForUI('updating');
   updateMessage.textContent = label + ' · ' + percent + '%';
   document.getElementById('release-error').textContent = updateMessage.textContent;
 });
