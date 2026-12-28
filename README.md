@@ -1,6 +1,6 @@
 # UNIQUE LAUNCHER
 
-**Русский · [English](README.en.md) · [Deutsch](README.de.md) · [Español](README.es.md)**
+**Русский · [English](docs/README.en.md) · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md)**
 
 [![GitHub Stars](https://img.shields.io/github/stars/trembl-gg/Unique_Launcher?style=for-the-badge&logo=github&color=740091)](https://github.com/trembl-gg/Unique_Launcher/stargazers) [![Release Downloads](https://img.shields.io/github/downloads/trembl-gg/Unique_Launcher/total?style=for-the-badge&logo=github&label=Release%20downloads&color=740091)](https://github.com/trembl-gg/Unique_Launcher/releases)
 
