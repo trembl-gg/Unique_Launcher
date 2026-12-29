@@ -469,6 +469,7 @@
             <span class="settings-indicator" aria-hidden="true"></span>
             <button class="settings-tab active" type="button" data-settings-tab="info">Информация</button>
             <button class="settings-tab" type="button" data-settings-tab="game">Java и запуск</button>
+            <button class="settings-tab" type="button" data-settings-tab="horizon">Horizon</button>
             <button class="settings-tab" type="button" data-settings-tab="custom">Кастомизация</button>
             <button class="settings-tab" type="button" data-settings-tab="debug">Хранилище и диагностика</button>
             <button class="settings-tab" type="button" data-settings-tab="experiments">Экспериментальные</button>
@@ -490,9 +491,17 @@
                 </div>
               </div>
             </section>
-
-            <section class="panel-section wide hidden" data-settings-group="experiments">
+            <section class="panel-section wide" data-settings-group="info">
+              <h3>Профиль</h3>
+              <label class="check-row setting-check"><input type="checkbox" id="streamer-mode" /><span>Streamer mode · BETA</span></label>
+              <p class="hint" id="streamer-hint">Скрывает окно лаунчера от поддерживаемых способов захвата Windows 10 2004+ / Windows 11. Не гарантирует скрытие во всех программах. Проверьте предпросмотр перед трансляцией. Minecraft и внешние окна не скрываются.</p>
+              <p class="hint" id="streamer-status" aria-live="polite"></p>
+            </section>
+            <section class="panel-section wide hidden" data-settings-group="horizon">
               <h3>Horizon · Minecraft на Rust</h3>
+              <p class="hint">Настройки сохраняются на устройстве. Запуск Minecraft на Rust включён по умолчанию.</p>
+              <label class="check-row setting-check"><input type="checkbox" id="rust-minecraft" /><span>RUST-версия Minecraft · Horizon</span></label>
+              <p class="hint">Разрешает создание и запуск сборок Horizon. Только для них кнопка запуска называется «Играть (RUST)».</p>
               <p class="hint">Для Horizon выберите локальный клиент и подготовленные ресурсы соответствующей версии Minecraft. Они не входят в установщик лаунчера.</p>
               <p class="hint">Для Rust нужен Microsoft-аккаунт с Java Edition. Список версий зависит от установленных клиентов Horizon и подготовленных ресурсов. Для запуска создайте отдельную Rust-сборку. Моды Java не поддерживаются.</p>
               <label>Horizon · Minecraft
@@ -601,6 +610,8 @@
                 <button type="button" data-theme="cosmic" data-color="#ff98ad">Сакура</button>
                 <button type="button" data-theme="light" data-color="#2559bb">Фарфор</button>
               </div>
+              <label class="check-row setting-check"><input type="checkbox" id="spotify-theme" /><span>Цвет лаунчера по обложке трека Spotify</span></label>
+              <p class="hint">Подключите Spotify в профиле. Ваш основной цвет останется сохранён.</p>
               <div class="appearance-grid">
                 <label>
                   Сезонная тема
@@ -735,17 +746,9 @@
             </section>
             <section class="panel-section hidden" data-settings-group="experiments">
               <div class="section-head compact"><h3>Экспериментальные функции</h3><span>UNIQUE LABS</span></div>
-              <p class="hint">Настройки сохраняются на устройстве. Запуск Minecraft на Rust включён по умолчанию.</p>
-              <label class="check-row setting-check"><input type="checkbox" id="rust-minecraft" /><span>RUST-версия Minecraft · Horizon</span></label>
-              <p class="hint">Разрешает создание и запуск сборок Horizon. Только для них кнопка запуска называется «Играть (RUST)».</p>
-              <label class="check-row setting-check"><input type="checkbox" id="spotify-theme" /><span>Цвет лаунчера по обложке трека Spotify</span></label>
-              <p class="hint">Подключите Spotify в профиле. Ваш основной цвет останется сохранён.</p>
               <label class="check-row setting-check"><input type="checkbox" id="music-visualizer" /><span>Визуализатор музыки</span></label>
               <p class="hint">Показывает историю громкости системного звука, включая Spotify. Не записывает звук и не использует микрофон. Останавливается при сворачивании.</p>
               <p class="hint" id="experiments-status" aria-live="polite"></p>
-              <label class="check-row setting-check"><input type="checkbox" id="streamer-mode" /><span>Streamer mode · BETA</span></label>
-              <p class="hint" id="streamer-hint">Скрывает окно лаунчера от поддерживаемых способов захвата Windows 10 2004+ / Windows 11. Не гарантирует скрытие во всех программах. Проверьте предпросмотр перед трансляцией. Minecraft и внешние окна не скрываются.</p>
-              <p class="hint" id="streamer-status" aria-live="polite"></p>
             </section>
             <section class="panel-section" data-settings-group="debug">
               <div class="section-head compact">

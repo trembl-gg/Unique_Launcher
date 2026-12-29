@@ -469,7 +469,7 @@ const currentVersion = require('../package.json').version;
       await page.click('#home-instance-worlds');
       await page.waitForFunction(()=>document.querySelector('#launcher-screen').dataset.activeSection==='mods');
       await page.locator('[data-section="settings"]:visible').first().click();
-      await page.click('[data-settings-tab="experiments"]');
+      await page.click('[data-settings-tab="horizon"]');
       for (const enabled of [false, true]) {
         await page.locator('#rust-minecraft').setChecked(enabled);
         await page.waitForFunction(value => currentSettings.experiments.rustMinecraft === value, enabled);

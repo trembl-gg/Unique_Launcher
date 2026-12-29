@@ -131,7 +131,7 @@ const assert = require('node:assert/strict');
         await page.click('[data-settings-tab=custom]');
         await page.selectOption('#language-select',lang,{force:true});
         await page.waitForFunction(async lang=>document.documentElement.lang===lang&&(await window.api.getSettings({nickname:activeUser.nickname})).language===lang,lang);
-        for(const tab of ['custom','info','game','debug','experiments']){
+        for(const tab of ['custom','info','game','horizon','debug','experiments']){
           await page.click('[data-settings-tab='+tab+']');await audit('settings');
         }
         for(const section of ['main','library','create','profile']){

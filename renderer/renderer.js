@@ -669,7 +669,7 @@ function syncSettingsIndicator(animate = true) {
 }
 
 function setSettingsTab(tab = 'info') {
-  const allowed = new Set(['info', 'game', 'custom', 'debug', 'experiments']);
+  const allowed = new Set(['info', 'game', 'horizon', 'custom', 'debug', 'experiments']);
   const activeTab = allowed.has(tab) ? tab : 'info';
 
   settingsTabs.forEach((button) => {
@@ -4929,7 +4929,7 @@ async function checkSelectedBuild() {
   });
   if (open && canFix) {
     setLauncherSection('settings');
-    setSettingsTab(rust ? 'experiments' : 'game');
+    setSettingsTab(rust ? 'horizon' : 'game');
     const target = document.getElementById(rust ? 'choose-horizon-client' : 'install-java');
     target.scrollIntoView({ block: 'center' });
     target.focus({ preventScroll: true });

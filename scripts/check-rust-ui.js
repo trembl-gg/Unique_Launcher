@@ -273,7 +273,11 @@ async function checkWallpaperEngine(page, sceneId, pid) {
     await page.click('.instance-select');
     await page.waitForFunction(() => document.getElementById('launch-button').textContent === 'Играть');
     await page.locator('[data-section="settings"]:visible').first().click();
-    for (const tab of ['game', 'custom', 'debug', 'experiments', 'info']) await page.click(`[data-settings-tab="${tab}"]`);
+    for (const [tab,control] of Object.entries({game:null, horizon:'rust-minecraft', custom:'spotify-theme',
+      debug:null, experiments:'music-visualizer', info:'streamer-mode'})) {
+      await page.click(`[data-settings-tab="${tab}"]`);
+      if (control) assert(await page.locator('#'+control).isVisible(),tab+' '+control);
+    }
     assert.equal(await page.locator('[data-settings-tab="technical"], #repair-game').count(), 0);
     await page.click('[data-settings-tab="custom"]');
     assert(await page.isHidden('#wallpaper-engine-frame'));
