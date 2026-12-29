@@ -39,5 +39,11 @@ try {
   apply(reapproved,item,to);
   apply(reapproved,item,to,true);
   assert.equal(read(),'lang:uk_ua\n');
+  fs.writeFileSync(file,['lang','lang:uk_ua','resourcePacks:[]',''].join('\r\n'));
+  const keepUnparsed=refresh(null);
+  apply(keepUnparsed,item,to);
+  assert(read().startsWith('lang\r\n'));
+  apply(keepUnparsed,item,to,true);
+  assert.equal(read(),['lang','resourcePacks:[]','lang:uk_ua',''].join('\r\n'));
   console.log('PASS scoped settings, compatibility, restore and in-game conflicts');
 }finally{fs.rmSync(tmp,{recursive:true,force:true});}
