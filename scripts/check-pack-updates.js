@@ -43,6 +43,35 @@ const {PackCatalog,swap,manifest,target} = require('../lib/pack-updates');
     for(const key of ['../file','config/../../bad','saves/level.dat','mods/NUL.jar','config/alt:stream'])assert.throws(()=>target(root,key),/unsafe/);
     assert.throws(()=>swap(args),/ENOSPC/);
     assert.equal(hash(path.join(root,'config/x')),root);
+    assert(!fs.readdirSync(tmp).some(name=>name.startsWith('.backup-')));
+    // A -> B -> failed C -> C -> B. Keep the last usable rollback through
+    // a failed metadata write and never touch the independent world file.
+    const live=path.join(tmp,'live');
+    const tree=(name,value)=>{
+      const dir=path.join(tmp,name);
+      fs.mkdirSync(path.join(dir,'mods'),{recursive:true});
+      fs.writeFileSync(path.join(dir,'mods/m.jar'),value);
+      return dir;
+    };
+    tree('live','A');
+    fs.mkdirSync(path.join(live,'saves'));
+    const world=path.join(live,'saves/fixture');
+    fs.writeFileSync(world,'world');
+    const apply=(from,to,source,fail=false)=>{
+      let backup;
+      swap({root:live,stage:source,hash,before:{'mods/m.jar':from},after:{'mods/m.jar':to},guard(){},
+        save(token){if(fail)throw Error('ENOSPC');backup=path.join(tmp,'.backup-'+token);}});
+      assert.equal(hash(path.join(live,'mods/m.jar')),to);
+      assert.equal(hash(world),'world');
+      return backup;
+    };
+    const first=apply('A','B',tree('B','B'));
+    const third=tree('C','C');
+    assert.throws(()=>apply('B','C',third,true),/ENOSPC/);
+    assert.equal(hash(path.join(first,'mods/m.jar')),'A');
+    assert.equal(hash(path.join(live,'mods/m.jar')),'B');
+    const second=apply('B','C',third);
+    apply('C','B',second);
     for(const folder of [root,stage]){
       let guards=0;
       const file=path.join(folder,'config/x');
