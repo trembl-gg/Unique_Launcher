@@ -118,7 +118,7 @@ const {PackCatalog,swap,manifest,target,recover} = require('../lib/pack-updates'
       "const hash = file => fs.readFileSync(file,'utf8');",
       "const rename = fs.renameSync; let moves = 0;",
       "fs.renameSync = (...paths) => {rename(...paths); if (++moves === Number(stop)) process.exit(91);};",
-      "swap({root,stage,hash,before:{'mods/m.jar':'before','mods/removed.jar':'removed'},after:manifest(stage,hash),guard(){},",
+      "swap({root,stage,hash,before:{'mods/m.jar':'before','mods/removed.jar':'removed'},after:manifest(stage,hash),guard(){},prepare(digest){fs.writeFileSync(marker+'.digest',digest);},",
       "save(token){fs.writeFileSync(marker,token);process.exit(91);}});"
     ].join('\n');
     for (let stop=1;stop<=5;stop++) {
@@ -134,7 +134,8 @@ const {PackCatalog,swap,manifest,target,recover} = require('../lib/pack-updates'
         root,stage,String(stop),marker],{encoding:'utf8'});
       assert.equal(fixture.status,91, fixture.stderr);
       const committedToken=fs.existsSync(marker)?hash(marker):undefined;
-      const context={root,hash,committedToken};
+      const context={root,hash,committedToken,expectedDigest:hash(marker+'.digest')};
+      assert.throws(()=>recover({...context,expectedDigest:'0'.repeat(64)}),/recovery/);
       assert.equal(recover(context),true);
       assert.equal(recover(context),false);
       assert.equal(hash(world),'world');
