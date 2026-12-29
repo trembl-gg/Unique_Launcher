@@ -68,7 +68,9 @@ class Modded {
     assert(output.join('').includes(expected), output.join(''));
     if (stop) {
       assert(stoppedOnReady, 'The stop must be triggered by the running fixture');
-      assert.equal(signal, 'SIGTERM');
+      // HotSpot on POSIX handles SIGTERM and exits with 128 + SIGTERM.
+      if (process.platform !== 'win32' && signal === null) assert.equal(code, 143);
+      else assert.deepEqual([code, signal], [null, 'SIGTERM']);
     }
     else assert.deepEqual([code, signal], [0, null]);
   } finally {
