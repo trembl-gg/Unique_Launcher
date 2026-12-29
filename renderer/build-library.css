@@ -1,0 +1,46 @@
+.library-panel[data-section-panel="library"] :is(.tiny-button, h2) > svg.button-icon,
+#build-check-results svg.build-symbol {
+  width: 17px; height: 17px; flex: none; pointer-events: none;
+  display: inline-block; vertical-align: middle; margin-inline-end: .4em;
+  fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.library-panel[data-section-panel="library"] .instance-card .tiny-button {
+  width: auto; max-width: 100%; white-space: normal !important;
+  overflow-wrap: anywhere; height: auto; min-height: 34px; gap: 0;
+}
+.library-panel[data-section-panel="library"] .instance-card.active .instance-select {
+  color: var(--text); border-color: var(--accent-border); font-size: 14px;
+}
+.library-panel[data-section-panel="library"] .instance-card .instance-content-actions { grid-column: 1 / -1; }
+.library-panel[data-section-panel="library"] .instance-card > .instance-delete { grid-column: -2 / -1; justify-self: end; }
+.library-panel[data-section-panel="library"] .instance-card .instance-favorite[aria-pressed="true"] svg { fill: currentColor; }
+#action-dialog:has(.build-comparison) {
+  width: min(940px, calc(100vw - 48px)); padding: 20px;
+  overflow-wrap: anywhere;
+}
+#action-dialog:has(.build-comparison) form {
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto;
+  max-height: calc(100vh - 116px);
+}
+#action-dialog:has(.build-comparison) :is(h2,p) { margin-bottom: 10px; }
+#build-check-results:has(.build-comparison) {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+  overflow: auto; gap: 6px 12px; margin-bottom: 14px;
+}
+#build-check-results li.build-comparison {
+  display: block; min-width: 0; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--panel-2);
+  overflow-wrap: anywhere;
+}
+#build-check-results li.build-comparison::before { display: none; }
+#build-check-results .build-comparison label { display: flex; align-items: center; cursor: pointer; gap: 8px; }
+#build-check-results .build-comparison input { flex: none; margin: 0; }
+#build-check-results .build-comparison:has(:checked) { border-color: var(--accent-border); }
+#build-check-results .build-comparison strong { display: block; margin-bottom: 4px; color: var(--text); }
+#build-check-results li.build-change {
+  grid-column: 1 / -1; display: grid; grid-template-columns: 20px minmax(0,1fr);
+  gap: 6px; padding-block: 5px; border: 0; background: none;
+}
+@media (max-width: 680px) {
+  #build-check-results:has(.build-comparison) { grid-template-columns: minmax(0,1fr); }
+}
