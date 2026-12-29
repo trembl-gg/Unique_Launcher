@@ -966,7 +966,29 @@ for(const [i,lang] of betaLanguages.entries()){
   languageStrings[lang]=Object.fromEntries(Object.entries(languageStrings.en).map(([key,en])=>[key,translate(en)]));
 }
 const localizer = new window.Localizer({ ...staticTranslations, ...window.extraTranslations }, () => document.documentElement.lang || 'ru');
-function translateStaticLabels(language) { localizer.refresh(); }
+function translateStaticLabels(language) {
+  localizer.refresh();
+  const profileLabels = {
+    ru:["Скругление","Платформа","Своя","Название"],
+    en:["Corner radius","Platform","Other","Name"],
+    es:["Radio de las esquinas","Plataforma","Otra","Nombre"],
+    de:["Eckenradius","Plattform","Andere","Name"],
+    fr:["Arrondi des angles","Plateforme","Autre","Nom"],
+    nl:["Hoekradius","Platform","Andere","Naam"],
+    kk:["Бұрыш радиусы","Платформа","Басқа","Атауы"],
+    uk:["Радіус кутів","Платформа","Інша","Назва"]
+  };
+  const [radius,platform,other,name] = profileLabels[language] || profileLabels.en;
+  document.getElementById("profile-radius-label").textContent = radius;
+  for (let index = 0; index < 2; index += 1) {
+    const type = document.getElementById("profile-social-type-" + index);
+    type.setAttribute("aria-label", platform + " " + (index + 1));
+    type.querySelector('option[value="custom"]').textContent = other;
+    const caption = document.getElementById("profile-social-name-" + index);
+    caption.placeholder = name;
+    caption.setAttribute("aria-label", name + " " + (index + 1));
+  }
+}
 function applyLanguage(language) {
   const copy = languageStrings[language] || languageStrings.ru;
   document.documentElement.lang = language || 'ru';
@@ -2526,11 +2548,16 @@ function drawPlayerPreview() {
     parts.push(...createPosedCuboid([0, bodyY - (2 * px), (bodyDepth / 2) + (1.5 * px)], [10 * px, 16 * px, 0.5 * px], colors.cape, textures.cape, capePose));
   }
 
-  const centerX = width / 2;
-  const centerY = height - 32;
-  const scale = 74 * playerPreview.zoom;
-  const projectedFaces = parts.map((face) => {
-    const points = face.vertices.map((point) => projectPoint(point, centerX, centerY, scale));
+  const projected = parts.map(face => face.vertices.map(point => projectPoint(point, 0, 0, 1)));
+  const vertices = projected.flat();
+  const xs = vertices.map(point => point.x), ys = vertices.map(point => point.y);
+  const left = Math.min(...xs), right = Math.max(...xs);
+  const top = Math.min(...ys), bottom = Math.max(...ys);
+  const scale = Math.min(width * 0.8 / (right - left), height * 0.82 / (bottom - top)) * playerPreview.zoom;
+  const centerX = (width - (left + right) * scale) / 2;
+  const centerY = (height - (top + bottom) * scale) / 2;
+  const projectedFaces = parts.map((face, index) => {
+    const points = projected[index].map(({x,y,z}) => ({ x:centerX + x * scale, y:centerY + y * scale, z }));
     return {
       color: face.color,
       texture: face.texture,
@@ -4212,8 +4239,7 @@ function setSpotifyPlayback(nowPlaying = null) {
 }
 
 function applyProfileToUi() {
-  if (!linkDraft) fields.profileYoutube.value = currentProfile?.youtubeUrl || '';
-  if (!linkDraft) fields.profileTwitch.value = currentProfile?.twitchUrl || '';
+  if (!linkDraft) renderProfileSocialRows();
   if (skinLookupNick && !skinLookupNick.value) {
     skinLookupNick.value = activeUser?.nickname || '';
   }
@@ -4255,6 +4281,40 @@ async function loadProfile() {
   }
 }
 
+const profileSocialRows = [fields.profileYoutube, fields.profileTwitch].map((url, index) => ({
+  url, type: document.getElementById("profile-social-type-" + index),
+  name: document.getElementById("profile-social-name-" + index)
+}));
+const profileSocialHosts = { youtube:["youtube.com","youtu.be"], twitch:["twitch.tv"],
+  tiktok:["tiktok.com","vm.tiktok.com"], instagram:["instagram.com"] };
+const profileSocialStorageKey = user => "unique.profile-social.v1:" + JSON.stringify([user.mode || "",user.nickname]);
+function renderProfileSocialRows() {
+  if (!activeUser) return;
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(profileSocialStorageKey(activeUser))); } catch { /* Use legacy links. */ }
+  const legacy = [{type:"youtube",url:currentProfile?.youtubeUrl || ""}, {type:"twitch",url:currentProfile?.twitchUrl || ""}];
+  profileSocialRows.forEach((row, index) => {
+    const data = saved?.[index] || legacy[index];
+    const type = data.type === "custom" || Object.hasOwn(profileSocialHosts, data.type) ? data.type : legacy[index].type;
+    row.type.value = type;
+    syncCustomSelect(row.type);
+    row.url.value = typeof data.url === "string" ? data.url : "";
+    row.name.value = typeof data.name === "string" ? data.name : "";
+    row.name.hidden = type !== "custom";
+  });
+}
+function normalizedProfileSocial(row) {
+  if (!row.url) return {...row, name:""};
+  if (/[\s\\]/.test(row.url) || /^\w+:(?!\/\/)/.test(row.url)) throw Error("Invalid URL");
+  const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(row.url) ? row.url : "https://" + row.url);
+  if (url.protocol !== "https:" || url.username || url.password || url.port || !url.hostname.includes(".")) throw Error("Invalid URL");
+  if (row.type === "custom") {
+    if (!row.name || /[\u0000-\u001f\u007f]/.test(row.name)) throw Error("Invalid name");
+  } else if (!profileSocialHosts[row.type]?.includes(url.hostname.replace(/^www\./,"")) || url.pathname.length <= 1) {
+    throw Error("Invalid platform URL");
+  }
+  return {...row, url:url.href, name:row.type === "custom" ? row.name : ""};
+}
 let linkDraft, linkTimer;
 let linkQueue = Promise.resolve();
 const retryLinks = document.getElementById('retry-profile-links');
@@ -4262,15 +4322,13 @@ function saveProfileLinks() {
   clearTimeout(linkTimer);
   const draft = linkDraft;
   if (!draft || draft.pending || draft.user !== activeUser) return linkQueue;
-  const valid = (value, hosts) => {
-    if (!value) return true;
-    try {
-      const url = new URL(/^https?:\/\//i.test(value) ? value : 'https://' + value);
-      return !url.username && !url.password && !url.port && url.pathname.length > 1 &&
-        !/[\s\\]/.test(value) && hosts.includes(url.hostname.replace(/^www\./, ''));
-    } catch { return false; }
-  };
-  if (!valid(draft.youtubeUrl, ['youtube.com','youtu.be']) || !valid(draft.twitchUrl, ['twitch.tv'])) {
+  let rows;
+  try {
+    rows = draft.rows.map(normalizedProfileSocial);
+    for (const type of ["youtube","twitch"]) {
+      if (rows.filter(row => row.url && row.type === type).length > 1) throw Error("Duplicate platform");
+    }
+  } catch {
     setMessage(profileMessage, messageForUI('channelUrl'));
     return linkQueue;
   }
@@ -4279,10 +4337,13 @@ function saveProfileLinks() {
   setMessage(profileMessage, messageForUI('saving'));
   linkQueue = linkQueue.then(async () => {
     try {
-      const {youtubeUrl,twitchUrl,user} = draft;
+      const {user} = draft;
+      const youtubeUrl = rows.find(row => row.type === "youtube" && row.url)?.url || "";
+      const twitchUrl = rows.find(row => row.type === "twitch" && row.url)?.url || "";
       const result = await window.api.saveProfileLinks({ youtubeUrl, twitchUrl, nickname:user.nickname, sessionToken:user.sessionToken });
-      if (draft !== linkDraft || user !== activeUser) return;
       if (!result.success) throw new Error(result.error);
+      localStorage.setItem(profileSocialStorageKey(user), JSON.stringify(rows));
+      if (draft !== linkDraft || user !== activeUser) return;
       Object.assign(currentProfile || {}, { youtubeUrl:result.profile.youtubeUrl, twitchUrl:result.profile.twitchUrl });
       linkDraft = null;
       setMessage(profileMessage, messageForUI('saved'), 'success');
@@ -5060,7 +5121,20 @@ function zoomPlayerPreview(delta) {
 }
 
 if (playerPreviewCanvas) {
+  playerPreviewCanvas.addEventListener("keydown", event => {
+    switch (event.key) {
+      case "ArrowLeft": rotatePlayerPreview(-0.18); break;
+      case "ArrowRight": rotatePlayerPreview(0.18); break;
+      case "+": case "=": zoomPlayerPreview(0.12); break;
+      case "-": zoomPlayerPreview(-0.12); break;
+      case "Home": resetPlayerPreviewView(); break;
+      default: return;
+    }
+    event.preventDefault();
+  });
+  playerPreviewCanvas.addEventListener("lostpointercapture", () => { playerPreview.dragging = false; });
   playerPreviewCanvas.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
     playerPreview.dragging = true;
     playerPreview.lastX = event.clientX;
     playerPreview.lastY = event.clientY;
@@ -5598,17 +5672,32 @@ javaInstallButton.addEventListener('click', () => installJava(
 ));
 document.getElementById('select-java').addEventListener('click', selectJava);
 retryLinks.addEventListener('click', saveProfileLinks);
-for (const input of [fields.profileYoutube, fields.profileTwitch]) {
-  input.addEventListener('input', () => {
+for (const row of profileSocialRows) {
+  const editLinks = () => {
     if (!activeUser) return;
+    row.name.hidden = row.type.value !== "custom";
     clearTimeout(linkTimer);
     retryLinks.hidden = true;
     setMessage(profileMessage, '');
-    linkDraft = { user: activeUser, youtubeUrl: fields.profileYoutube.value.trim(), twitchUrl: fields.profileTwitch.value.trim() };
+    linkDraft = { user:activeUser, rows:profileSocialRows.map(({type,url,name}) => ({
+      type:type.value, url:url.value.trim(), name:name.value.trim()
+    })) };
     linkTimer = setTimeout(saveProfileLinks, 650);
-  });
-  input.addEventListener('blur', saveProfileLinks);
+  };
+  row.type.addEventListener("change", editLinks);
+  for (const input of [row.url,row.name]) {
+    input.addEventListener("input", editLinks);
+    input.addEventListener("blur", saveProfileLinks);
+  }
 }
+const profileRadius = document.getElementById("profile-corner-radius");
+try { profileRadius.value = localStorage.getItem("unique.profile-corner-radius") ?? "12"; } catch { profileRadius.value = "12"; }
+const setProfileRadius = () => document.body.style.setProperty("--profile-corner-radius", profileRadius.value + "px");
+setProfileRadius();
+profileRadius.addEventListener("input", () => {
+  setProfileRadius();
+  try { localStorage.setItem("unique.profile-corner-radius",profileRadius.value); } catch { /* Keep the session preference. */ }
+});
 document.getElementById('connect-spotify').addEventListener('click', connectSpotify);
 document.getElementById('cancel-spotify').addEventListener('click', cancelSpotifyConnection);
 document.getElementById('disconnect-spotify').addEventListener('click', disconnectSpotify);
@@ -5996,7 +6085,7 @@ document.getElementById('streamer-mode').addEventListener('change', async event 
 });
 for (const id of ['spotify-theme', 'music-visualizer', 'rust-minecraft']) {
   document.getElementById(id).addEventListener('change', () => {
-    saveSettings().catch(error => { document.getElementById('experiments-status').textContent = error.message; });
+    saveSettings().catch(error => reportFileDrop(error.message));
   });
 }
 

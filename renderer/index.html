@@ -8,6 +8,7 @@
   <style>html, body { background: #141615; }</style>
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="build-library.css" />
+  <link rel="stylesheet" href="profile-ui.css" />
 </head>
 <body>
   <canvas class="space-canvas" id="space-canvas" width="0" height="0" aria-hidden="true"></canvas>
@@ -260,7 +261,7 @@
               </select>
             </label>
             <div class="player-preview" id="player-preview">
-              <canvas id="player-preview-canvas" width="320" height="360" aria-label="3D player preview"></canvas>
+              <canvas tabindex="0" id="player-preview-canvas" width="320" height="360" aria-label="3D player preview"></canvas>
               <div class="player-preview-meta">
                 <strong>3D модель</strong>
                 <div class="player-preview-tools">
@@ -794,6 +795,7 @@
               <span id="profile-mode-label">UNIQUE account</span>
               <strong id="profile-main-name">offline</strong>
               <p>Скин, плащ, соцсети и музыка текущего профиля.</p>
+              <label class="profile-radius-control"><span id="profile-radius-label">Скругление</span> <input id="profile-corner-radius" type="range" min="0" max="30" aria-labelledby="profile-radius-label" /></label>
             </div>
           </section>
           <div class="profile-grid">
@@ -802,14 +804,20 @@
                 <h3>Соцсети</h3>
                 <span>Discord Activity</span>
               </div>
-              <label>
-                YouTube
-                <input id="profile-youtube" placeholder="https://youtube.com/@unique" />
-              </label>
-              <label>
-                Twitch
-                <input id="profile-twitch" placeholder="https://twitch.tv/unique" />
-              </label>
+              <div class="profile-social-row">
+  <input id="profile-youtube" type="url" inputmode="url" aria-label="URL 1" placeholder="https://…" maxlength="512" />
+  <select id="profile-social-type-0" aria-label="Platform 1">
+    <option value="youtube">YouTube</option><option value="twitch">Twitch</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="custom">Другая</option>
+  </select>
+  <input id="profile-social-name-0" class="profile-social-name" aria-label="Platform name" placeholder="Название" maxlength="40" hidden />
+</div>
+<div class="profile-social-row">
+  <input id="profile-twitch" type="url" inputmode="url" aria-label="URL 2" placeholder="https://…" maxlength="512" />
+  <select id="profile-social-type-1" aria-label="Platform 2">
+    <option value="youtube">YouTube</option><option value="twitch">Twitch</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="custom">Другая</option>
+  </select>
+  <input id="profile-social-name-1" class="profile-social-name" aria-label="Platform name" placeholder="Название" maxlength="40" hidden />
+</div>
               <div class="skin-lookup">
                 <label>
                   Скачать скин по нику
@@ -826,7 +834,7 @@
 
             <section class="panel-section spotify-section">
               <div class="section-head compact">
-                <h3>Spotify</h3>
+                <h3 class="profile-spotify-title"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="11" fill="#1ed760"/><path d="M6 9c4-1 8-.5 12 1.5M7 12.5c3-.7 6-.4 10 1.2M8 15.5c3-.5 5-.2 7 1" fill="none" stroke="#101410" stroke-width="1.6" stroke-linecap="round"/></svg>Spotify</h3>
                 <span id="spotify-status">не привязан</span>
               </div>
               <div class="spotify-card">

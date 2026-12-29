@@ -1,0 +1,10 @@
+.profile-social-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 8rem); gap: 6px; margin-block: 6px; }
+.profile-social-row > * { min-width: 0; }
+.profile-social-name { grid-column: 1 / -1; }
+#retry-profile-links[hidden], .profile-social-name[hidden] { display: none; }
+.profile-spotify-title { display: flex; align-items: center; gap: 6px; }
+.profile-radius-control { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.profile-radius-control input { max-width: 150px; }
+body :is(#profile-main-avatar, #active-user-avatar, #account-avatar, .switcher-avatar, .asset-grid .asset-tile, .asset-tile img, .player-preview) { border-radius: var(--profile-corner-radius, 12px); }
+.player-preview canvas { touch-action: none; }
+.player-preview canvas:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
