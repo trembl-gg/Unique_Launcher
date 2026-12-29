@@ -3,7 +3,7 @@ on:
   push:
     branches: [feature/linux-x64]
   pull_request:
-    paths: ['scripts/*linux*', 'scripts/*fedora*', '.github/workflows/fedora.yml', 'renderer/**', 'main.js', 'rust/**', 'core/**', 'lib/**', 'webview2/*.js', 'package*.json', 'Cargo.*']
+    paths: ['scripts/*linux*', 'scripts/*fedora*', '.github/workflows/fedora.yml', 'renderer/**', 'unique.png', 'main.js', 'rust/**', 'core/**', 'lib/**', 'webview2/*.js', 'package*.json', 'Cargo.*']
 permissions:
   contents: read
 jobs:
