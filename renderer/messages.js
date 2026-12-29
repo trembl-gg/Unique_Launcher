@@ -3,6 +3,11 @@
   // Keep this order aligned with each message row.
   const languages=['ru','en','es','de','fr','nl','kk','uk'];
   const catalog={
+    launchMods:["Синхронизировано модов","Mods synced","Mods sincronizados","Synchronisierte Mods","Mods synchronisés","Gesynchroniseerde mods","Синхрондалған модтар","Синхронізовано модів"],
+    launchCurrent:["Моды уже актуальны","Mods are up to date","Los mods están actualizados","Mods sind aktuell","Les mods sont à jour","Mods zijn bijgewerkt","Модтар жаңартылған","Моди вже оновлено"],
+    launchWallpaper:["Обои","Wallpaper","Fondo","Hintergrund","Fond d’écran","Achtergrond","Тұсқағаз","Шпалери"],
+    launchSkin:["Скин","Skin","Aspecto","Skin","Skin","Skin","Скин","Скін"],
+    launchFps:["Лимит FPS","FPS limit","Límite de FPS","FPS-Limit","Limite de FPS","FPS-limiet","FPS шегі","Ліміт FPS"],
     horizonMismatch: ["Для Minecraft {game} нужен совместимый клиент Horizon. Клиент: {client}. Ресурсы: {assets}. В настройках Horizon выберите клиент и ресурсы для этой версии.","Minecraft {game} needs a matching Horizon client. Client: {client}. Resources: {assets}. Choose matching versions in Horizon settings.","Minecraft {game} requiere un cliente Horizon compatible. Cliente: {client}. Recursos: {assets}. Elige versiones compatibles en los ajustes de Horizon.","Minecraft {game} benötigt einen passenden Horizon-Client. Client: {client}. Ressourcen: {assets}. Wähle passende Versionen in den Horizon-Einstellungen.","Minecraft {game} nécessite un client Horizon compatible. Client : {client}. Ressources : {assets}. Sélectionnez les versions adaptées dans les réglages Horizon.","Minecraft {game} vereist een passende Horizon-client. Client: {client}. Bronnen: {assets}. Kies de juiste versies in de Horizon-instellingen.","Minecraft {game} үшін үйлесімді Horizon клиенті қажет. Клиент: {client}. Ресурстар: {assets}. Horizon параметрлерінде сәйкес нұсқаларды таңдаңыз.","Для Minecraft {game} потрібен сумісний клієнт Horizon. Клієнт: {client}. Ресурси: {assets}. У налаштуваннях Horizon виберіть відповідні версії."],
     unknownVersion: ['неизвестна','unknown','desconocida','unbekannt','inconnue','onbekend','белгісіз','невідома'],
     "stage-preparation": ["Подготовка","Preparation","Preparación","Vorbereitung","Préparation","Voorbereiding","Дайындық","Підготовка"],
@@ -168,7 +173,20 @@
       return typeof params[name]==='number'?format.format(params[name]):String(params[name]);
     });
   }
-  scope.launcherMessages={languages,catalog,message,
+  function launchSummary(lang,result){
+    const count=result.syncedMods?.length||0;
+    const loader=result.loader;
+    const label=(key,value)=>message(lang,key)+(locale(lang)==='fr'?' : ':': ')+value;
+    return [
+      count ? label('launchMods',count) : message(lang,'launchCurrent'),
+      result.wallpaperPack && label('launchWallpaper',result.wallpaperPack),
+      result.playerAssetsPack && label('launchSkin',result.playerAssetsPack),
+      loader?.name && [loader.name,loader.loaderVersion!=='vanilla' && loader.loaderVersion].filter(Boolean).join(' '),
+      result.java?.major && 'Java '+result.java.major,
+      result.maxFps && label('launchFps',result.maxFps)
+    ].filter(Boolean).join(' · ');
+  }
+  scope.launcherMessages={languages,catalog,message,launchSummary,
     date:(lang,date)=>new Intl.DateTimeFormat(locale(lang),{dateStyle:'medium'}).format(date),
     number:(lang,n)=>new Intl.NumberFormat(locale(lang),{maximumFractionDigits:1}).format(n)};
 })(typeof window==='undefined'?module.exports:window);

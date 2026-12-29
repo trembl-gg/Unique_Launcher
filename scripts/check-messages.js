@@ -26,6 +26,16 @@ for(const [key,row] of Object.entries(catalog)){
   }
 }
 assert.equal(message('xx','compare'),'Compare');
+for(const lang of languages){
+  for(const count of [0,2]){
+    const text=require('../renderer/messages').launcherMessages.launchSummary(lang,{
+      syncedMods:Array(count),wallpaperPack:'Sky $1',playerAssetsPack:'QA_1',
+      loader:{name:'Fabric',loaderVersion:'0.16'},java:{major:21},maxFps:60
+    });
+    assert(text.startsWith(message(lang,count?'launchMods':'launchCurrent')));
+    for(const part of ['Sky $1','QA_1','Fabric 0.16','Java 21',message(lang,'launchFps'),'60'])assert(text.includes(part));
+  }
+}
 assert.equal(message('uk-UA','updates',{count:22}),'Доступні 22 оновлення');
 assert.throws(()=>message('de','updates'));
 console.log('PASS locale keys, placeholders, counts, dates and fallback across eight catalogs');

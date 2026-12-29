@@ -4827,17 +4827,7 @@ async function launchMinecraft(input=null) {
     return;
   }
 
-  const modsText = result.syncedMods.length > 0
-    ? `Синхронизировано модов: ${result.syncedMods.length}.`
-    : 'Моды уже актуальны.';
-  const wallpaperText = result.wallpaperPack ? ` Обои: ${result.wallpaperPack}.` : '';
-  const skinText = result.playerAssetsPack ? ` Скин: ${result.playerAssetsPack}.` : '';
-  const loaderText = result.loader?.name
-    ? ` ${result.loader.name}${result.loader.loaderVersion && result.loader.loaderVersion !== 'vanilla' ? `: ${result.loader.loaderVersion}` : ''}.`
-    : '';
-  const javaText = result.java ? ` Java ${result.java.major}.` : '';
-  const fpsText = result.maxFps ? ` FPS limit: ${result.maxFps}.` : '';
-  launchStatus.textContent = `${modsText}${wallpaperText}${skinText}${loaderText}${javaText}${fpsText}`;
+  launchStatus.textContent = window.launcherMessages.launchSummary(currentSettings?.language, result);
 }
 
 function updateMemoryLabels() {
