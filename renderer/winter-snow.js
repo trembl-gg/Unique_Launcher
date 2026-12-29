@@ -204,7 +204,7 @@
       const patch=hitRegions.find(p=>p.depth && x>=p.x && x<p.x+step && y>=p.y && y<p.y+p.depth);
       if (patch) {
         const {bank,i}=patch, next=i+Math.sign(event.movementX)*2;
-        if (next>=0 && next<bank.count && bank.snow[i]>0 && bank.snow[next]<bank.limit[next]) {
+        if (next>=0 && next<bank.count && bank.snow[i]>1 && bank.snow[next]<bank.limit[next]) {
           bank.snow[i]--;
           bank.snow[next]++;
           hitDirty=true;

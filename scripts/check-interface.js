@@ -38,9 +38,11 @@ const assert = require('node:assert/strict');
     await require('./check-microsoft-auth').checkMicrosoft(browser);
     page = await browser.newPage({ deviceScaleFactor: Number(process.env.UNIQUE_TEST_DPI || 1), viewport: { width: 1440, height: 900 } });
     page.on('pageerror', error => errors.push(error.message));
+    let fixtureMods;
     await page.exposeFunction('nativeInvoke', async text => {
       const message = JSON.parse(text);
       const reply = result => page.evaluate(({ id, result }) => window.__uniqueDispatch({ type: 'invoke-result', id, ok: true, result }), { id: message.id, result });
+      if (fixtureMods && message.channel==='list-mods') return reply({success:true,mods:fixtureMods});
       if(process.argv.includes('--packs')&&message.channel==='answer-logging-risk'){
         assert.equal(message.payload.accept,false);
         return reply({success:true});
@@ -670,7 +672,8 @@ const assert = require('node:assert/strict');
     await page.click('#home-instance-content');
     await page.locator('.mods-panel').waitFor({ state: 'visible' });
     await capture('content');
-    await page.evaluate(() => renderInstalledModsList(modrinthInstalledMods,[{name:'fixture.jar',sizeMb:1,enabled:true}]));
+    fixtureMods=[{name:'fixture.jar',sizeMb:1,enabled:true}];
+    await page.evaluate(()=>refreshMods());
     const testToggle = page.locator('#modrinth-installed-mods .mod-toggle').first();
     for (const enabled of [false,true]) {
       await testToggle.click();
