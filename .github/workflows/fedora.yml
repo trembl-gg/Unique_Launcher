@@ -3,7 +3,7 @@ on:
   push:
     branches: [feature/linux-x64]
   pull_request:
-    paths: ['scripts/*linux*', 'scripts/*fedora*', '.github/workflows/fedora.yml', 'rust/**', 'core/**', 'lib/**', 'webview2/*.js', 'package*.json', 'Cargo.*']
+    paths: ['scripts/*linux*', 'scripts/*fedora*', '.github/workflows/fedora.yml', 'renderer/**', 'main.js', 'rust/**', 'core/**', 'lib/**', 'webview2/*.js', 'package*.json', 'Cargo.*']
 permissions:
   contents: read
 jobs:
@@ -14,7 +14,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build and install on Fedora 44 x86_64
         run: |
-          docker run --rm -v "$PWD:/src" -w /src fedora:44 bash scripts/fedora-ci.sh
+          docker run --rm -v "$PWD:/src" -w /src fedora:44 bash scripts/fedora-ci.sh build
+      - name: Install in fresh Fedora and test X11 and native Wayland
+        run: docker run --rm -v "$PWD:/src:ro" -w /src fedora:44 bash scripts/fedora-ci.sh test
       - uses: actions/upload-artifact@v4
         with:
           name: unique-launcher-fedora44-x86_64
