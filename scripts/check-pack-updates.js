@@ -2,7 +2,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const {PackCatalog,swap,manifest,target} = require('../lib/pack-updates');
+const {spawnSync} = require('node:child_process');
+const {PackCatalog,swap,manifest,target,recover} = require('../lib/pack-updates');
 (async()=>{
   const state={project:'Test',version:'A',published:1,channel:'release',loader:'fabric',game:'1.20.1'};
   const candidate={project_id:'Test',id:'B',version_type:'release',date_published:'2025-01-02',
@@ -108,6 +109,40 @@ const {PackCatalog,swap,manifest,target} = require('../lib/pack-updates');
         const retained=new Set(fs.readdirSync(tmp,{recursive:true}).map(n=>path.join(tmp,n)).filter(n=>fs.statSync(n).isFile()).map(hash));
         for(const value of [...Object.values(before),...Object.values(after)])assert(retained.has(value));
       }
+    }
+    // Process interruption bypasses the in-process catch and undo handlers.
+    const child = [
+      "const fs = require('node:fs');",
+      "const [modulePath, root, stage, stop, marker] = process.argv.slice(1);",
+      "const {manifest,swap} = require(modulePath);",
+      "const hash = file => fs.readFileSync(file,'utf8');",
+      "const rename = fs.renameSync; let moves = 0;",
+      "fs.renameSync = (...paths) => {rename(...paths); if (++moves === Number(stop)) process.exit(91);};",
+      "swap({root,stage,hash,before:{'mods/m.jar':'before','mods/removed.jar':'removed'},after:manifest(stage,hash),guard(){},",
+      "save(token){fs.writeFileSync(marker,token);process.exit(91);}});"
+    ].join('\n');
+    for (let stop=1;stop<=5;stop++) {
+      const root=tree('interrupted'+stop,'before');
+      const stage=tree('replacement'+stop,'after');
+      fs.writeFileSync(path.join(root,'mods','removed.jar'),'removed');
+      fs.writeFileSync(path.join(stage,'mods','added.jar'),'added');
+      fs.mkdirSync(path.join(root,'saves'));
+      const world=path.join(root,'saves','fixture');
+      fs.writeFileSync(world,'world');
+      const marker=path.join(tmp,'committed'+stop);
+      const fixture = spawnSync(process.execPath,['-e',child,require.resolve('../lib/pack-updates'),
+        root,stage,String(stop),marker],{encoding:'utf8'});
+      assert.equal(fixture.status,91, fixture.stderr);
+      const committedToken=fs.existsSync(marker)?hash(marker):undefined;
+      const context={root,hash,committedToken};
+      assert.equal(recover(context),true);
+      assert.equal(recover(context),false);
+      assert.equal(hash(world),'world');
+      assert.equal(hash(path.join(root,'mods','m.jar')),committedToken?'after':'before');
+      assert.equal(fs.existsSync(path.join(root,'mods','added.jar')),Boolean(committedToken));
+      assert.equal(fs.existsSync(path.join(root,'mods','removed.jar')),!committedToken);
+      if(committedToken) assert.equal(hash(path.join(tmp,'.backup-'+committedToken,'mods','m.jar')),'before');
+      else assert.equal(hash(path.join(stage,'mods','m.jar')),'after');
     }
     const fixed={...args.before,'mods/fixed.jar':'expected'};
     assert.throws(()=>swap({...args,before:fixed,after:fixed}),/conflict/);
