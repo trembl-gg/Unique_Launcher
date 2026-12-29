@@ -4373,7 +4373,7 @@ async function refreshVersions(refresh = false) {
     const data = await window.api.getGameVersions({ nickname: activeUser?.nickname || '', refresh });
     Object.assign(systemInfo, data);
     populateMinecraftVersions();
-    if (refresh && data.offline) document.getElementById('version-info').textContent = 'Mojang недоступен. Показаны сохранённые версии.';
+    if (refresh && data.offline && !data.previewCatalog) document.getElementById('version-info').textContent = 'Mojang недоступен. Показаны сохранённые версии.';
   } catch (error) { document.getElementById('version-info').textContent = error.message; }
   finally { button.disabled = false; }
 }
@@ -4410,7 +4410,7 @@ function populateMinecraftVersions() {
     document.getElementById('version-info').textContent = rust
       ? !enabled ? 'Включите RUST-версию Minecraft в экспериментальных настройках.'
       : (choices.length ? 'Показаны установленные версии Horizon. Моды Java не поддерживаются.' : 'Укажите клиент и ресурсы Horizon в настройках.')
-      : '';
+      : systemInfo?.previewCatalog ? 'Офлайн-каталог для создания профилей. Загрузка и запуск игры недоступны в macOS Preview.' : '';
     createInstanceButton.disabled = !choices.length;
     setVersionOptions(fields.instanceVersion, choices);
     fields.instanceVersion.value = [previous, selectedVersion].find(v => choices.includes(v)) || choices[0] || '';

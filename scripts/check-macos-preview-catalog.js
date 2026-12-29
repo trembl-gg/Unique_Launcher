@@ -1,0 +1,15 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { getPreviewVersionCatalog } = require('../lib/macos-preview-catalog');
+const catalog = getPreviewVersionCatalog();
+assert.equal(catalog.offline, true);
+assert.equal(catalog.previewCatalog, true);
+assert.ok(catalog.supportedVersions.includes('1.20.1'));
+assert.ok(catalog.supportedVersions.includes('1.21.1'));
+assert.equal(new Set(catalog.supportedVersions).size, catalog.supportedVersions.length);
+assert.deepEqual(catalog.snapshotVersions, []);
+assert.deepEqual(catalog.rustVersions, []);
+const expected = [...catalog.supportedVersions];
+catalog.supportedVersions.length = 0;
+assert.deepEqual(getPreviewVersionCatalog().supportedVersions, expected);
+console.log('macOS offline guest catalog checks passed');

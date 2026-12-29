@@ -157,12 +157,15 @@ if (stdioTransport) {
       // Keep the guest dashboard local. The normal system-info handler also
       // requests the online version manifest and launcher content.
       const {scan}=require(path.join(root,'lib/macos-java'));
+      const {getPreviewVersionCatalog}=require(path.join(root,'lib/macos-preview-catalog'));
+      // Overrides the normal Mojang network-backed handler in guest preview.
+      handlers.set('game-versions',async()=>getPreviewVersionCatalog());
       handlers.set('java-rescan',async()=>scan());
       handlers.set('get-system-info',async()=>({
         ...scan(),
         totalMemoryMb: Math.floor(require('node:os').totalmem()/1048576),
         appVersion: require(path.join(root,'package.json')).version,
-        supportedVersions: [], snapshotVersions: [], supportedLoaders: [],
+        ...getPreviewVersionCatalog(),
         modsFolder: '', projects: [], buildProfiles: [], news: [], remoteAuth: false
       }));
     }

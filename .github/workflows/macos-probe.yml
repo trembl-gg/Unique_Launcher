@@ -33,6 +33,7 @@ jobs:
           cargo build --release --locked --manifest-path core/Cargo.toml --target-dir core/target
           cp core/target/release/libunique_launcher_core.dylib lib/launcher-core.node
           node scripts/check-macos-java.js
+          node scripts/check-macos-preview-catalog.js
           cargo test --release --locked --lib
           cargo build --release --locked --bin unique-launcher
       - name: Assemble and verify application

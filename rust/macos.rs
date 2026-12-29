@@ -12,7 +12,7 @@ enum HostEvent { Invoke(String), Message(Value), BackendStopped }
 fn allowed(channel:&str)->bool {
     matches!(channel,"auth-guest"|"auth-current-session"|"auth-accounts-list"|"auth-account-switch"|
         "auth-logout"|"get-settings"|"save-settings"|"build-instances-list"|"build-instance-create"|
-        "build-instance-select"|"profile-get"|"java-rescan"|"get-system-info"|"get-version")
+        "build-instance-select"|"profile-get"|"java-rescan"|"get-system-info"|"game-versions"|"get-version")
 }
 
 pub fn launch() {
@@ -56,23 +56,40 @@ pub fn launch() {
           const scan=await window.api.rescanJava();
           if(!scan.recommendedJava?.native || scan.recommendedJava.major!==21 ||
              scan.recommendedJava.path!==info.recommendedJava?.path) {post('failed');return;}
+          const target='1.21.1';
+          const versions=await window.api.getGameVersions({refresh:true});
+          if(!info.previewCatalog || !versions.previewCatalog || !versions.offline ||
+             !info.supportedVersions?.includes(target) ||
+             JSON.stringify(info.supportedVersions)!==JSON.stringify(versions.supportedVersions)) {post('failed');return;}
           const nickname='MacGuest';
           const session=await window.api.getCurrentSession();
           if(!session.success) {
             document.querySelector('#guest-nick').value=nickname;
             document.querySelector('#guest-button').click();
           }
+          let opened=false, submitted=false;
           for(let n=0;n<300;n++) {
             await new Promise(r=>setTimeout(r,100));
             if(document.querySelector('#account-switch option[data-nickname="MacGuest"]') &&
               !document.querySelector('#launcher-screen').classList.contains('hidden') &&
               !document.querySelector('#guest-button').disabled && !document.querySelector('#guest-message').textContent.trim()) {
-              if(!session.success) {
-                const created=await window.api.createBuildInstance({nickname,name:'Mac Fixture',minecraftVersion:'1.20.1',loader:'fabric'});
-                if(!created.success)break;
+              if(!session.success && !submitted) {
+                if(!opened) {
+                  document.querySelector('#rail-create-instance').click();
+                  opened=true;
+                }
+                const picker=document.querySelector('#instance-version');
+                const submit=document.querySelector('#create-instance');
+                if(document.querySelector('#refresh-versions').disabled || submit.disabled ||
+                   !Array.from(picker.options).some(o=>o.value===target)) continue;
+                document.querySelector('#instance-name').value='Mac Fixture';
+                picker.value=target;
+                picker.dispatchEvent(new Event('change',{bubbles:true}));
+                submit.click();
+                submitted=true;
               }
               const list=await window.api.listBuildInstances({nickname});
-              if(list.instances?.some(i=>i.id===list.activeInstanceId && i.name==='Mac Fixture')){
+              if(list.instances?.some(i=>i.id===list.activeInstanceId && i.name==='Mac Fixture' && i.minecraftVersion===target)){
                 post(session.success?'restored':'created');return;
               }
             }
@@ -105,7 +122,6 @@ pub fn launch() {
                     "window-is-maximized"=>Ok(json!(window.is_maximized())),
                     "window-drag"=>window.drag_window().map(|_|json!(true)).map_err(|e|e.to_string()),
                     "get-hardware-info"=>Ok(json!({"os":"macOS","arch":std::env::consts::ARCH})),
-                    "game-versions"=>Ok(json!({"offline":true})),
                     "updates-check"=>Ok(json!({"state":"disabled"})),
                     "audio-peak"=>Ok(json!(0)),
                     _ if !allowed(&channel)=>Ok(json!({"success":false,"error":"Unavailable in macOS guest preview"})),
