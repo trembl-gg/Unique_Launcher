@@ -4,9 +4,9 @@ use std::{
 };
 use wry::http::{Request, Response};
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 pub const RENDERER_URL: &str = "unique://localhost/renderer/index.html";
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub const RENDERER_URL: &str = "http://unique.localhost/renderer/index.html";
 
 pub fn is_renderer_url(source: &str) -> bool {

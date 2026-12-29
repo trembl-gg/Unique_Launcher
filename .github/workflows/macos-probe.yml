@@ -1,0 +1,38 @@
+name: macOS platform probe
+on:
+  push:
+    branches: [feature/macos-probe]
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15, arch: arm64}
+          - {runner: macos-15-intel, arch: x86_64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.0'
+      - name: Build matching native addon and check N-API
+        run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          cargo build --locked --manifest-path core/Cargo.toml --target-dir core/target
+          cp core/target/debug/libunique_launcher_core.dylib lib/launcher-core.node
+          node -e 'require("node:assert/strict").equal(require("./lib/launcher-core.node").javaMajor("openjdk 21"),21)'
+      - name: WKWebView renderer and IPC
+        run: |
+          cargo test --locked --lib
+          cargo build --locked --bin unique-launcher
+          python3 - <<'PY'
+          import subprocess, tempfile, os
+          with tempfile.TemporaryDirectory() as home:
+              result = subprocess.run(['target/debug/unique-launcher','--smoke-test'], env=dict(os.environ,HOME=home), timeout=60, check=True, stdout=subprocess.PIPE, text=True)
+              print(result.stdout)
+              assert 'PASS macOS WKWebView' in result.stdout
+          PY
