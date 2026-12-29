@@ -39,6 +39,7 @@ const verify=(target,hashes)=>hash(fs.readFileSync(target))===hashes.sha512;
     for(const patch of [
       {path:'../outside'}, {path:'mods/../file.jar'}, {path:'C:/file'}, {path:'mods/NUL.jar'},
       {path:'config/link:stream'}, {path:'mods\\file.jar'}, {path:'saves/a/level.dat'},
+      {hashes:{sha512:[hash(data)]}}, {env:[]}, {env:{client:'invalid'}}, {env:{server:false}},
       {downloads:[]}, {downloads:['http://invalid.example/']}, {fileSize:0}, {hashes:{}}
     ]){
       write([original,{...original,path:'mods/test.jar',...patch}]);
@@ -58,7 +59,7 @@ const verify=(target,hashes)=>hash(fs.readFileSync(target))===hashes.sha512;
     assert.equal(calls,0);
     write([{...original,hashes:{sha512:'a'.repeat(128)}}]);
     await assert.rejects(run(),/unverified/);
-    write([original],zip=>{
+    write([original,{...original,path:'mods/server.jar',env:{client:'unsupported',server:'required'}}],zip=>{
       zip.addFile('overrides/config/a.txt',data);
       zip.addFile('client-overrides/config/a.txt',Buffer.from('client'));
     });
@@ -73,6 +74,7 @@ const verify=(target,hashes)=>hash(fs.readFileSync(target))===hashes.sha512;
     const outcomes=await Promise.allSettled([run(),run()]);
     assert.equal(outcomes.filter(x=>x.status==='fulfilled').length,1);
     const installed=outcomes.find(x=>x.status==='fulfilled').value.installed[0];
+    assert(!fs.existsSync(path.join(root,'mods','server.jar')));
     assert.equal(installed.path,path.join(root,'mods','fixture.jar'));
     assert.deepEqual(fs.readFileSync(installed.path),data);
     assert.equal(fs.readFileSync(path.join(root,'config','a.txt'),'utf8'),'client');
