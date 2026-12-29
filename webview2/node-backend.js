@@ -156,7 +156,10 @@ if (stdioTransport) {
     if (process.platform === 'darwin') {
       // Keep the guest dashboard local. The normal system-info handler also
       // requests the online version manifest and launcher content.
+      const {scan}=require(path.join(root,'lib/macos-java'));
+      handlers.set('java-rescan',async()=>scan());
       handlers.set('get-system-info',async()=>({
+        ...scan(),
         totalMemoryMb: Math.floor(require('node:os').totalmem()/1048576),
         appVersion: require(path.join(root,'package.json')).version,
         supportedVersions: [], snapshotVersions: [], supportedLoaders: [],

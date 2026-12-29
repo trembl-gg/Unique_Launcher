@@ -12,7 +12,7 @@ enum HostEvent { Invoke(String), Message(Value), BackendStopped }
 fn allowed(channel:&str)->bool {
     matches!(channel,"auth-guest"|"auth-current-session"|"auth-accounts-list"|"auth-account-switch"|
         "auth-logout"|"get-settings"|"save-settings"|"build-instances-list"|"build-instance-create"|
-        "build-instance-select"|"profile-get"|"get-system-info"|"get-version")
+        "build-instance-select"|"profile-get"|"java-rescan"|"get-system-info"|"get-version")
 }
 
 pub fn launch() {
@@ -52,6 +52,10 @@ pub fn launch() {
     if smoke {
         builder=builder.with_initialization_script(r#"addEventListener('DOMContentLoaded',async()=>{
           const post=channel=>window.ipc.postMessage(JSON.stringify({channel,id:0}));
+          const info=await window.api.getSystemInfo();
+          const scan=await window.api.rescanJava();
+          if(!scan.recommendedJava?.native || scan.recommendedJava.major!==21 ||
+             scan.recommendedJava.path!==info.recommendedJava?.path) {post('failed');return;}
           const nickname='MacGuest';
           const session=await window.api.getCurrentSession();
           if(!session.success) {
