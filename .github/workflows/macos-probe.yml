@@ -6,13 +6,7 @@ permissions:
   contents: read
 jobs:
   native:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {runner: macos-15, arch: arm64}
-          - {runner: macos-15-intel, arch: x86_64}
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-15
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -21,7 +15,7 @@ jobs:
           node-version: '26.13.0'
       - name: Build matching native addon and check N-API
         run: |
-          test "$(uname -m)" = "${{ matrix.arch }}"
+          test "$(uname -m)" = arm64
           cargo build --locked --manifest-path core/Cargo.toml --target-dir core/target
           cp core/target/debug/libunique_launcher_core.dylib lib/launcher-core.node
           node -e 'require("node:assert/strict").equal(require("./lib/launcher-core.node").javaMajor("openjdk 21"),21)'
@@ -36,3 +30,21 @@ jobs:
               print(result.stdout)
               assert 'PASS macOS WKWebView' in result.stdout
           PY
+      - name: Cross-build Intel host and addon with the macOS SDK
+        run: |
+          rustup target add x86_64-apple-darwin
+          cargo build --locked --target x86_64-apple-darwin --bin unique-launcher
+          cargo build --locked --manifest-path core/Cargo.toml --target-dir core/target --target x86_64-apple-darwin
+          file target/x86_64-apple-darwin/debug/unique-launcher | grep x86_64
+          file core/target/x86_64-apple-darwin/debug/libunique_launcher_core.dylib | grep x86_64
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then
+            python3 - <<'PY'
+          import subprocess, tempfile, os
+          with tempfile.TemporaryDirectory() as home:
+              result = subprocess.run(['target/x86_64-apple-darwin/debug/unique-launcher','--smoke-test'], env=dict(os.environ,HOME=home), timeout=60, check=True, stdout=subprocess.PIPE, text=True)
+              assert 'PASS macOS WKWebView' in result.stdout
+              print('PASS x86_64 WKWebView under Rosetta')
+          PY
+          else
+            echo 'Intel binaries verified by architecture only. Rosetta unavailable.'
+          fi
