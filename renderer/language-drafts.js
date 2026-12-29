@@ -3268,6 +3268,10 @@ window.backendPatterns = [
   }
 ];
 window.interfaceLabels = [
+  {"ru":"Скругление","en":"Corner radius","es":"Radio de las esquinas","de":"Eckenradius","fr":"Arrondi des angles","nl":"Hoekradius","kk":"Бұрыш радиусы","uk":"Радіус кутів"},
+  {"ru":"Платформа","en":"Platform","es":"Plataforma","de":"Plattform","fr":"Plateforme","nl":"Platform","kk":"Платформа","uk":"Платформа"},
+  {"ru":"Своя","en":"Other","es":"Otra","de":"Andere","fr":"Autre","nl":"Andere","kk":"Басқа","uk":"Інша"},
+  {"ru":"Название","en":"Name","es":"Nombre","de":"Name","fr":"Nom","nl":"Naam","kk":"Атауы","uk":"Назва"},
   {
     "ru": "Свернуть",
     "en": "Minimize",

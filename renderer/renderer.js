@@ -968,17 +968,7 @@ for(const [i,lang] of betaLanguages.entries()){
 const localizer = new window.Localizer({ ...staticTranslations, ...window.extraTranslations }, () => document.documentElement.lang || 'ru');
 function translateStaticLabels(language) {
   localizer.refresh();
-  const profileLabels = {
-    ru:["Скругление","Платформа","Своя","Название"],
-    en:["Corner radius","Platform","Other","Name"],
-    es:["Radio de las esquinas","Plataforma","Otra","Nombre"],
-    de:["Eckenradius","Plattform","Andere","Name"],
-    fr:["Arrondi des angles","Plateforme","Autre","Nom"],
-    nl:["Hoekradius","Platform","Andere","Naam"],
-    kk:["Бұрыш радиусы","Платформа","Басқа","Атауы"],
-    uk:["Радіус кутів","Платформа","Інша","Назва"]
-  };
-  const [radius,platform,other,name] = profileLabels[language] || profileLabels.en;
+  const [radius,platform,other,name] = ["Скругление","Платформа","Своя","Название"].map(key=>window.extraTranslations[key][language] || key);
   document.getElementById("profile-radius-label").textContent = radius;
   for (let index = 0; index < 2; index += 1) {
     const type = document.getElementById("profile-social-type-" + index);
