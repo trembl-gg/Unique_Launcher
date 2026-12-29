@@ -19,6 +19,16 @@ jobs:
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Verify authorized ARM64 source before build
+        if: matrix.arch == 'arm64' && github.event.before == '65c159cc173c816197e616ca2de735709cb0c61b'
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = '65c159cc173c816197e616ca2de735709cb0c61b'
+          test "$(git rev-parse HEAD^^)" = '65e0b074857679711fa875ff0c092f631aa03a57'
+          test "$(git diff --name-only '65e0b074857679711fa875ff0c092f631aa03a57' HEAD)" = '.github/workflows/macos-probe.yml'
       - uses: actions/setup-node@v4
         with:
           node-version: '26.13.0'
@@ -62,15 +72,13 @@ jobs:
                   assert 'sessionToken' not in data.read_text()
           PY
       - name: Hash verified ARM64 archive (authorized one-shot)
-        if: matrix.arch == 'arm64' && github.event.before == '65e0b074857679711fa875ff0c092f631aa03a57'
+        if: matrix.arch == 'arm64' && github.event.before == '65c159cc173c816197e616ca2de735709cb0c61b'
         run: |
-          test "$(git rev-parse HEAD^)" = '65e0b074857679711fa875ff0c092f631aa03a57'
-          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/macos-probe.yml'
           test -f unique-guest-arm64.zip
           shasum -a 256 unique-guest-arm64.zip > unique-guest-arm64.zip.sha256
           shasum -a 256 -c unique-guest-arm64.zip.sha256
       - uses: actions/upload-artifact@v4
-        if: matrix.arch == 'arm64' && github.event.before == '65e0b074857679711fa875ff0c092f631aa03a57'
+        if: matrix.arch == 'arm64' && github.event.before == '65c159cc173c816197e616ca2de735709cb0c61b'
         with:
           name: unique-guest-m1-picker-fix
           retention-days: 7
