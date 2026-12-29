@@ -1,4 +1,4 @@
-//! macOS guest preview. No OAuth, external URLs, shell, file or game launch IPC.
+// macOS guest preview. No OAuth, external URLs, shell, file or game launch IPC.
 mod assets;
 mod backend;
 mod protocol;
@@ -12,7 +12,7 @@ enum HostEvent { Invoke(String), Message(Value), BackendStopped }
 fn allowed(channel:&str)->bool {
     matches!(channel,"auth-guest"|"auth-current-session"|"auth-accounts-list"|"auth-account-switch"|
         "auth-logout"|"get-settings"|"save-settings"|"build-instances-list"|"build-instance-create"|
-        "build-instance-select"|"profile-get"|"get-version")
+        "build-instance-select"|"profile-get"|"get-system-info"|"get-version")
 }
 
 pub fn launch() {
@@ -62,7 +62,7 @@ pub fn launch() {
             await new Promise(r=>setTimeout(r,100));
             if(document.querySelector('#account-switch option[data-nickname="MacGuest"]') &&
               !document.querySelector('#launcher-screen').classList.contains('hidden') &&
-              !document.querySelector('#guest-button').disabled) {
+              !document.querySelector('#guest-button').disabled && !document.querySelector('#guest-message').textContent.trim()) {
               if(!session.success) {
                 const created=await window.api.createBuildInstance({nickname,name:'Mac Fixture',minecraftVersion:'1.20.1',loader:'fabric'});
                 if(!created.success)break;
@@ -101,6 +101,7 @@ pub fn launch() {
                     "window-is-maximized"=>Ok(json!(window.is_maximized())),
                     "window-drag"=>window.drag_window().map(|_|json!(true)).map_err(|e|e.to_string()),
                     "get-hardware-info"=>Ok(json!({"os":"macOS","arch":std::env::consts::ARCH})),
+                    "game-versions"=>Ok(json!({"offline":true})),
                     "updates-check"=>Ok(json!({"state":"disabled"})),
                     "audio-peak"=>Ok(json!(0)),
                     _ if !allowed(&channel)=>Ok(json!({"success":false,"error":"Unavailable in macOS guest preview"})),

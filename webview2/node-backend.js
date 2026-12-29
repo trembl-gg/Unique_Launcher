@@ -153,6 +153,16 @@ process.on('SIGINT', shutdown);
 if (stdioTransport) {
   // Let the app.whenReady microtask complete before announcing readiness.
   Promise.resolve().then(() => {
+    if (process.platform === 'darwin') {
+      // Keep the guest dashboard local. The normal system-info handler also
+      // requests the online version manifest and launcher content.
+      handlers.set('get-system-info',async()=>({
+        totalMemoryMb: Math.floor(require('node:os').totalmem()/1048576),
+        appVersion: require(path.join(root,'package.json')).version,
+        supportedVersions: [], snapshotVersions: [], supportedLoaders: [],
+        modsFolder: '', projects: [], buildProfiles: [], news: [], remoteAuth: false
+      }));
+    }
     const { serveStdio } = require(path.join(root, 'lib', 'stdio-transport'));
     serveStdio({ handlers, input: process.stdin, output: process.stdout, emitEvent, onClose: () => process.exit(0) });
   });
