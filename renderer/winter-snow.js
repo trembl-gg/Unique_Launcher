@@ -199,6 +199,19 @@
   });
 
   surface.addEventListener('pointermove', event => {
+    if (!drag && !event.buttons && event.movementX && !reduced) {
+      const {clientX:x,clientY:y}=event;
+      const patch=hitRegions.find(p=>p.depth && x>=p.x && x<p.x+step && y>=p.y && y<p.y+p.depth);
+      if (patch) {
+        const {bank,i}=patch, next=i+Math.sign(event.movementX)*2;
+        if (next>=0 && next<bank.count && bank.snow[i]>0 && bank.snow[next]<bank.limit[next]) {
+          bank.snow[i]--;
+          bank.snow[next]++;
+          hitDirty=true;
+        }
+      }
+      return;
+    }
     if (!drag || drag.id !== event.pointerId || !(event.buttons & 1)) return;
     const bank = ledges.find(item => item.figure === drag.figure);
     if (!bank || Math.abs(event.clientY - bank.y) > 24) return;
