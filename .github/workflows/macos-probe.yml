@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: macos-15, arch: arm64}
+          - {runner: macos-26, arch: arm64}
           - {runner: macos-15-intel, arch: x86_64}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
@@ -20,15 +20,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 4
           persist-credentials: false
       - name: Verify authorized ARM64 source before build
-        if: matrix.arch == 'arm64' && github.event.before == '65c159cc173c816197e616ca2de735709cb0c61b'
+        if: matrix.arch == 'arm64' && github.event.before == '5271826e17b7d1dba6494e206b09e22556ba4811'
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = '65c159cc173c816197e616ca2de735709cb0c61b'
-          test "$(git rev-parse HEAD^^)" = '65e0b074857679711fa875ff0c092f631aa03a57'
+          test "$(git rev-parse HEAD^)" = '5271826e17b7d1dba6494e206b09e22556ba4811'
+          test "$(git rev-parse HEAD^^)" = '65c159cc173c816197e616ca2de735709cb0c61b'
+          test "$(git rev-parse HEAD^^^)" = '65e0b074857679711fa875ff0c092f631aa03a57'
           test "$(git diff --name-only '65e0b074857679711fa875ff0c092f631aa03a57' HEAD)" = '.github/workflows/macos-probe.yml'
+          echo 'MACOSX_DEPLOYMENT_TARGET=15.0' >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: '26.13.0'
@@ -71,14 +73,30 @@ jobs:
                   assert not data.stat().st_mode & 0o077
                   assert 'sessionToken' not in data.read_text()
           PY
+      - name: Verify ARM64 binary deployment versions
+        if: matrix.arch == 'arm64' && github.event.before == '5271826e17b7d1dba6494e206b09e22556ba4811'
+        run: |
+          python3 - <<'PY'
+          import re, subprocess
+          from pathlib import Path
+          root = Path('UNIQUE Guest Preview.app/Contents')
+          for binary in (root/'MacOS/unique-launcher', root/'MacOS/node', root/'Resources/app/lib/launcher-core.node'):
+              info = subprocess.check_output(['otool', '-l', str(binary)], text=True)
+              versions = re.findall(r'cmd LC_BUILD_VERSION\s+cmdsize \d+\s+platform \S+\s+minos (\d+(?:\.\d+)*)', info)
+              versions += re.findall(r'cmd LC_VERSION_MIN_MACOSX\s+cmdsize \d+\s+version (\d+(?:\.\d+)*)', info)
+              assert versions, binary
+              for version in versions:
+                  print(binary.name, 'minimum macOS:', version)
+                  assert tuple(map(int, version.split('.')))[:2] <= (15, 0), (binary, version)
+          PY
       - name: Hash verified ARM64 archive (authorized one-shot)
-        if: matrix.arch == 'arm64' && github.event.before == '65c159cc173c816197e616ca2de735709cb0c61b'
+        if: matrix.arch == 'arm64' && github.event.before == '5271826e17b7d1dba6494e206b09e22556ba4811'
         run: |
           test -f unique-guest-arm64.zip
           shasum -a 256 unique-guest-arm64.zip > unique-guest-arm64.zip.sha256
           shasum -a 256 -c unique-guest-arm64.zip.sha256
       - uses: actions/upload-artifact@v4
-        if: matrix.arch == 'arm64' && github.event.before == '65c159cc173c816197e616ca2de735709cb0c61b'
+        if: matrix.arch == 'arm64' && github.event.before == '5271826e17b7d1dba6494e206b09e22556ba4811'
         with:
           name: unique-guest-m1-picker-fix
           retention-days: 7
