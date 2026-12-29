@@ -147,6 +147,12 @@ async function checkWallpaperEngine(page, sceneId, pid) {
     assert(await page.locator('.app-rail').isVisible());
     assert(await page.locator('.window-titlebar').isVisible());
     assert.equal(await page.evaluate(() => systemInfo.appVersion), require('../package.json').version);
+    if (process.env.UNIQUE_SHARED_DIALOG_QA) {
+      await require('./check-shared-dialog')(page);
+      assert.deepEqual(errors, []);
+      passed = true;
+      return;
+    }
     const capture = async name => {
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.screenshot({ path: `.tools/qa-rust-original-${name}.png` });
