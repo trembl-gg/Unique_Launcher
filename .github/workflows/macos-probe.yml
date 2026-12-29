@@ -32,13 +32,21 @@ jobs:
           cargo build --release --locked --bin unique-launcher
       - name: Assemble and verify application
         run: bash scripts/package-macos.sh
+      - name: Verify architecture, exact source resources and dependency inventory
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          python3 scripts/verify-macos.py
+          ditto -c -k --keepParent --norsrc 'UNIQUE Guest Preview.app' "unique-guest-${{ matrix.arch }}.zip"
       - name: Run app twice under temporary HOME
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import subprocess, tempfile, os
           with tempfile.TemporaryDirectory() as home:
-              exe=Path.cwd()/'UNIQUE Guest Preview.app/Contents/MacOS/unique-launcher'
+              subprocess.run(['ditto','-x','-k',str(next(Path.cwd().glob('unique-guest-*.zip'))),home],check=True)
+              subprocess.run(['codesign','--verify','--deep','--strict',home+'/UNIQUE Guest Preview.app'],check=True)
+              exe=Path(home)/'UNIQUE Guest Preview.app/Contents/MacOS/unique-launcher'
               for phase in ['created','restored']:
                   result=subprocess.run([str(exe),'--smoke-test'],cwd=home,env=dict(os.environ,HOME=home),timeout=55,check=True,stdout=subprocess.PIPE,text=True)
                   print(result.stdout)
@@ -47,3 +55,15 @@ jobs:
                   assert not data.stat().st_mode & 0o077
                   assert 'sessionToken' not in data.read_text()
           PY
+      - name: Hash verified ARM64 archive
+        if: matrix.arch == 'arm64' && github.event.before == '745e0ca6a4dbceebaefd61efded4c5f774187bd9'
+        run: shasum -a 256 unique-guest-arm64.zip | tee unique-guest-arm64.zip.sha256
+      - uses: actions/upload-artifact@v4
+        if: matrix.arch == 'arm64' && github.event.before == '745e0ca6a4dbceebaefd61efded4c5f774187bd9'
+        with:
+          name: unique-guest-m1
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            unique-guest-arm64.zip
+            unique-guest-arm64.zip.sha256

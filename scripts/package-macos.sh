@@ -7,7 +7,10 @@ root="$contents/Resources/app"
 mkdir -p "$contents/MacOS" "$root/webview2"
 install -m755 target/release/unique-launcher "$contents/MacOS/unique-launcher"
 install -m755 "$(node -p process.execPath)" "$contents/MacOS/node"
-cp -R main.js package.json unique.png renderer lib node_modules "$root/"
+cp -R main.js package.json unique.png renderer lib "$root/"
+rsync -a --exclude=.bin --exclude=.package-lock.json --exclude='.env*' --exclude='.npmrc' \
+  --exclude=tests/ --exclude=test/ --exclude=__tests__/ --exclude=examples/ --exclude=fixtures/ \
+  --exclude='*.map' --exclude='*.pem' --exclude='*.key' node_modules/ "$root/node_modules/"
 cp webview2/{electron-shim,node-backend}.js "$root/webview2/"
 cat > "$contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
