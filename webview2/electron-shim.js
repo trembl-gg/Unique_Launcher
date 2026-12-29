@@ -247,7 +247,10 @@ function createElectronShim({ handlers, emitEvent, root }) {
     clipboard: {
       writeText: (text) => {
         if (process.platform === 'linux') {
-          const result = childProcess.spawnSync('/usr/bin/xclip', ['-selection','clipboard','-in'], {
+          const wayland = process.env.WAYLAND_DISPLAY && process.env.GDK_BACKEND !== 'x11';
+          const program = wayland ? '/usr/bin/wl-copy' : '/usr/bin/xclip';
+          const args = wayland ? ['--type','text/plain;charset=utf-8'] : ['-selection','clipboard','-in'];
+          const result = childProcess.spawnSync(program, args, {
             input:String(text || ''), timeout:3000, stdio:['pipe','ignore','ignore']
           });
           if (result.status !== 0) throw Error('Clipboard unavailable');

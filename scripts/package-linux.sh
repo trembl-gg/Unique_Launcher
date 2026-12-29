@@ -37,7 +37,7 @@ Release: 0.1.preview%{?dist}
 Summary: UNIQUE Launcher Linux desktop preview
 License: LicenseRef-Proprietary
 ExclusiveArch: x86_64
-Requires: gtk3, webkit2gtk4.1, libsecret, /usr/bin/secret-tool, gnome-keyring, xdg-utils, xclip, ca-certificates, nodejs >= 22
+Requires: gtk3, webkit2gtk4.1, libsecret, /usr/bin/secret-tool, gnome-keyring, xdg-utils, xclip, wl-clipboard, ca-certificates, nodejs >= 22
 Recommends: java-21-openjdk
 %description
 UNIQUE Launcher preview for Fedora with WebKitGTK and a Rust N-API module.
@@ -60,7 +60,7 @@ Package: unique-launcher
 Version: $version
 Architecture: amd64
 Maintainer: UNIQUE Launcher contributors <noreply@github.com>
-Depends: libc6 (>= 2.39), libstdc++6, libgtk-3-0t64, libwebkit2gtk-4.1-0, libxdo3, libssl3t64, ca-certificates, xdg-utils, libsecret-tools, xclip, gnome-keyring | keepassxc
+Depends: libc6 (>= 2.39), libstdc++6, libgtk-3-0t64, libwebkit2gtk-4.1-0, libxdo3, libssl3t64, ca-certificates, xdg-utils, libsecret-tools, xclip, wl-clipboard, gnome-keyring | keepassxc
 Recommends: xdg-desktop-portal-gtk, openjdk-21-jre
 Description: UNIQUE Launcher Linux desktop preview (WebKitGTK)
 EOF
