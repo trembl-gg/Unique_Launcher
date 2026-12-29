@@ -18,12 +18,12 @@ dnf -y --setopt=install_weak_deps=False install ./unique-launcher-*.rpm
 rpm -V unique-launcher
 /usr/lib/unique-launcher/node/node -e 'require("/usr/lib/unique-launcher/lib/launcher-core.node")'
 if rpm -q cargo gcc gtk3-devel webkit2gtk4.1-devel | grep -E '^(cargo|gcc|gtk3-devel|webkit2gtk4.1-devel)-'; then exit 1; fi
-dnf -y --setopt=install_weak_deps=False install xorg-x11-server-Xvfb dbus-daemon weston shadow-utils util-linux google-noto-sans-fonts mesa-dri-drivers
+dnf -y --setopt=install_weak_deps=False install xorg-x11-server-Xvfb dbus-daemon weston xdotool shadow-utils util-linux google-noto-sans-fonts mesa-dri-drivers
 useradd -m tester
 runuser -u tester -- bash -euc '
-  UNIQUE_WAYLAND_TEST=1 bash scripts/smoke-linux.sh /usr/bin/unique-launcher /usr/lib/unique-launcher
   export DISPLAY=:91
   Xvfb "$DISPLAY" -screen 0 1440x900x24 -nolisten tcp &
   sleep 1
+  UNIQUE_WAYLAND_TEST=1 bash scripts/smoke-linux.sh /usr/bin/unique-launcher /usr/lib/unique-launcher
   UNIQUE_TEST_DISPLAY=1 bash scripts/smoke-linux.sh /usr/bin/unique-launcher /usr/lib/unique-launcher
 '

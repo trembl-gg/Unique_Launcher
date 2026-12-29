@@ -101,6 +101,9 @@ fn run() -> Result<(), String> {
     if smoke && std::env::var_os("UNIQUE_SMOKE_GUEST").is_some() {
         builder = builder.with_initialization_script("window.__UNIQUE_GUEST_TEST__=true;");
     }
+    if smoke && std::env::var_os("UNIQUE_KEYBOARD_TEST").is_some() {
+        builder = builder.with_initialization_script("window.__KEYBOARD_TEST__=true;");
+    }
     if smoke {
         builder = builder.with_initialization_script(
             r#"
@@ -111,8 +114,14 @@ fn run() -> Result<(), String> {
           if(typeof settings.language!=='string' || !button) return;
           if(window.__UNIQUE_GUEST_TEST__) {
             if((await window.api.getCurrentSession())?.success) return;
-            document.getElementById('guest-nick').value='LinuxWebKit';
-            button.click();
+            const nick=document.getElementById('guest-nick');
+            if(window.__KEYBOARD_TEST__){
+              nick.focus();
+              post('linux-keyboard-ready');
+            } else {
+              nick.value='LinuxWebKit';
+              button.click();
+            }
             for(let n=0;n<400;n++){
               await new Promise(resolve=>setTimeout(resolve,100));
               if(document.querySelector('#account-switch option[data-nickname="LinuxWebKit"]')
@@ -179,6 +188,10 @@ fn run() -> Result<(), String> {
             Event::UserEvent(HostEvent::Invoke(body))=>{
                 let Ok(protocol::Invoke{id,channel,payload})=serde_json::from_str(&body) else{return};
                 let result=match channel.as_str(){
+                    "linux-keyboard-ready" if smoke=>{
+                        println!("Ready for Wayland keyboard");
+                        return;
+                    }
                     "linux-smoke-failed" if smoke=>{
                         eprintln!("Guest form failed to enter dashboard");
                         backend.take();
