@@ -1195,6 +1195,27 @@ async function managePack(button) {
   try {
     const data=await window.api.packVersions({...payload,manual:true});
     if (activeUser!==user) return;
+    if (!data.success && data.error==='unknown') {
+      // A legacy project ID identifies a catalog, never the installed archive.
+      const projectId=instance.modrinthProjectId;
+      const warning=messageForUI('packReadOnly');
+      const current=()=>activeUser===user && !launchActive && buildInstances.some(i=>i.id===id && i.modrinthProjectId===projectId);
+      if (!/^[a-zA-Z0-9]{1,64}$/.test(projectId)) return notice(warning);
+      try {
+        const {project}=await window.api.getModrinthProject({projectId});
+        if (!current()) return;
+        if (project?.id!==projectId || project.type!=='modpack') return notice(warning);
+        const {minecraftVersion,loader}=instance;
+        const result=await window.api.getModrinthProjectVersions({projectId,type:'modpack',minecraftVersion,loader});
+        if (!current()) return;
+        const rows=result.versions?.filter(v=>v.projectId===projectId && v.gameVersions.includes(minecraftVersion)
+          && v.loaders.includes(loader) && v.files.some(f=>f.filename.endsWith('.mrpack')))
+          .slice(0,8).map(v=>infoRow([String(v.versionNumber||v.id).slice(0,120),v.versionType].join(' · ')));
+        if (!result.success || !rows?.length) return notice(warning);
+        return showActionDialog({title,message:warning+'\n\n'+messageForUI('packCatalogOnly')+' · '+minecraftVersion+' · '+loader,
+          rows,notice:true,confirmText:'OK'});
+      } catch { if (current()) return notice(warning); return; }
+    }
     if (!data.success) return notice(failure(data.error));
     packOffers.set(id,data);
     button.textContent=packLabel(id);

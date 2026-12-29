@@ -77,6 +77,22 @@ async function run() {
     repo.upsertBuildInstance('owner', { id: 'inst_b', name: 'B' }, false);
     assert.equal(repo.findBuildInstance('owner', 'inst_a').jvmArguments, '-Dtest=value');
     assert.equal(repo.findBuildInstance('owner', 'inst_b').jvmArguments, '');
+    const legacy = {id:'inst_old', source:'modrinth', minecraftVersion:'1.20.1', loader:'fabric'};
+    const key = 'pack-' + crypto.createHash('sha256').update(JSON.stringify(['Alice',legacy.id])).digest('hex');
+    for (const owner of ['Alice','Bob']) repo.saveBuildInstances(owner,[legacy]);
+    const receipt = {game:'1.20.1',loader:'fabric',version:'PackA',project:'TestPack',files:{'mods/test.jar':'a'.repeat(64)}};
+    store.set(key,receipt);
+    const read = owner => repo.findBuildInstance(owner,legacy.id).modrinthProjectId;
+    assert.equal(read('Alice'),'TestPack');
+    assert.equal(read('Bob'),'');
+    assert.equal(store.get('instances').Alice[0].modrinthProjectId,'');
+    for (const change of [{game:'1.21'},{loader:'forge'},{version:''},{files:{}},{files:{bad:'invalid'}}]) {
+      store.set(key,{...receipt,...change});
+      assert.equal(read('Alice'),'');
+    }
+    store.set(key,receipt);
+    repo.saveBuildInstances('Alice',[{...legacy,modrinthProjectId:'Other'}]);
+    assert.equal(read('Alice'),'Other');
     console.log('PASS: per-instance paths, concurrent contexts, content disable/delete, mod delete/undo, launch arguments and persistence');
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 }

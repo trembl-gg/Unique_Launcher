@@ -252,6 +252,20 @@ const assert = require('node:assert/strict');
         assert.equal(fs.readFileSync(path.join(folder,'saves/world.txt'),'utf8'),'keep');
         await page.click('#action-dialog-confirm');
       }
+      // Pre-manifest instance: a project reference must not enable pack-apply.
+      await page.evaluate(() => {
+        const pack=buildInstances.find(i=>i.modrinthProjectId==='TestPack');
+        buildInstances.unshift({...pack,id:'legacyFixture',name:'Legacy'});
+        renderInstanceList();
+      });
+      await page.click('.pack-versions[data-instance-id="legacyFixture"]');
+      await page.waitForSelector('#action-dialog[open]');
+      assert(await page.evaluate(()=>document.querySelector('#action-dialog-message').textContent.includes(messageForUI('packReadOnly'))));
+      assert.match(await page.innerText('#build-check-results'),/PackB/);
+      assert.equal(await page.locator('#action-dialog input').count(),0);
+      await page.click('#action-dialog-confirm');
+      await page.evaluate(()=>loadBuildInstances());
+      assert.equal(installed(),'fixture PackA');
       const externalRoot=path.join(profile,'source');
       fs.mkdirSync(path.join(externalRoot,'mods'),{recursive:true});
       fs.writeFileSync(path.join(externalRoot,'profile.json'),JSON.stringify({name:'Compare me',game_version:'1.20.1',loader:'fabric',loader_version:'0.16.0'}));
