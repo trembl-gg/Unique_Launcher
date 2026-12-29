@@ -16,6 +16,24 @@ use std::{
 };
 use tao::event_loop::EventLoopProxy;
 
+#[cfg(target_os = "macos")]
+pub fn project_root() -> Result<PathBuf, String> {
+    let exe = env::current_exe().map_err(|e| e.to_string())?;
+    let contents = exe.parent().and_then(Path::parent).ok_or("Invalid application bundle")?;
+    let root = contents.join("Resources/app");
+    for name in ["main.js","renderer/index.html","webview2/node-backend.js","lib/launcher-core.node"] {
+        if !root.join(name).is_file() { return Err(format!("Missing bundle resource {name}")); }
+    }
+    Ok(root)
+}
+
+#[cfg(target_os = "macos")]
+fn node(root: &Path) -> Result<PathBuf, String> {
+    let path = root.parent().and_then(Path::parent).ok_or("Missing Contents")?.join("MacOS/node");
+    path.is_file().then_some(path).ok_or_else(|| "Missing bundled Node".into())
+}
+
+#[cfg(not(target_os = "macos"))]
 pub fn project_root() -> Result<PathBuf, String> {
     #[cfg(target_os = "linux")]
     {
@@ -83,7 +101,7 @@ pub struct Backend {
 impl Backend {
     pub fn start(root: &Path, proxy: EventLoopProxy<HostEvent>) -> Result<Self, String> {
         // Diagnostics must not prevent startup on a read-only installation.
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux",target_os = "macos"))]
         let log: Option<fs::File> = None;
         #[cfg(windows)]
         let log = [root.join("logs"), crate::native::data_dir().join("logs")]
@@ -93,6 +111,12 @@ impl Backend {
                 fs::File::create(dir.join("rust-backend.log")).ok()
             });
         let mut command = Command::new(node(root)?);
+        #[cfg(target_os = "macos")]
+        {
+            let home = env::var_os("HOME").map(PathBuf::from).filter(|p|p.is_absolute()).ok_or("Missing home")?;
+            command.env("APPDATA",home.join("Library/Application Support/UNIQUE Guest Preview"))
+                .env_remove("NODE_OPTIONS").env_remove("NODE_PATH").env_remove("NODE_EXTRA_CA_CERTS");
+        }
         #[cfg(target_os = "linux")]
         {
             let data = env::var_os("XDG_DATA_HOME").map(PathBuf::from)

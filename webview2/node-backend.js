@@ -13,7 +13,8 @@ function emitEvent(channel, data) {
   else events.emit(channel, data);
 }
 
-if (process.platform === 'linux' && stdioTransport) {
+if (process.platform === 'darwin' && !stdioTransport) throw Error('macOS preview requires private stdio');
+if (['darwin','linux'].includes(process.platform) && stdioTransport) {
   process.umask(0o077);
   // Compatibility with the current backend until the shared platform paths land.
   // Keep a fresh installation out of the read-only package directory.

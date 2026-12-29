@@ -1,44 +1,123 @@
-// Standalone platform probe. No account IPC, downloads or persistent profiles.
+//! macOS guest preview. No OAuth, external URLs, shell, file or game launch IPC.
 mod assets;
-use tao::{event::Event,event_loop::{EventLoopBuilder,ControlFlow},window::WindowBuilder};
+mod backend;
+mod protocol;
+use serde_json::{json,Value};
+use tao::{event::{Event,WindowEvent},event_loop::{EventLoopBuilder,ControlFlow},window::WindowBuilder};
 use wry::{WebViewBuilder,NewWindowResponse};
+
+#[derive(Debug)]
+enum HostEvent { Invoke(String), Message(Value), BackendStopped }
+
+fn allowed(channel:&str)->bool {
+    matches!(channel,"auth-guest"|"auth-current-session"|"auth-accounts-list"|"auth-account-switch"|
+        "auth-logout"|"get-settings"|"save-settings"|"build-instances-list"|"build-instance-create"|
+        "build-instance-select"|"profile-get"|"get-version")
+}
+
 pub fn launch() {
-    if std::env::args().nth(1).as_deref()!=Some("--smoke-test") {
-        eprintln!("macOS preview supports --smoke-test only");
-        std::process::exit(2);
-    }
-    let events=EventLoopBuilder::<String>::with_user_event().build();
+    let smoke=std::env::args().nth(1).as_deref()==Some("--smoke-test");
+    let root=backend::project_root().expect("Open the bundled .app");
+    let events=EventLoopBuilder::<HostEvent>::with_user_event().build();
     let proxy=events.create_proxy();
-    let window=WindowBuilder::new().with_title("UNIQUE macOS · renderer probe").build(&events).unwrap();
-    let view=WebViewBuilder::new()
+    let window=WindowBuilder::new().with_title("UNIQUE · macOS Guest Preview").with_inner_size(tao::dpi::LogicalSize::new(1250.,780.)).build(&events).unwrap();
+    let mut child=Some(backend::Backend::start(&root,events.create_proxy()).expect("Bundled backend"));
+    let mut builder=WebViewBuilder::new()
       .with_incognito(true)
-      .with_custom_protocol("unique".into(),|_,req|{
+      .with_custom_protocol("unique".into(),move |_,req|{
           if req.uri().authority().map(|a|a.as_str())!=Some("localhost") {
               return wry::http::Response::builder().status(403).body(std::borrow::Cow::Owned(Vec::new())).unwrap();
           }
-          let mut response=assets::respond(std::path::Path::new(env!("CARGO_MANIFEST_DIR")),req);
-          response.headers_mut().insert("Content-Security-Policy","default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'".parse().unwrap());
+          let mut response=assets::respond(&root,req);
+          response.headers_mut().insert("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'".parse().unwrap());
           response
       })
       .with_new_window_req_handler(|_,_|NewWindowResponse::Deny)
       .with_navigation_handler(|url|assets::is_renderer_url(&url))
-      .with_initialization_script("addEventListener('DOMContentLoaded',()=>{if(document.querySelector('#guest-button') && document.querySelector('#guest-nick')) window.ipc.postMessage('ready')})")
+      .with_initialization_script(r#"window.__UNIQUE_RUST__=true;
+      addEventListener('DOMContentLoaded',()=>{
+        const style=document.createElement('style');
+        style.textContent='#microsoft-login-button,.auth-security{display:none!important}';
+        document.head.append(style);
+        const notice=document.createElement('div');
+        notice.textContent='macOS Preview · Guest profiles only · Game launch and online services unavailable';
+        notice.style.cssText='position:fixed;bottom:0;left:0;z-index:9999;background:#171821;color:white;padding:4px 10px;font:12px system-ui;pointer-events:none';
+        document.body.append(notice);
+      });"#)
       .with_ipc_handler(move |req|{
-          if assets::is_renderer_url(&req.uri().to_string()) {
-              let _=proxy.send_event(req.body().clone());
+          if assets::is_renderer_url(&req.uri().to_string()) && req.body().len()<1024*1024 {
+              let _=proxy.send_event(HostEvent::Invoke(req.body().clone()));
           }
-      })
-      .with_url(assets::RENDERER_URL).build(&window).unwrap();
-    let mut sent=false;
-    events.run(move |event,_,control|{
-        let _keep=&window;
-        *control=ControlFlow::Wait;
-        if let Event::UserEvent(msg)=event {
-            match msg.as_str() {
-                "ready" if !sent=>{sent=true;view.evaluate_script("window.ipc.postMessage('ack')").unwrap();}
-                "ack" if sent=>{println!("PASS macOS WKWebView guest DOM and IPC");*control=ControlFlow::Exit;}
-                _=>()
+      });
+    if smoke {
+        builder=builder.with_initialization_script(r#"addEventListener('DOMContentLoaded',async()=>{
+          const post=channel=>window.ipc.postMessage(JSON.stringify({channel,id:0}));
+          const nickname='MacGuest';
+          const session=await window.api.getCurrentSession();
+          if(!session.success) {
+            document.querySelector('#guest-nick').value=nickname;
+            document.querySelector('#guest-button').click();
+          }
+          for(let n=0;n<300;n++) {
+            await new Promise(r=>setTimeout(r,100));
+            if(document.querySelector('#account-switch option[data-nickname="MacGuest"]') &&
+              !document.querySelector('#launcher-screen').classList.contains('hidden') &&
+              !document.querySelector('#guest-button').disabled) {
+              if(!session.success) {
+                const created=await window.api.createBuildInstance({nickname,name:'Mac Fixture',minecraftVersion:'1.20.1',loader:'fabric'});
+                if(!created.success)break;
+              }
+              const list=await window.api.listBuildInstances({nickname});
+              if(list.instances?.some(i=>i.id===list.activeInstanceId && i.name==='Mac Fixture')){
+                post(session.success?'restored':'created');return;
+              }
             }
+          }
+          post('failed');
+        });"#);
+    }
+    let view=builder.with_url(assets::RENDERER_URL).build(&window).unwrap();
+    let mut pending=std::collections::HashSet::new();
+    events.run(move |event,_,control|{
+        *control=ControlFlow::Wait;
+        let dispatch=|m:Value|{let _=view.evaluate_script(&format!("window.__uniqueDispatch?.({m})"));};
+        match event {
+            Event::WindowEvent{event:WindowEvent::CloseRequested,..}=>*control=ControlFlow::Exit,
+            Event::UserEvent(HostEvent::BackendStopped)=>{child.take();dispatch(protocol::event("backend-stopped",Value::Null));}
+            Event::UserEvent(HostEvent::Message(m))=>{
+                if m["type"]=="invoke-result" && !m["id"].as_u64().is_some_and(|id|pending.remove(&id)){return;}
+                dispatch(m);
+            }
+            Event::UserEvent(HostEvent::Invoke(body))=>{
+                let Ok(protocol::Invoke{id,channel,payload})=serde_json::from_str(&body) else{return};
+                let result=match channel.as_str(){
+                    "created"|"restored"|"failed" if smoke=>{println!("macOS guest: {channel}");*control=ControlFlow::Exit;return;}
+                    "window-control"=>{match payload.as_str(){
+                        Some("close")=>*control=ControlFlow::Exit,
+                        Some("minimize")=>window.set_minimized(true),
+                        Some("maximize")=>window.set_maximized(!window.is_maximized()),
+                        _=>()
+                    };Ok(json!(true))}
+                    "window-is-maximized"=>Ok(json!(window.is_maximized())),
+                    "window-drag"=>window.drag_window().map(|_|json!(true)).map_err(|e|e.to_string()),
+                    "get-hardware-info"=>Ok(json!({"os":"macOS","arch":std::env::consts::ARCH})),
+                    "updates-check"=>Ok(json!({"state":"disabled"})),
+                    "audio-peak"=>Ok(json!(0)),
+                    _ if !allowed(&channel)=>Ok(json!({"success":false,"error":"Unavailable in macOS guest preview"})),
+                    _ if pending.len()>=128 || pending.contains(&id)=>Err("IPC busy".into()),
+                    _=>match child.as_mut().ok_or_else(||"Backend stopped".to_string()).and_then(|b|b.invoke(&json!({"id":id,"channel":channel,"payload":payload}))){
+                        Ok(())=>{pending.insert(id);return;}
+                        Err(e)=>Err(e),
+                    }
+                };
+                dispatch(protocol::reply(id,result));
+            }
+            Event::LoopDestroyed=>{child.take();}
+            _=>()
         }
     });
+}
+#[test]
+fn deny_non_guest_commands(){
+    for key in ["auth-microsoft","spotify-connect","launch-game","open-directory","choose-file"]{assert!(!allowed(key));}
 }
