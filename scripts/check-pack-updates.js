@@ -123,7 +123,7 @@ const {PackCatalog,swap,manifest,target,recover} = require('../lib/pack-updates'
     ].join('\n');
     for (let stop=1;stop<=5;stop++) {
       const root=tree('interrupted'+stop,'before');
-      const stage=tree('replacement'+stop,'after');
+      const stage=tree(stop===4 ? '.backup-'+require('node:crypto').randomUUID() : 'replacement'+stop,'after');
       fs.writeFileSync(path.join(root,'mods','removed.jar'),'removed');
       fs.writeFileSync(path.join(stage,'mods','added.jar'),'added');
       fs.mkdirSync(path.join(root,'saves'));
@@ -136,6 +136,30 @@ const {PackCatalog,swap,manifest,target,recover} = require('../lib/pack-updates'
       const committedToken=fs.existsSync(marker)?hash(marker):undefined;
       const context={root,hash,committedToken,expectedDigest:hash(marker+'.digest')};
       assert.throws(()=>recover({...context,expectedDigest:'0'.repeat(64)}),/recovery/);
+      const lstat = fs.lstatSync;
+      try {
+        fs.lstatSync=(file,...rest)=>{
+          if (file===path.join(root,'.unique-pack-swap.json')) throw Object.assign(Error('access denied'),{code:'EACCES'});
+          return lstat(file,...rest);
+        };
+        assert.throws(()=>recover(context),/^Error: recovery$/);
+      } finally {fs.lstatSync=lstat;}
+      if (stop===4) {
+        // Interrupted rollback: repeatedly stop after one recovery move.
+        // A restart must accept the already-restored prefix each time.
+        const resume=[
+          "const fs=require('node:fs');",
+          "const [mod,root,expectedDigest]=process.argv.slice(1);",
+          "const rename=fs.renameSync;",
+          "fs.renameSync=(...args)=>{rename(...args);process.exit(92);};",
+          "require(mod).recover({root,expectedDigest,hash:p=>fs.readFileSync(p,'utf8')});"
+        ].join('\n');
+        for(let move=0;move<4;move++) {
+          const stopped=spawnSync(process.execPath,['-e',resume,require.resolve('../lib/pack-updates'),root,context.expectedDigest],{encoding:'utf8'});
+          assert.equal(stopped.status,92,stopped.stderr);
+          assert.equal(hash(world),'world');
+        }
+      }
       assert.equal(recover(context),true);
       assert.equal(recover(context),false);
       assert.equal(hash(world),'world');
