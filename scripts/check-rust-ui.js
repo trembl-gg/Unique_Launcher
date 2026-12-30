@@ -147,6 +147,17 @@ async function checkWallpaperEngine(page, sceneId, pid) {
     assert(await page.locator('.app-rail').isVisible());
     assert(await page.locator('.window-titlebar').isVisible());
     assert.equal(await page.evaluate(() => systemInfo.appVersion), require('../package.json').version);
+    if (process.env.UNIQUE_SNOW_BENCH) {
+      await require('./measure-winter')(page);
+      passed = true;
+      return;
+    }
+    if (process.env.UNIQUE_SHARED_DIALOG_QA) {
+      await require('./check-shared-dialog')(page);
+      assert.deepEqual(errors, []);
+      passed = true;
+      return;
+    }
     const capture = async name => {
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.screenshot({ path: `.tools/qa-rust-original-${name}.png` });
@@ -267,7 +278,11 @@ async function checkWallpaperEngine(page, sceneId, pid) {
     await page.click('.instance-select');
     await page.waitForFunction(() => document.getElementById('launch-button').textContent === 'Играть');
     await page.locator('[data-section="settings"]:visible').first().click();
-    for (const tab of ['game', 'custom', 'debug', 'experiments', 'info']) await page.click(`[data-settings-tab="${tab}"]`);
+    for (const [tab,control] of Object.entries({game:null, horizon:'rust-minecraft', custom:'spotify-theme',
+      debug:null, experiments:'music-visualizer', info:'streamer-mode'})) {
+      await page.click(`[data-settings-tab="${tab}"]`);
+      if (control) assert(await page.locator('#'+control).isVisible(),tab+' '+control);
+    }
     assert.equal(await page.locator('[data-settings-tab="technical"], #repair-game').count(), 0);
     await page.click('[data-settings-tab="custom"]');
     assert(await page.isHidden('#wallpaper-engine-frame'));

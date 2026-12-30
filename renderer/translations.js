@@ -134,7 +134,7 @@ for (const [ru, en, es] of [
   ['Сборок пока нет. Нажмите «Создать сборку» (+) в боковом меню.', 'No instances yet. Select Create instance (+) in the sidebar.', 'Aún no hay instancias. Selecciona Crear instancia (+) en la barra lateral.']
 ]) window.extraTranslations[ru] = { ru, en, es };
 for (const [ru, en, es] of [
-  ['Клиент Horizon и основные ресурсы Minecraft 26.3 включены в установщик. Звуки и музыка (~377 МБ) скачиваются при первом запуске Rust; затем доступны без повторной загрузки.', 'The installer includes Horizon and core Minecraft 26.3 resources. Sounds and music (~377 MB) download on the first Rust launch and are reused afterwards.', 'El instalador incluye Horizon y los recursos principales de Minecraft 26.3. Los sonidos y la música (~377 MB) se descargan al iniciar Rust por primera vez y se reutilizan después.'],
+  ["Для Horizon выберите локальный клиент и подготовленные ресурсы соответствующей версии Minecraft. Они не входят в установщик лаунчера.","For Horizon, choose a local client and prepared resources for the matching Minecraft version. Neither is included in the launcher installer.","Para Horizon, elige un cliente local y recursos preparados para la versión correspondiente de Minecraft. El instalador no incluye ninguno de los dos."],
   ['Настройки сохраняются на устройстве. Запуск Minecraft на Rust включён по умолчанию.', 'Settings are saved on this device. Minecraft on Rust is enabled by default.', 'Los ajustes se guardan en este dispositivo. Minecraft en Rust está activado de forma predeterminada.'],
   ['Отменить', 'Cancel', 'Cancelar'],
   ['Привязка Spotify отменена.', 'Spotify connection cancelled.', 'Conexión con Spotify cancelada.'],

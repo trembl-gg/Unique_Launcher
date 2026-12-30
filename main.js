@@ -10,6 +10,7 @@ const { sendAuthCallback, sendMicrosoftStart } = require('./lib/auth-callback');
 const { checkBuild } = require('./lib/build-check');
 const { ensureHorizonResources } = require('./lib/horizon-resources');
 const { syncHorizonInstance } = require('./lib/horizon-instance');
+const { reportCrash, crashHistory } = require('./lib/crash-review');
 const { GameLogs } = require('./lib/game-logs');
 const { LauncherUpdates, RELEASES_URL } = require('./lib/launcher-updates');
 const releaseNotes = require('./lib/release-notes.json');
@@ -1388,58 +1389,14 @@ async function downloadVerifiedFile(file, targetPath) {
   };
 }
 
-function normalizeMrpackPath(filePath) {
-  return String(filePath || '')
-    .replace(/\\/g, '/')
-    .replace(/^\/+/, '')
-    .replace(/^\.\/+/, '');
-}
-
-function getMrpackTargetPath(root, minecraftVersion, relativePath) {
-  const normalized = normalizeMrpackPath(relativePath);
-  const fileName = sanitizeDownloadFileName(path.basename(normalized), 'modrinth-file.bin');
-  if (/^mods\/.+\.jar$/i.test(normalized)) {
-    return path.join(getUserModsPath(minecraftVersion), fileName);
-  }
-  return safeJoinPath(root, normalized);
-}
-
-function extractMrpackOverrides(zip, root, minecraftVersion) {
-  const prefixes = ['overrides/', 'client-overrides/'];
-  const extracted = [];
-
-  for (const entry of zip.getEntries()) {
-    if (entry.isDirectory) continue;
-    const entryName = normalizeMrpackPath(entry.entryName);
-    const prefix = prefixes.find((item) => entryName.startsWith(item));
-    if (!prefix) continue;
-
-    const relativePath = entryName.slice(prefix.length);
-    const target = getMrpackTargetPath(root, minecraftVersion, relativePath);
-    if (!target) continue;
-
-    ensureDir(path.dirname(target));
-    backupExistingFile(target, 'modrinth-override');
-    fs.writeFileSync(target, entry.getData());
-    extracted.push(path.basename(target));
-  }
-
-  return extracted;
-}
-
 async function installMrpackArchive(packPath, payload = {}, metadata = {}) {
   const selectedMinecraftVersion = String(payload.minecraftVersion || '1.20.1').trim();
   const selectedLoader = getModrinthLoaderFilter(payload.loader || payload.modLoader || 'fabric');
   const root = getGameRoot();
-  ensureDir(root);
-
-  const zip = new AdmZip(packPath);
-  const indexEntry = zip.getEntry('modrinth.index.json');
-  if (!indexEntry) {
-    throw new Error('modrinth.index.json not found in .mrpack.');
-  }
-
-  const index = JSON.parse(indexEntry.getData().toString('utf8'));
+  const context = instanceContext.getStore();
+  if (!context?.newInstance) throw Error('unsafe');
+  const {index,installed,overrides,skipped} = await require('./lib/mrpack').install(
+    packPath,root,Boolean(context.packUpdate),downloadVerifiedFile,verifyExpectedHashes);
   const dependencies = index.dependencies && typeof index.dependencies === 'object' ? index.dependencies : {};
   const minecraftVersion = String(dependencies.minecraft || selectedMinecraftVersion || '1.20.1');
   const fabricLoaderVersion = String(dependencies['fabric-loader'] || '');
@@ -1464,38 +1421,6 @@ async function installMrpackArchive(packPath, payload = {}, metadata = {}) {
         : loader === 'forge'
           ? forgeVersion
           : '';
-  const files = Array.isArray(index.files) ? index.files : [];
-  const installed = [];
-  const skipped = [];
-
-  for (const entry of files) {
-    if (entry?.env?.client === 'unsupported') {
-      skipped.push(normalizeMrpackPath(entry.path));
-      continue;
-    }
-    const downloads = Array.isArray(entry.downloads) ? entry.downloads.filter(Boolean) : [];
-    if (!downloads.length) {
-      skipped.push(normalizeMrpackPath(entry.path));
-      continue;
-    }
-
-    const target = getMrpackTargetPath(root, minecraftVersion, entry.path);
-    if (!target) {
-      skipped.push(normalizeMrpackPath(entry.path));
-      continue;
-    }
-
-    const downloaded = await downloadVerifiedFile({
-      url: downloads[0],
-      filename: path.basename(target),
-      size: entry.fileSize,
-      hashes: entry.hashes || {}
-    }, target);
-    installed.push(downloaded);
-  }
-
-  const overrides = extractMrpackOverrides(zip, root, minecraftVersion);
-
   return {
     minecraftVersion,
     loader,
@@ -1646,91 +1571,32 @@ async function installModrinthModpackProject(payload = {}) {
     throw new Error('Selected Modrinth version has no .mrpack file.');
   }
 
-  const tempDir = path.join(app.getPath('temp'), 'unique-launcher-modrinth', `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`);
-  const tempPackPath = path.join(tempDir, sanitizeDownloadFileName(file.filename, 'modrinth-pack.mrpack'));
   const root = getGameRoot();
-  ensureDir(tempDir);
-  ensureDir(root);
+  const tempDir = fs.mkdtempSync(path.join(app.getPath('temp'), 'unique-mrpack-'));
+  const tempPackPath = path.join(tempDir, 'download.mrpack');
 
   try {
+    const context = instanceContext.getStore();
+    if (context?.packUpdate) {
+      if (!packs.compatible(context.packUpdate, version) || version.id !== payload.versionId ||
+          !new URL(file.url).pathname.startsWith('/data/'+version.project_id+'/versions/'+version.id+'/')) throw Error('incompatible');
+    }
+    packs.validateFile(file.url,file.hashes,file.size);
     await downloadVerifiedFile(file, tempPackPath);
-    const zip = new AdmZip(tempPackPath);
-    const indexEntry = zip.getEntry('modrinth.index.json');
-    if (!indexEntry) {
-      throw new Error('modrinth.index.json not found in .mrpack.');
+    if (!verifyExpectedHashes(tempPackPath,file.hashes)) throw Error('unverified');
+    const result = await installMrpackArchive(tempPackPath,payload,{
+      name:version.name||projectId, versionNumber:version.version_number
+    });
+    const source = packs.identity(version);
+    if (source && !result.skipped.length && context?.newInstance) {
+      try {
+        result.pack = { ...source, game:result.minecraftVersion, loader:result.loader, files:packs.manifest(root,sha256File) };
+        if (!context.packUpdate) store.set(packKey(context.owner,context.instanceId),result.pack);
+      } catch (error) {
+        if (context.packUpdate || error.message !== 'unsafe') throw error;
+      }
     }
-
-    const index = JSON.parse(indexEntry.getData().toString('utf8'));
-    const dependencies = index.dependencies && typeof index.dependencies === 'object' ? index.dependencies : {};
-    const minecraftVersion = String(dependencies.minecraft || selectedMinecraftVersion || '1.20.1');
-    const fabricLoaderVersion = String(dependencies['fabric-loader'] || '');
-    const quiltLoaderVersion = String(dependencies['quilt-loader'] || '');
-    const forgeVersion = String(dependencies.forge || '');
-    const neoforgeVersion = String(dependencies.neoforge || dependencies['neo-forge'] || '');
-    const loader = dependencies['fabric-loader']
-      ? 'fabric'
-      : dependencies['quilt-loader']
-        ? 'quilt'
-        : (dependencies.neoforge || dependencies['neo-forge'])
-          ? 'neoforge'
-          : dependencies.forge
-            ? 'forge'
-            : selectedLoader || 'vanilla';
-    const loaderVersion = loader === 'fabric'
-      ? fabricLoaderVersion
-      : loader === 'quilt'
-        ? quiltLoaderVersion
-        : loader === 'neoforge'
-          ? neoforgeVersion
-          : loader === 'forge'
-            ? forgeVersion
-            : '';
-    const files = Array.isArray(index.files) ? index.files : [];
-    const installed = [];
-    const skipped = [];
-
-    for (const entry of files) {
-      if (entry?.env?.client === 'unsupported') {
-        skipped.push(normalizeMrpackPath(entry.path));
-        continue;
-      }
-      const downloads = Array.isArray(entry.downloads) ? entry.downloads.filter(Boolean) : [];
-      if (!downloads.length) {
-        skipped.push(normalizeMrpackPath(entry.path));
-        continue;
-      }
-
-      const target = getMrpackTargetPath(root, minecraftVersion, entry.path);
-      if (!target) {
-        skipped.push(normalizeMrpackPath(entry.path));
-        continue;
-      }
-
-      const downloaded = await downloadVerifiedFile({
-        url: downloads[0],
-        filename: path.basename(target),
-        size: entry.fileSize,
-        hashes: entry.hashes || {}
-      }, target);
-      installed.push(downloaded);
-    }
-
-    const overrides = extractMrpackOverrides(zip, root, minecraftVersion);
-
-    return {
-      minecraftVersion,
-      loader,
-      fabricLoaderVersion,
-      quiltLoaderVersion,
-      forgeVersion,
-      neoforgeVersion,
-      loaderVersion: loaderVersion || 'latest',
-      installed,
-      overrides,
-      skipped,
-      packName: String(index.name || version.name || projectId),
-      versionNumber: String(index.versionId || version.version_number || '')
-    };
+    return result;
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
@@ -1773,87 +1639,32 @@ async function importModrinthProject(payload = {}) {
   return { type, project, ...result };
 }
 
-function copyDirectoryContents(sourceDir, targetDir, filter = () => true) {
-  if (!fs.existsSync(sourceDir)) return [];
-  ensureDir(targetDir);
-  const copied = [];
-  for (const entry of fs.readdirSync(sourceDir, { withFileTypes: true })) {
-    const source = path.join(sourceDir, entry.name);
-    const target = path.join(targetDir, entry.name);
-    if (!filter(source, entry)) continue;
-    if (entry.isDirectory()) {
-      fs.cpSync(source, target, { recursive: true, force: true });
-      copied.push(entry.name);
-    } else if (entry.isFile()) {
-      fs.copyFileSync(source, target);
-      copied.push(entry.name);
-    }
-  }
-  return copied;
+const profileTools = require('./lib/profile-tools');
+function localOwner(payload) {
+  const session=activeSessions.get(payload.sessionToken);
+  if (!session || session.nickname!==payload.nickname) throw Error('Invalid session');
+  return session.nickname;
 }
-
-function detectInstanceVersion(sourcePath) {
-  const versionsDir = path.join(sourcePath, 'versions');
-  if (!fs.existsSync(versionsDir)) return '1.20.1';
-  const versions = fs.readdirSync(versionsDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .filter(Boolean);
-  const vanilla = versions.find((version) => /^\d+\.\d+(\.\d+)?$/.test(version));
-  return vanilla || versions[0] || '1.20.1';
-}
-
-function detectInstanceLoader(sourcePath) {
-  const versionsDir = path.join(sourcePath, 'versions');
-  const candidates = [];
-  if (fs.existsSync(versionsDir)) {
-    candidates.push(...fs.readdirSync(versionsDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name.toLowerCase()));
-  }
-  const modsDir = path.join(sourcePath, 'mods');
-  if (fs.existsSync(modsDir)) {
-    candidates.push(...fs.readdirSync(modsDir).map((name) => name.toLowerCase()));
-  }
-  const joined = candidates.join(' ');
-  if (joined.includes('neoforge')) return 'neoforge';
-  if (joined.includes('forge')) return 'forge';
-  if (joined.includes('quilt')) return 'quilt';
-  if (joined.includes('fabric')) return 'fabric';
-  return 'vanilla';
-}
-
-function importExistingMinecraftBuild(payload = {}) {
+async function importExistingMinecraftBuild(payload) {
+  const owner=localOwner(payload);
+  let profile;
+  if(payload.diagnostic===true){
+    const item=findBuildInstance(owner,payload.instanceId);
+    if(!item||item.id!==payload.instanceId||item.engine==='horizon'||typeof payload.disabledMod!=='string')throw Error('Invalid diagnostic source');
+    profile={name:item.name.slice(0,55)+' (Test)',root:instancePaths.root(owner,item.id),version:item.minecraftVersion,
+      loader:item.loader,loaderVersion:item.loaderVersion,supported:true};
+  }else profile=profileTools.discover(payload.sourcePath)[payload.index];
+  if (!profile?.supported || (payload.diagnostic!==true && (!profile.sourceId || profile.sourceId!==payload.sourceId || profile.name!==payload.name || profile.version!==payload.version || profile.loader!==payload.loader)) ||
+    activeLaunches.size || activeWriters>1) throw Error('Import unavailable. Check the selected instance.');
   beginImportedInstance();
-  const sourcePath = String(payload.sourcePath || '').trim();
-  if (!sourcePath || !fs.existsSync(sourcePath) || !fs.statSync(sourcePath).isDirectory()) {
-    throw new Error('Select a valid Minecraft instance folder.');
-  }
-
-  const minecraftVersion = String(payload.minecraftVersion || detectInstanceVersion(sourcePath) || '1.20.1');
-  const loader = normalizeModLoader(payload.loader || detectInstanceLoader(sourcePath));
-  const root = getGameRoot();
-  ensureDir(root);
-  const copied = {
-    mods: copyDirectoryContents(path.join(sourcePath, 'mods'), getUserModsPath(minecraftVersion), (source, entry) => entry.isFile() && entry.name.toLowerCase().endsWith('.jar')),
-    resourcepacks: copyDirectoryContents(path.join(sourcePath, 'resourcepacks'), path.join(root, 'resourcepacks')),
-    shaderpacks: copyDirectoryContents(path.join(sourcePath, 'shaderpacks'), path.join(root, 'shaderpacks')),
-    config: copyDirectoryContents(path.join(sourcePath, 'config'), path.join(root, 'config'))
-  };
-
-  const instance = upsertBuildInstance(payload.nickname, {
-    name: payload.name || path.basename(sourcePath) || `Imported ${minecraftVersion}`,
-    minecraftVersion,
-    loader,
-    source: 'imported'
-  }, true);
-
-  return {
-    instance,
-    copied,
-    minecraftVersion,
-    loader
-  };
+  const copied=await profileTools.copyProfile(profile,getGameRoot(),payload.diagnostic!==true&&payload.worlds===true,payload.options===true,payload.diagnostic===true?payload.disabledMod:null);
+  const names=new Set(getBuildInstances(owner).map(item=>item.name));
+  let name=profile.name, suffix=2;
+  while (names.has(name)) name=profile.name.slice(0,60)+' ('+(suffix++)+')';
+  const instance=upsertBuildInstance(owner,{
+    name,minecraftVersion:profile.version,loader:profile.loader,loaderVersion:profile.loaderVersion||'latest',source:'imported'
+  },true);
+  return {instance,copied};
 }
 
 async function checkApiHealth() {
@@ -3649,7 +3460,8 @@ ipcMain.handle = (channel, handler) => registerHandler(channel, (event, payload)
   const owner = payload?.nickname || payload?.user?.nickname || getStoredSession()?.nickname || '';
   const instanceId = payload?.instanceId || getSettings(owner).activeInstanceId || '';
   if (instanceId && !store.get('legacyGameInstance', '') && !store.get('instanceIsolationInitialized', false) && findBuildInstance(owner, instanceId)?.engine !== 'horizon') {
-    instancePaths.root(owner, instanceId, fs.existsSync(path.join(gameStorage.root, 'mods')) || fs.existsSync(path.join(gameStorage.root, 'saves')) || fs.existsSync(path.join(app.getPath('userData'), 'user-mods')));
+    // An imported instance already has its own files. Never redirect it to the legacy shared root.
+    if (!fs.existsSync(instancePaths.root(owner, instanceId))) instancePaths.root(owner, instanceId, fs.existsSync(path.join(gameStorage.root, 'mods')) || fs.existsSync(path.join(gameStorage.root, 'saves')) || fs.existsSync(path.join(app.getPath('userData'), 'user-mods')));
     store.set('instanceIsolationInitialized', true);
   }
   const invoke = () => instanceContext.run({ owner, instanceId }, () => handler(event, payload));
@@ -3951,9 +3763,77 @@ ipcMain.handle('build-instance-delete', async (event, payload = {}) => {
   }
 });
 
+registerHandler('profile-discover', (_,payload={})=>{
+  try {
+    localOwner(payload);
+    return {success:true,profiles:profileTools.discover(payload.sourcePath).map(({root,...info})=>info)};
+  } catch {return {success:false};}
+});
+const favorites=require('./lib/favorite-server');
+const favoriteKey=(owner,id)=>'favorite-'+packKey(owner,id);
+ipcMain.handle('build-instance-favorite',(_,payload={})=>{
+  try {
+    const owner=localOwner(payload), id=payload.instanceId;
+    const item=findBuildInstance(owner,id);
+    if(!item||item.id!==id||activeLaunches.size||activeWriters>1) throw Error('Unavailable');
+    favorites.client(item);
+    const key=favoriteKey(owner,id);
+    if(payload.action==='save')store.set(key,favorites.normalize(item,payload));
+    if(payload.action==='remove')store.delete(key);
+    return {success:true,server:store.get(key)||null};
+  } catch{return {success:false};}
+});
+const sharedOptions = require('./lib/shared-options');
+const sharedKey=(owner,id)=>'shared-'+packKey(owner,id);
+ipcMain.handle('build-instance-shared', (_,payload={})=>{
+  try {
+    const owner=localOwner(payload), id=payload.instanceId;
+    const target=findBuildInstance(owner,id);
+    if(!target || target.id!==id || activeWriters>1 || activeLaunches.size) throw Error('Unavailable');
+    sharedOptions.signature(target);
+    const key=sharedKey(owner,id), current=store.get(key);
+    const root=instancePaths.root(owner,id);
+    if(payload.action==='save'){
+      const source=findBuildInstance(owner,payload.source);
+      if(!source || source.id!==payload.source || root===gameStorage.root) throw Error('Invalid source');
+      const plan=sharedOptions.template(source,target,instancePaths.root(owner,source.id),root,payload.groups,payload.exclude??current?.exclude,current);
+      store.set(key,plan);
+    } else if(payload.action==='restore'||payload.action==='disable'){
+      if(payload.action==='restore' && current) sharedOptions.apply(current,target,root,true);
+      store.delete(key);
+    }
+    const plan=store.get(key);
+    return {success:true,source:plan?.source,groups:plan?.groups||[],exclude:plan?.exclude||[],categories:profileTools.categories};
+  } catch {return {success:false};}
+});
+
+registerHandler('instance-crash-history',(_,payload={})=>{
+  const owner=localOwner(payload);
+  const item=findBuildInstance(owner,payload.instanceId);
+  if(!item||item.id!==payload.instanceId)return {success:false};
+  let mods=[];
+  if(item.engine!=='horizon'&&!activeLaunches.size){
+    try{mods=profileTools.diagnosticMods(instancePaths.root(owner,item.id));}catch{}
+  }
+  return {success:true,entries:crashHistory(store,owner,item.id),mods};
+});
+
+registerHandler('profile-compare', async (_,payload={})=>{
+  try {
+    const owner=localOwner(payload);
+    const results=[];
+    for (const id of [payload.left,payload.right]) {
+      const item=findBuildInstance(owner,id);
+      if (!item || item.id!==id) throw Error('Profile not found');
+      const snap=await profileTools.snapshot(instancePaths.root(owner,id));
+      results.push(snap);
+    }
+    return {success:true,sizes:results.map(r=>r.bytes),changes:profileTools.compare(...results)};
+  } catch {return {success:false};}
+});
 ipcMain.handle('build-instance-import-existing', async (event, payload = {}) => {
   try {
-    const result = importExistingMinecraftBuild(payload);
+    const result = await importExistingMinecraftBuild(payload);
     return {
       success: true,
       ...result,
@@ -4095,6 +3975,80 @@ ipcMain.handle('modrinth-version', async (event, payload = {}) => {
   }
 });
 
+const packs = require('./lib/pack-updates');
+const packCatalog = new packs.PackCatalog(state => getModrinthProjectVersions(state.project, {
+  minecraftVersion: state.game, loaders: [state.loader], includeChangelog: true
+}));
+function packKey(owner, id) {
+  return 'pack-' + crypto.createHash('sha256').update(JSON.stringify([owner,id])).digest('hex');
+}
+function packContext(payload) {
+  const { instance, dir } = updateContext(payload);
+  const root = path.dirname(dir);
+  const key = packKey(payload.nickname,instance.id);
+  const state = store.get(key,null);
+  if (!state || instance.engine === 'horizon' || instance.source !== 'modrinth' ||
+      state.game !== instance.minecraftVersion || state.loader !== instance.loader ||
+      state.project !== instance.modrinthProjectId || root === gameStorage.root) throw Error('unknown');
+  return { instance, root, key, state };
+}
+
+registerHandler('pack-versions', async (_,payload = {}) => {
+  try {
+    const { state } = packContext(payload);
+    const { label, version, game, loader, channel } = state;
+    const result = { success:true, label, version, game, loader, channel, rollback:state.previous?.label };
+    try { result.versions = await packCatalog.newer(state,payload.manual === true); }
+    catch (err) { result.error = err.message; result.versions = []; }
+    return result;
+  } catch { return { success:false, error:'unknown' }; }
+});
+
+registerHandler('pack-apply', async (_,payload = {}) => {
+  if (updatingMods || activeWriters || activeLaunches.size || pendingUserModDeletes.size) return { success:false,error:'busy' };
+  updatingMods = true;
+  let temporary;
+  try {
+    const { root, state, key, instance } = packContext(payload);
+    const guard = () => {
+      if (activeLaunches.size || packContext(payload).state.version !== payload.from) throw Error('busy');
+    };
+    guard();
+    let stage, next;
+    if (payload.rollback === true) {
+      if (!state.previous || !/^[0-9a-f-]{36}$/.test(state.backup)) throw Error('unknown');
+      stage = path.join(path.dirname(root),'.backup-'+state.backup);
+      next = state.previous;
+    } else {
+      const versions = await packCatalog.newer(state);
+      if (!versions.some(v => v.version === payload.to)) throw Error('unknown');
+      const stagingId = createBuildInstanceId();
+      stage = instancePaths.root(payload.nickname, stagingId);
+      if (path.dirname(stage)!==path.dirname(root)) throw Error('unsafe');
+      const result = await instanceContext.run({
+        owner:payload.nickname, instanceId:stagingId, newInstance:true, packUpdate:state
+      }, () => installModrinthModpackProject({
+        projectId:state.project, versionId:payload.to, minecraftVersion:state.game, loader:state.loader
+      }));
+      temporary = stage;
+      if (!result.pack || result.pack.version !== payload.to || result.pack.game !== state.game ||
+          result.pack.loader !== state.loader || result.loaderVersion !== instance.loaderVersion ||
+          result.skipped.length) throw Error('incompatible');
+      next = { ...result.pack, channel:state.channel };
+    }
+    const { previous, backup, ...current } = state;
+    const count = packs.swap({ root, stage, before:state.files, after:next.files, hash:sha256File, guard,
+      save: token => store.set(key,{ ...next, previous:current, backup:token }) });
+    return { success:true, count };
+  } catch (error) {
+    if (error.message === 'recovery') temporary = null;
+    return { success:false, error:error.message };
+  } finally {
+    updatingMods = false;
+    if (temporary) { try { fs.rmSync(temporary,{recursive:true,force:true,maxRetries:2}); } catch { /* Retain locked staging files. */ } }
+  }
+});
+
 registerHandler('modrinth-apply-updates', async (_, payload = {}) => {
   if (updatingMods || activeWriters || activeLaunches.size || pendingUserModDeletes.size) return { success:false, error:'Сборка занята.' };
   updatingMods = true;
@@ -4178,7 +4132,7 @@ ipcMain.handle('modrinth-install-modpack', async (event, payload = {}) => {
       neoforgeVersion: result.neoforgeVersion || 'latest',
       quiltLoaderVersion: result.quiltLoaderVersion || 'latest',
       source: 'modrinth',
-      modrinthProjectId: payload.projectId,
+      modrinthProjectId: result.pack?.project || payload.projectId,
       iconSource: (await getModrinthProject(payload.projectId || payload.slug).catch(() => null))?.iconUrl || '',
       modrinthSlug: payload.slug,
       packName: result.packName
@@ -5013,8 +4967,8 @@ ipcMain.handle('launch-horizon', async (event, payload = {}) => {
     onFinish: code => {
       activeLaunches.delete(key);
       event.sender.send('launch-closed', code);
-      if (state.process && code !== 0 && !state.stopRequested) event.sender.send('game-crashed', { code: code ?? 'UNKNOWN' });
-      void logs.collect(code, state.stopRequested).catch(() => {});
+      void reportCrash({owner:session.nickname,state,code,logs,store,analyze:core.analyzeCrash,instanceId:instance.id,
+        send:data=>event.sender.send('game-crashed',data)}).catch(()=>{});
     }
   });
   activeLaunches.set(key, state);
@@ -5023,7 +4977,7 @@ ipcMain.handle('launch-horizon', async (event, payload = {}) => {
     if (auth?.access_token) logs.secrets.push(auth.access_token);
     state.checkpoint();
     state.setStage('horizon-api');
-    const plan = await prepareHorizonLaunch({ executable: client.horizonExecutable, resources: client.horizonResources, minecraftVersion: instance.minecraftVersion, root, auth });
+    const plan = await prepareHorizonLaunch({ executable: client.horizonExecutable, resources: client.horizonResources, minecraftVersion: instance.minecraftVersion, root, auth, language: settings.language });
     state.setStage('horizon-resources');
     plan.args[1] = await ensureHorizonResources({
       resources: client.horizonResources,
@@ -5112,8 +5066,8 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
       activeLaunches.delete(user.sessionToken);
       stopPlayingDiscordRpc();
       event.sender.send('launch-closed', code);
-      if (launchState.process && code !== 0 && !launchState.stopRequested && !launchState.cancelled) event.sender.send('game-crashed', { code: code ?? 'UNKNOWN' });
-      gameLogs.collect(code, launchState.stopRequested).catch(error => event.sender.send('launch-log', `Log collection: ${error.message}`));
+      void reportCrash({owner:nickname,state:launchState,code,logs:gameLogs,store,analyze:core.analyzeCrash,instanceId:settings.activeInstanceId,
+        send:data=>event.sender.send('game-crashed',data)}).catch(()=>{});
     }
   });
   activeLaunches.set(user.sessionToken, launchState);
@@ -5132,6 +5086,8 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
     ensureDir(root);
     launchState.setStage('version-and-instance');
     const customLaunch = instanceLaunchOptions(selectedInstance);
+    if(payload.quick && instanceContext.getStore()?.instanceId!==selectedInstance.id) throw Error('Profile changed');
+    const quickPlay=payload.quick?favorites.quick(selectedInstance,store.get(favoriteKey(nickname,selectedInstance.id)),payload.quick,customLaunch.game):null;
     const versionProfile = await getVersionProfile(settings.minecraftVersion || '1.20.1');
     launchState.checkpoint();
     if (versionProfile.id && versionProfile.id !== settings.minecraftVersion) {
@@ -5167,6 +5123,15 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
     event.sender.send('launch-progress', { stage: 'assets', name: 'Building resource packs' });
     const wallpaperPack = null;
     const playerAssetsPack = buildPlayerAssets(root, settings);
+    const sharedPlan=store.get(sharedKey(nickname,selectedInstance.id));
+    if(sharedPlan) {
+      if(root===gameStorage.root || root!==instancePaths.root(nickname,selectedInstance.id)) throw Error('Check the shared settings target.');
+      try {
+        sharedOptions.apply(sharedPlan,selectedInstance,root);
+        if (!sharedPlan.applied) store.set(sharedKey(nickname,selectedInstance.id),{...sharedPlan,applied:true});
+      }
+      catch {throw Error('Minecraft options changed. Review shared settings or disable synchronization in the library.');}
+    }
     // Wallpaper belongs to the launcher only. Preserve all user resource packs.
     const optionsPath = path.join(root, 'options.txt');
     if (fs.existsSync(optionsPath)) {
@@ -5180,11 +5145,11 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
       });
       if (updated !== original) fs.writeFileSync(optionsPath, updated, 'utf8');
     }
-    core.writePerformanceOptions(root, maxFps);
+    if(!sharedPlan) core.writePerformanceOptions(root, maxFps);
     const registeredServers = uniqueServicesAllowed ? await getRegisteredServers(settings.projectId || 'unique') : [];
     const launchServer = registeredServers[0] || settings.server || PROJECT_SERVER;
     launchState.setStage('loader');
-    core.writeServers(root, registeredServers, PROJECT_SERVER.name, false);
+    if(uniqueServicesAllowed) core.writeServers(root, registeredServers, PROJECT_SERVER.name, false);
     event.sender.send('launch-progress', {
       stage: 'loader',
       name: `Preparing ${settings.modLoader === 'vanilla' ? 'Vanilla' : formatLoaderNameForLog(settings.modLoader)}`
@@ -5244,6 +5209,7 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
         versionJson: path.join(root, 'versions', versionMetadata.id, versionMetadata.id + '.json'),
         ...loggingOptions({ ...versionMetadata, libraries: sources.flatMap(source => source?.libraries || []) }, [...(loader?.jvmArgs || []), ...customLaunch.jvm])
       },
+      ...(quickPlay?{quickPlay}:{}),
       customLaunchArgs: customLaunch.game,
       root,
       os: getOsName(),

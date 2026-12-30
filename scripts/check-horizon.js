@@ -106,6 +106,10 @@ const { packageHorizon } = require('./package-horizon');
       done(null, JSON.stringify({ ...JSON.parse(data), minecraft: version })));
     const alternate = { ...options, resources: extra, minecraftVersion: '26.4.1' };
     await assert.rejects(prepareHorizonLaunch(alternate, api('26.3')), /совместимый/);
+    for(const language of ['en','de','es','fr','nl','kk','uk']){
+      await assert.rejects(prepareHorizonLaunch({...alternate,language},api('26.3')),err=>
+        err.message.includes('26.3')&&err.message.includes(alternate.minecraftVersion)&&!err.message.includes('совместимый'));
+    }
     assert.equal((await prepareHorizonLaunch(alternate, api('26.4.1'))).args[1], extra);
     const plan = await prepareHorizonLaunch(options, probe);
     assert.equal(plan.session.access_token, options.auth.access_token);
@@ -143,6 +147,7 @@ const { packageHorizon } = require('./package-horizon');
     child.stdin.on('data', chunk => written.push(chunk.toString()));
     sessions.set('owner', { microsoft: true, nickname: 'Owner' });
     vm.runInNewContext(source.slice(source.indexOf("ipcMain.handle('launch-horizon'"), source.indexOf("ipcMain.handle('launch-minecraft'")), {
+      reportCrash:require('../lib/crash-review').reportCrash, store:new Map(), core:require('../lib/launcher-core.node'),
       installingUpdate:false, ipcMain:{handle:(_,callback)=>{handler=callback;}}, activeLaunches:active, activeSessions:sessions,
       getSettings:()=>({horizonExecutable:executable,horizonResources:temporary, experiments:{rustMinecraft:true}}),
       horizonCatalog:()=>new Map([['26.3',{horizonExecutable:executable,horizonResources:temporary}]]),

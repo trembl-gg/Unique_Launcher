@@ -32,6 +32,25 @@ const fixture = (id, version, data) => ({
     return route.endsWith('/update') ? latest : current;
   }, async (file, temp) => fs.writeFileSync(temp, file.url.includes('/one/')?'new':'bad'));
   const scan = () => manager.scan(dir,profile,'fabric');
+  const blocked = async () => {
+    const checker=new ModUpdates(async route=>route.endsWith('/update')?latest:current);
+    const response=await checker.scan(dir,profile,'fabric');
+    assert.equal(response.updates.length,1);
+  };
+  const first=latest[hash('one')];
+  first.status='archived'; await blocked(); delete first.status;
+  first.game_versions='1.20.10'; await blocked(); first.game_versions=[profile.minecraftVersion];
+  for (const dep of [
+    {dependency_type:'required',version_id:current[hash('one')].id},
+    {dependency_type:'incompatible',project_id:first.project_id},
+    {dependency_type:'incompatible',version_id:first.id}
+  ]) {
+    current[hash('pin')].dependencies=[dep]; await blocked();
+  }
+  current[hash('pin')].dependencies=[];
+  fs.writeFileSync(path.join(dir,'duplicate.jar'),'one');
+  await blocked();
+  fs.unlinkSync(path.join(dir,'duplicate.jar'));
   const result = await scan();
   assert.deepEqual(result.unknown,['unknown.jar']);
   assert.equal(result.updates.length,2);

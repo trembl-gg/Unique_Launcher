@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
   fs.mkdirSync(path.join(profile, 'roaming/minecraft-launcher/minecraft'), { recursive: true });
   fs.writeFileSync(path.join(profile, 'roaming/minecraft-launcher/launcher-data.json'),
     JSON.stringify({ gameStorageRoot: path.join(profile, 'roaming/minecraft-launcher/minecraft') }));
-  const backend = spawn(process.execPath, ['webview2/node-backend.js'], {
+  const backend = spawn(process.execPath, [...(process.argv.includes('--packs') ? ['--require','./scripts/pack-fixture.js'] : []),'webview2/node-backend.js'], {
     cwd: root, windowsHide: true, env: {
       ...process.env, UNIQUE_BACKEND_TRANSPORT: 'stdio', UNIQUE_WEBVIEW2_ROOT: root,
       APPDATA: path.join(profile, 'roaming'), LOCALAPPDATA: path.join(profile, 'local')
@@ -23,29 +23,41 @@ const assert = require('node:assert/strict');
   backend.stderr.resume();
   let page, browser, ready;
   const started = new Promise(resolve => { ready = resolve; });
+  backendClosed.then(()=>{if(ready) ready(false);});
   const lines = createInterface({ input: backend.stdout });
   lines.on('line', line => {
     if (!line.startsWith('UNIQUE_RPC:')) return;
     const message = JSON.parse(line.slice(11));
-    if (message.type === 'ready') ready();
+    if (message.type === 'ready') ready(true);
     else if (page && !page.isClosed()) page.evaluate(message => window.__uniqueDispatch?.(message), message).catch(() => {});
   });
   const errors = [];
   try {
-    await Promise.race([started, new Promise((_, reject) => setTimeout(() => reject(Error('Backend startup timed out')), 15000).unref())]);
+    assert(await Promise.race([started, new Promise((_, reject) => setTimeout(() => reject(Error('Backend startup timed out')), 15000).unref())]), 'Backend exited before ready');
     browser = await chromium.launch({ executablePath: process.env.UNIQUE_BROWSER || 'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe', headless: true });
     await require('./check-microsoft-auth').checkMicrosoft(browser);
     page = await browser.newPage({ deviceScaleFactor: Number(process.env.UNIQUE_TEST_DPI || 1), viewport: { width: 1440, height: 900 } });
     page.on('pageerror', error => errors.push(error.message));
+    let fixtureMods;
     await page.exposeFunction('nativeInvoke', async text => {
       const message = JSON.parse(text);
       const reply = result => page.evaluate(({ id, result }) => window.__uniqueDispatch({ type: 'invoke-result', id, ok: true, result }), { id: message.id, result });
+      if (fixtureMods && message.channel==='list-mods') return reply({success:true,mods:fixtureMods});
+      if(process.argv.includes('--packs')&&message.channel==='answer-logging-risk'){
+        assert.equal(message.payload.accept,false);
+        return reply({success:true});
+      }
+      if(process.argv.includes('--packs')&&message.channel==='launch-minecraft'){
+        await page.evaluate(quick=>{window.qaQuick=quick;},message.payload.quick);
+        return reply({success:false,code:'LAUNCH_CANCELLED'});
+      }
       if (message.channel === 'mod-set-enabled' && message.payload?.name?.startsWith('fixture.jar')) {
         const enabled = message.payload.enabled;
         return reply({success:true,mod:{enabled,name:enabled ? 'fixture.jar' : 'fixture.jar.disabled'}});
       }
       if (message.channel === 'mod-delete-schedule' && message.payload?.name === 'fixture.jar') return reply({success:true,token:'qa-delete'});
       if (message.channel === 'auth-current-session') return reply({ success: false });
+      if (message.channel === 'choose-directory' && process.argv.includes('--packs')) return reply({path:path.join(profile,'source'),name:'source'});
       if (message.channel === 'window-is-maximized') return reply(false);
       if (message.channel === 'get-hardware-info') return reply({ totalMemoryMb: 16384 });
       if (message.channel === 'wallpaper-engine-scenes') return reply({ available: false, scenes: [] });
@@ -72,13 +84,369 @@ const assert = require('node:assert/strict');
       await page.screenshot({ path: path.join(output, name + '.png'), animations: 'disabled' });
     };
     await capture('auth');
+    if(process.argv.includes('--packs')){
+      const report=await page.evaluate(async()=>{
+        const el=document.getElementById('guest-button');
+        const original=document.documentElement.lang;
+        const seen=[];
+        for(const lang of ['de','fr','nl','kk','uk','ru','en','es']){
+          document.documentElement.lang=lang;
+          localizer.refresh();
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+          const [key,row]=Object.entries(window.extraTranslations).find(([,row])=>row.en==='Play offline');
+          const expected=row[lang]||key;
+          if(!el.textContent.includes(expected)||el.scrollWidth>el.clientWidth+1)throw Error(lang+' '+el.textContent);
+          seen.push(lang);
+        }
+        document.documentElement.lang=original;
+        localizer.refresh();
+        return seen;
+      });
+      console.log('Guest button language round trip',report);
+    }
     await page.fill('#guest-nick', 'Explorer');
     await page.click('#guest-button');
     await page.locator('#launcher-screen').waitFor({ state: 'visible' });
     page.on('dialog', async dialog => { errors.push(`Unexpected native dialog: ${dialog.message()}`); await dialog.dismiss(); });
     await page.waitForFunction(() => currentSettings && systemInfo);
+    if(process.argv.includes('--languages')){
+      const targets={main:'.rail-button[data-section=main]',library:'#rail-open-library',create:'#rail-create-instance',profile:'#active-user',settings:'.rail-button[data-section=settings]'};
+      await page.setViewportSize({width:1024,height:650});
+      for(const lang of ['ru','en','es','de','fr','nl','kk','uk']){
+        const audit=async section=>{
+          await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+          const result=await page.evaluate(()=>{
+            const visible=el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden';
+            const labels=[...document.querySelectorAll('.rail-button,.settings-tab,.back-button,button.primary-button')].filter(visible);
+            return {section:launcherScreen.dataset.activeSection,lang:document.documentElement.lang,
+              overflow:labels.filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>el.id||el.dataset.settingsTab||el.dataset.section||el.className),
+              untranslated:[...new Set(document.body.innerText.split('\n').map(t=>t.trim()).filter(t=>/[А-Яа-я]/.test(t)&&t.length<160))]};
+          });
+          assert.equal(result.section,section);assert.equal(result.lang,lang);
+          assert.deepEqual(result.overflow,[],lang+' '+section);
+          if(['de','fr','nl','en','es'].includes(lang)){
+            const left=result.untranslated.filter(t=>!['Русский','Қазақша','Українська'].includes(t));
+            assert.deepEqual(left,[],lang+' '+section);
+          }
+        };
+        await page.click(targets.settings);
+        await page.click('[data-settings-tab=custom]');
+        await page.selectOption('#language-select',lang,{force:true});
+        await page.waitForFunction(async lang=>document.documentElement.lang===lang&&(await window.api.getSettings({nickname:activeUser.nickname})).language===lang,lang);
+        for(const tab of ['custom','info','game','horizon','debug','experiments']){
+          await page.click('[data-settings-tab='+tab+']');await audit('settings');
+        }
+        for(const section of ['main','library','create','profile']){
+          await page.click(targets[section]);await audit(section);
+        }
+        const progress=await page.evaluate(()=>{
+          if(document.documentElement.lang==='ru')renderDownloadProgress({id:'locale-test',received:2097152,total:8388608});
+          const text=document.getElementById('download-amount').textContent;
+          if(document.documentElement.lang==='uk')renderDownloadProgress({id:'locale-test',state:'done'});
+          return text;
+        });
+        const expected=await page.evaluate(lang=>{
+          const fmt=new Intl.NumberFormat(lang,{minimumFractionDigits:1});
+          return fmt.format(2)+' / '+fmt.format(8)+' ';
+        },lang);
+        assert(progress.startsWith(expected),lang+' '+progress+' expected '+expected);
+        console.log('PASS navigation',lang);
+      }
+      assert.deepEqual(errors,[]);return;
+    }
+    if(process.argv.includes('--packs')){
+      const initial=await page.evaluate(()=>currentSettings.language);
+      for(const lang of ['de','fr','nl','kk','uk','en','es','ru',initial]){
+        await page.evaluate(lang=>{
+          const select=document.getElementById('language-select');
+          select.value=lang;
+          select.dispatchEvent(new Event('change',{bubbles:true}));
+        },lang);
+        await page.waitForFunction(async lang=>document.documentElement.lang===lang &&
+          (await window.api.getSettings({nickname:activeUser.nickname})).language===lang,lang,{timeout:4000});
+        for(const level of ['affected','unknown']){
+          await page.evaluate(level=>window.__uniqueDispatch({type:'event',channel:'launch-progress',data:{
+            stage:'logging-risk',nonce:'fixture',risk:{level,version:'2.14.1',cve:'CVE-2021-44228'}
+          }}),level);
+          await page.waitForSelector('#action-dialog[open]');
+          assert(await page.evaluate(({level,lang})=>{
+            const text=document.getElementById('action-dialog-message');
+            const key=level==='affected'?'affectedVersion':'unknownVersion';
+            const expected=window.launcherMessages.message(lang,key);
+            return text.textContent.includes(expected.trim())&&text.scrollWidth<=text.clientWidth+1&&
+              text.textContent.includes(window.launcherMessages.message(lang,'riskAdvice'))&&
+              text.textContent.includes('2.14.1')===(level==='affected');
+          },{level,lang}),lang+' '+level);
+          await page.click('#action-dialog-cancel');
+        }
+      }
+      console.log('PASS eight languages through settings and backend');
+      const failures=await page.evaluate(async()=>{
+        for(let i=0;i<25;i++)await new Promise(resolve=>requestAnimationFrame(resolve));
+        const original=structuredClone(currentSettings), failures=[];
+        const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+        const accent=()=>getComputedStyle(document.body).getPropertyValue('--accent').trim();
+        const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+        ctx.fillStyle='#ea327a';ctx.fillRect(0,0,canvas.width,canvas.height);
+        for(const theme of ['oled','deep','light','cosmic']){
+          currentSettings.appearance.theme=theme;
+          currentSettings.appearance.season=theme==='oled'?'winter':'normal';
+          currentSettings.experiments.spotifyTheme=theme!=='cosmic';
+          applySettingsToUi();
+          if(theme==='cosmic'){
+            document.querySelector('[data-personal="economy"]').checked=true;
+            previewDetails();
+          }
+          experiments.updateTrack(theme==='cosmic'?null:{playing:true,coverUrl:canvas.toDataURL()});
+          for(let i=0;i<30&&!experiments.color&&theme!=='cosmic';i++)await frame();
+          if(theme!=='cosmic'&&!experiments.color)throw Error('Fixture did not load');
+          const expected=accent(),season=document.body.dataset.season;
+          if(theme!=='cosmic'&&expected!==experiments.color)throw Error('Unexpected adaptive accent '+expected);
+          if(theme==='cosmic'&&!document.body.classList.contains('economy'))throw Error('Economy disabled');
+          for(let i=0;i<6;i++){
+            document.getElementById('sidebar-toggle').click();
+            const samples=[accent()];
+            for(let n=0;n<(i<2?10:1);n++){await frame();samples.push(accent());}
+            if(document.body.dataset.season!==season||samples.some(x=>x!==expected))failures.push([theme,i,expected,...new Set(samples)]);
+          }
+        }
+        experiments.updateTrack(null);
+        currentSettings=original;applySettingsToUi();await saveSettings();
+        return failures;
+      });
+      console.log('Sidebar palette deviations',failures.slice(0,2));
+      assert.equal(failures.length,0);
+    }
     assert.equal(await page.locator('#space-canvas').evaluate(canvas => canvas.width * canvas.height), 0);
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--accent').trim()), '#80ce86');
+    if (process.argv.includes('--packs')) {
+      page.setDefaultTimeout(8000);
+      const result = await page.evaluate(async()=>{
+        const r=await window.api.installModrinthModpack({nickname:activeUser.nickname,sessionToken:activeUser.sessionToken,
+          projectId:'TestPack',versionId:'PackA',minecraftVersion:'1.20.1',loader:'fabric'});
+        if(r.success) await loadBuildInstances();
+        return {success:r.success,error:r.error,id:r.instance?.id};
+      });
+      assert(result.success,result.error);
+      const folder=path.join(profile,'roaming/minecraft-launcher/minecraft/instances',
+        require('node:crypto').createHash('sha256').update('Explorer').digest('hex').slice(0,24),result.id);
+      const installed = ()=>fs.readFileSync(path.join(folder,'mods/tool.jar'),'utf8');
+      assert.equal(installed(),'fixture PackA');
+      fs.mkdirSync(path.join(folder,'saves'),{recursive:true});
+      fs.writeFileSync(path.join(folder,'saves/world.txt'),'keep');
+      await page.click('#rail-open-library');
+      await page.locator('.instance-crashes').first().click();
+      await page.waitForSelector('#action-dialog[open]');
+      assert(await page.evaluate(()=>document.querySelector('#action-dialog-message').textContent===messageForUI('noCrashes')));
+      assert.equal(await page.inputValue('#test-mod'),'tool.jar');
+      await page.click('#action-dialog-cancel');
+      const open = async()=>{await page.click('.pack-versions');await page.waitForSelector('#action-dialog[open]');};
+      await open();
+      assert((await page.innerText('#build-check-results')).includes('Changes PackB'), await page.innerText('#action-dialog'));
+      await page.click('#action-dialog-cancel');
+      assert.equal(installed(),'fixture PackA');
+      for(const v of ['PackB','PackA']){
+        await open();
+        await page.click('#action-dialog-confirm');
+        await page.waitForSelector('#action-dialog[open] #action-dialog-cancel[hidden]',{state:'attached'});
+        assert.equal(installed(),'fixture '+v,await page.innerText('#action-dialog'));
+        assert.equal(fs.readFileSync(path.join(folder,'config/tool.txt'),'utf8'),'fixture '+v);
+        assert.equal(fs.readFileSync(path.join(folder,'saves/world.txt'),'utf8'),'keep');
+        await page.click('#action-dialog-confirm');
+      }
+      // Pre-manifest instance: a project reference must not enable pack-apply.
+      await page.evaluate(() => {
+        const pack=buildInstances.find(i=>i.modrinthProjectId==='TestPack');
+        buildInstances.unshift({...pack,id:'legacyFixture',name:'Legacy'});
+        renderInstanceList();
+      });
+      await page.click('.pack-versions[data-instance-id="legacyFixture"]');
+      await page.waitForSelector('#action-dialog[open]');
+      assert(await page.evaluate(()=>document.querySelector('#action-dialog-message').textContent.includes(messageForUI('packReadOnly'))));
+      assert.match(await page.innerText('#build-check-results'),/PackB/);
+      assert.equal(await page.locator('#action-dialog input').count(),0);
+      await page.click('#action-dialog-confirm');
+      await page.evaluate(()=>loadBuildInstances());
+      assert.equal(installed(),'fixture PackA');
+      const externalRoot=path.join(profile,'source');
+      fs.mkdirSync(path.join(externalRoot,'mods'),{recursive:true});
+      fs.writeFileSync(path.join(externalRoot,'profile.json'),JSON.stringify({name:'Compare me',game_version:'1.20.1',loader:'fabric',loader_version:'0.16.0'}));
+      fs.writeFileSync(path.join(externalRoot,'mods/other.jar.disabled'),'fixture');
+      await page.click('#rail-create-instance');
+      await page.click('[data-creation-tab="import"]');
+      await page.click('#import-existing-instance');
+      await page.waitForSelector('#action-dialog[open]');
+      assert((await page.innerText('#action-dialog')).includes('Compare me'));
+      await page.click('#action-dialog-cancel');
+      assert.equal(await page.evaluate(()=>buildInstances.length),1);
+      await page.click('#import-existing-instance');
+      await page.click('#action-dialog-confirm');
+      await page.waitForFunction(()=>buildInstances.length===2);
+      const id=await page.locator('.instance-favorite').first().getAttribute('data-instance-id');
+      const star=page.locator('.instance-favorite[data-instance-id="'+id+'"]');
+      const originalStar=await star.getAttribute('aria-pressed');
+      for(const expected of [String(originalStar!=='true'),originalStar]){
+        await star.click();
+        await page.waitForFunction(({id,expected})=>document.querySelector('.instance-favorite[data-instance-id="'+id+'"]')?.getAttribute('aria-pressed')===expected,{id,expected},{timeout:3000});
+        assert.equal(await page.locator('#action-dialog[open]').count(),0);
+      }
+      console.log('PASS star toggles independently from Quick Play');
+      const favorite=page.locator('.instance-server[data-instance-id="'+id+'"]');
+      await favorite.click();
+      await page.locator('#action-dialog input').nth(0).fill('QA server');
+      await page.locator('#action-dialog input').nth(1).fill('example.org');
+      await page.click('#action-dialog-confirm');
+      await favorite.click();
+      await page.waitForFunction(()=>document.querySelector('#action-dialog select')?.value==='play');
+      assert.equal(await page.locator('#action-dialog input').nth(1).inputValue(),'example.org');
+      const favoriteId=await favorite.getAttribute('data-instance-id');
+      await page.click('#action-dialog-confirm');
+      await page.waitForFunction(()=>window.qaQuick||document.querySelector('#action-dialog[open]'));
+      if(!await page.evaluate(()=>window.qaQuick))await page.click('#action-dialog-confirm');
+      await page.waitForFunction(()=>window.qaQuick&&!launchActive);
+      assert.deepEqual(await page.evaluate(()=>window.qaQuick),{id:favoriteId,host:'example.org',port:25565});
+      console.log('PASS favorite binding through launch button, stopping before network/game');
+      await page.click('#rail-open-library');
+      fs.writeFileSync(path.join(folder,'options.txt'),'lang:fr_fr\n');
+      const targetId=await page.evaluate(()=>buildInstances.find(i=>i.name==='Compare me').id);
+      await page.click('#shared-manager');
+      await page.selectOption('#sync-source',result.id);
+      await page.locator('[data-sync-target="'+targetId+'"]').check();
+      await page.check('[data-sync-group=language]');
+      await page.click('#action-dialog-confirm');
+      await page.waitForSelector('#action-dialog[open] #action-dialog-cancel[hidden]',{state:'attached'});
+      await page.click('#action-dialog-confirm');
+      const shared=page.locator('.instance-share[data-instance-id="'+targetId+'"]');
+      await shared.click();
+      assert(await page.locator('#action-dialog input[type=checkbox]').nth(3).isChecked());
+      await page.locator('.sync-exceptions summary').click();
+      await page.locator('#action-dialog input[type=checkbox]').first().check();
+      await page.locator('.sync-exceptions input[value=gamma]').check();
+      await page.click('#action-dialog-confirm');
+      await shared.click();
+      await page.waitForSelector('.sync-exceptions',{state:'attached'});
+      assert(await page.locator('.sync-exceptions input[value=gamma]').isChecked());
+      await page.waitForSelector('#action-dialog[open] select option[value=restore]',{state:'attached'});
+      assert(await page.locator('#action-dialog input[type=checkbox]').nth(3).isChecked());
+      await page.locator('#action-dialog select').first().selectOption('disable');
+      await page.click('#action-dialog-confirm');
+      await shared.click();
+      await page.waitForSelector('#action-dialog[open] input[type=checkbox]');
+      assert(!await page.locator('#action-dialog input[type=checkbox]').nth(3).isChecked());
+      console.log('PASS shared options capture, reopen and disable via GUI/IPC');
+      await page.waitForSelector('#action-dialog:not([hidden])');
+      assert((await page.innerText('#action-dialog')).includes('Minecraft'));
+      await page.click('#action-dialog-cancel');
+      await page.locator('.instance-compare').first().click();
+      await page.click('#action-dialog-confirm');
+      await page.waitForFunction(()=>document.getElementById('action-dialog').innerText.includes('other.jar'));
+      assert((await page.innerText('#action-dialog')).includes('tool.jar'));
+      await page.click('#action-dialog-confirm');
+      await page.keyboard.press('Control+f');
+      assert(await page.evaluate(()=>document.activeElement.id==='instance-search'));
+      await page.fill('#instance-search','fabric Compare 1.20.1');
+      assert.equal(await page.locator('.instance-card').count(),1);
+      await page.fill('#instance-search','Compare me');
+      assert.equal(await page.locator('.instance-card').count(),1);
+      await page.locator('.instance-content[data-content="mods"]').first().click();
+      await page.waitForSelector('#modrinth-installed-mods .mod-toggle');
+      await page.keyboard.press('Control+f');
+      assert(await page.evaluate(()=>document.activeElement.id==='local-mod-search'));
+      await page.fill('#local-mod-search','other отключен fabric');
+      assert.equal(await page.locator('#modrinth-installed-mods .mod-toggle:visible').count(),1);
+      await page.fill('#local-mod-search','activado');
+      assert.equal(await page.locator('#modrinth-installed-mods .mod-toggle:visible').count(),0);
+      await page.fill('#local-mod-search','desactivado');
+      assert.equal(await page.locator('#modrinth-installed-mods .mod-toggle:visible').count(),1);
+      await page.fill('#local-mod-search','no such jar');
+      assert.equal(await page.locator('#modrinth-installed-mods .mod-toggle:visible').count(),0);
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('#modrinth-installed-mods .mod-toggle:visible').count(),1);
+      const stress=await page.evaluate(()=>{
+        const target=modrinthInstalledMods, original=[...target.children];
+        const economy=document.body.classList.contains('economy');
+        const id=getActiveBuildInstance().id;
+        const filter=value=>{
+          localModSearch.value=value;
+          localModSearch.dispatchEvent(new Event('input',{bubbles:true}));
+          return target.querySelectorAll('li:not([hidden])').length;
+        };
+        try {
+          document.body.classList.add('economy');
+          renderInstalledModsList(target,Array.from({length:1000},(_,i)=>({
+            modId:'stress'+i,name:'sample'+i+'.jar',enabled:i%2===0,sizeMb:'1',
+            displayName:'Длинное название Long mod title '.repeat(6)+i
+          })));
+          const counts=[filter('disabled fabric'),filter('enabled название long'),filter('stress999 disabled 1.20.1')];
+          const row=target.lastElementChild;
+          const fits=row.scrollWidth<=row.clientWidth+1 && row.clientWidth>0;
+          const blocked=updateAllMods.disabled;
+          counts.push(filter('not-found-fixture'),filter(''));
+          return {counts,blocked,fits,same:id===getActiveBuildInstance().id};
+        }finally{
+          target.replaceChildren(...original);
+          document.body.classList.toggle('economy',economy);
+          filter('');
+        }
+      });
+      assert.deepEqual(stress,{counts:[500,500,1,0,1000],blocked:true,fits:true,same:true});
+      console.log('PASS economy search across 1000 mods and long bilingual names');
+      console.log('PASS Ctrl+F filters active instance and local mods, Escape resets');
+      await page.evaluate(()=>window.__uniqueDispatch({type:'event',channel:'game-crashed',data:{code:1,instanceId:currentSettings.activeInstanceId,diagnosis:{kind:'memory',confidence:'confirmed',signature:'java.lang.OutOfMemoryError'}}}));
+      await page.waitForSelector('#game-crash-screen[open]');
+      assert((await page.innerText('#crash-details')).includes('OutOfMemoryError'));
+      await page.click('#close-game-crash');
+      await page.click('#rail-open-library');
+      await page.fill('#instance-search','');
+      await page.locator('.instance-crashes[data-instance-id="'+result.id+'"]').click();
+      await page.waitForSelector('#test-mod');
+      await page.click('#action-dialog-confirm');
+      await page.waitForFunction(()=>document.querySelector('#action-dialog[open] #action-dialog-title')?.textContent==='tool.jar');
+      await page.click('#action-dialog-confirm');
+      await page.waitForFunction(()=>buildInstances.length===3,null,{timeout:5000});
+      const testId=await page.evaluate(()=>currentSettings.activeInstanceId);
+      const clone=path.join(path.dirname(folder),testId);
+      assert.equal(fs.readFileSync(path.join(clone,'mods/tool.jar.disabled'),'utf8'),installed());
+      assert(!fs.existsSync(path.join(clone,'saves')));
+      for (const kind of ['Prism','CurseForge']) {
+        const prism=kind==='Prism';
+        const root=path.join(profile,'source');
+        fs.renameSync(root,path.join(profile,'previous-'+kind));
+        const data=prism?path.join(root,'.minecraft'):root;
+        fs.mkdirSync(path.join(data,'mods'),{recursive:true});
+        fs.writeFileSync(path.join(data,'mods/local.jar.disabled'),kind);
+        fs.writeFileSync(path.join(data,'launcher_accounts.json'),'private fixture');
+        if(prism){
+          fs.writeFileSync(path.join(root,'instance.cfg'),'name=Prism');
+          fs.writeFileSync(path.join(root,'mmc-pack.json'),JSON.stringify({components:[
+            {uid:'net.minecraft',version:'1.20.1'},{uid:'net.fabricmc.fabric-loader',version:'0.16.0'}
+          ]}));
+        }else{
+          fs.writeFileSync(path.join(root,'minecraftinstance.json'),JSON.stringify({
+            name:kind,gameVersion:'1.20.1',baseModLoader:{name:'forge-47.2.0'}
+          }));
+        }
+        await page.click('#rail-create-instance');
+        await page.click('[data-creation-tab="import"]');
+        await page.click('#import-existing-instance');
+        await page.waitForSelector('#action-dialog[open]');
+        assert((await page.innerText('#action-dialog')).includes(kind));
+        await page.click('#action-dialog-confirm');
+        await page.waitForFunction(name=>buildInstances.some(i=>i.name===name),kind,{timeout:5000});
+        const item=await page.evaluate(name=>buildInstances.find(i=>i.name===name),kind);
+        assert.equal(item.loader,prism?'fabric':'forge');
+        assert.equal(item.loaderVersion,prism?'0.16.0':'47.2.0');
+        const dest=path.join(path.dirname(folder),item.id);
+        for(const dir of [data,dest])assert.equal(fs.readFileSync(path.join(dir,'mods/local.jar.disabled'),'utf8'),kind);
+        assert(!fs.existsSync(path.join(dest,'launcher_accounts.json')));
+        console.log('PASS GUI import',kind);
+      }
+      console.log('PASS isolated test copy with one disabled mod and no worlds');
+      console.log('PASS cancelled import, folder import, comparison and crash summary via GUI');
+      assert.deepEqual(errors,[]);
+      console.log('PASS pack install, cancel, exact update, rollback and preserved user files via GUI/IPC');
+      return;
+    }
     await page.click('#rail-create-instance');
     await page.waitForFunction(() => fields.instanceVersion.options.length > 1);
     const originalVersion = await page.inputValue('#instance-version');
@@ -206,23 +574,9 @@ const assert = require('node:assert/strict');
       const row = canvas.getContext('2d').getImageData(x * scale, (y - 1) * scale, width * scale, 1).data;
       return row.filter((v, i) => i % 4 === 3 && v > 150).length;
     }, hero);
-    await page.mouse.move(hero.x + 30, hero.y - 2);
-    await page.mouse.down();
-    await page.mouse.move(hero.x + 230, hero.y - 2, {steps:32});
-    await page.mouse.up();
-    await page.waitForTimeout(650);
-    await capture('sculpted');
-    assert(await snow.evaluate((canvas,hero) => {
-      const s = canvas.width / innerWidth;
-      const data = canvas.getContext('2d').getImageData(hero.x*s,(hero.y-48)*s,hero.width*s,48*s).data;
-      return data.some((v,i) => i%4===0 && v>180 && data[i+1]<110 && data[i+2]<130);
-    },hero), 'snowman scarf is visible');
     const beforeBrush = await depth();
     assert(beforeBrush > 40, 'snow on top of the card');
-    await page.mouse.move(hero.x, hero.y);
-    await page.mouse.move(hero.x + hero.width, hero.y, { steps: 30 });
-    await page.waitForTimeout(70);
-    assert(await depth() < beforeBrush / 2, 'cursor removes snow');
+    await require('./check-snow-gesture')(page,hero);
     await page.click('#sidebar-toggle');
     await page.waitForFunction(() => currentSettings.appearance.sidebarCollapsed === true);
     await page.waitForTimeout(320);
@@ -239,7 +593,7 @@ const assert = require('node:assert/strict');
     assert.equal(await snow.evaluate(canvas => canvas.width), 0);
     await page.evaluate(() => {
       document.getElementById('clear-log').click();
-      appendLog('First line');
+      appendLog('First line /home/synthetic-user/mods/demo.jar test@example.org Bearer private-example');
       appendLog({ level: 'debug', message: 'Hidden line' });
       appendLog({ level: 'warn', message: 'Warning line' });
     });
@@ -247,7 +601,9 @@ const assert = require('node:assert/strict');
     await page.locator('#launch-log .log-warn').first().click({ button: 'right' });
     assert.equal(await page.locator('#log-menu:popover-open button').count(), 3);
     await page.click('#log-select-all');
-    assert.match(await page.evaluate(() => getSelection().toString()), /First line/);
+    const selectionText=await page.evaluate(() => getSelection().toString());
+    assert.match(selectionText,/First line .*demo\.jar/);
+    assert.doesNotMatch(selectionText,/synthetic-user|test@example|private-example/);
     await page.locator('#launch-log .log-warn').first().click({ button: 'right' });
     assert(await page.isEnabled('#log-copy-selection'));
     await page.keyboard.press('Escape');
@@ -316,7 +672,8 @@ const assert = require('node:assert/strict');
     await page.click('#home-instance-content');
     await page.locator('.mods-panel').waitFor({ state: 'visible' });
     await capture('content');
-    await page.evaluate(() => renderInstalledModsList(modrinthInstalledMods,[{name:'fixture.jar',sizeMb:1,enabled:true}]));
+    fixtureMods=[{name:'fixture.jar',sizeMb:1,enabled:true}];
+    await page.evaluate(()=>refreshMods());
     const testToggle = page.locator('#modrinth-installed-mods .mod-toggle').first();
     for (const enabled of [false,true]) {
       await testToggle.click();

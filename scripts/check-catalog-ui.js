@@ -17,6 +17,7 @@ const extract = (from, to) => source.slice(source.indexOf(from), source.indexOf(
   assert.equal((await openFolder({}, {type:'unknown'})).success,false);
   const pending = [], rendered = [], status = {};
   const context = vm.createContext({
+    localizer: { value: text => text },
     activeContentType: 'mods', currentSettings: { activeInstanceId: 'first' },
     getSelectedModLoader: () => 'fabric', getSelectedMinecraftVersion: () => '1.20.1',
     modrinthModSearch: { value: '' }, modrinthModStatus: status, modrinthModResults: {},

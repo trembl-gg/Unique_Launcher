@@ -36,8 +36,24 @@ jobs:
             if ($LASTEXITCODE) { throw 'NSIS installation failed' }
           }
       - run: npm run dist:installer
+      - name: Hash Windows installer and check versions
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ((Get-Content Cargo.toml | Select-String '^version =' | Select-Object -First 1).Line -ne "version = `"$v`"") { throw 'Version mismatch' }
+          $file = Get-Item "dist/UNIQUE-Launcher-Setup-$v.exe"
+          $digest = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $line = "$digest  $($file.Name)"
+          [IO.File]::WriteAllText($file.FullName + '.sha256',$line + [char]10,[Text.Encoding]::ASCII)
+          Write-Host $line
+      - name: Test isolated Windows 1.3.0 installer lifecycle
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/instance-tools-5-7'
+        shell: pwsh
+        run: ./scripts/check-windows-rc.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
-          path: dist/UNIQUE-Launcher-Setup-*.exe
+          path: |
+            dist/UNIQUE-Launcher-Setup-*.exe
+            dist/UNIQUE-Launcher-Setup-*.exe.sha256
           if-no-files-found: error

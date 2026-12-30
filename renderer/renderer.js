@@ -263,7 +263,8 @@ const SVG_ICONS = {
   search: '<svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>',
   plus: '<svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   world: '<svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18z"/></svg>',
-  java: '<svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 18h8"/><path d="M10 22h4"/><path d="M7 14h10a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3z"/><path d="M12 2c2 2-2 3 0 5s-2 3 0 5"/></svg>',
+  java: '<svg class="button-icon engine-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h12v2a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM17 12h2a2 2 0 0 1 0 4h-2M3 21h17M9 9c-3-2 3-3 0-6m5 6c-3-2 3-3 0-6"/></svg>',
+  horizon: '<svg class="button-icon engine-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.05 12.00L22.76 13.42L22.48 14.81L20.36 15.46L19.84 16.52L20.61 18.61L19.67 19.67L17.51 19.18L16.53 19.84L16.15 22.02L14.81 22.48L13.18 20.97L12.00 21.05L10.58 22.76L9.19 22.48L8.54 20.36L7.48 19.84L5.39 20.61L4.33 19.67L4.82 17.51L4.16 16.52L1.98 16.15L1.52 14.81L3.03 13.18L2.95 12.00L1.24 10.58L1.52 9.19L3.64 8.54L4.16 7.47L3.39 5.39L4.33 4.33L6.49 4.82L7.47 4.16L7.85 1.98L9.19 1.52L10.82 3.03L12.00 2.95L13.42 1.24L14.81 1.52L15.46 3.64L16.53 4.16L18.61 3.39L19.67 4.33L19.18 6.49L19.84 7.47L22.02 7.85L22.48 9.19L20.97 10.82Z"/><path class="engine-symbol-r" d="M7 6.4h5.7c2.7 0 4.2 1.4 4.2 3.5 0 1.5-.8 2.6-2.1 3l2.9 4.7h-3l-2.6-4.3H9.7v4.3H7zM9.7 8.7V11h2.7c1.1 0 1.7-.4 1.7-1.2s-.6-1.1-1.7-1.1z"/></svg>',
   save: '<svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l2 2v16H5z"/><path d="M8 3v6h8V3"/><path d="M8 21v-7h8v7"/></svg>',
   download: '<svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>',
   report: '<svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6"/><path d="M10 17h4"/></svg>',
@@ -595,7 +596,7 @@ function showActionDialog({ title, message, confirmText = 'Удалить', dang
   dialog.returnValue = '';
   return new Promise(resolve => {
     dialog.addEventListener('close', () => {
-      previousFocus?.isConnected && previousFocus.focus({ preventScroll: true });
+      if(document.activeElement===document.body && previousFocus?.isConnected) previousFocus.focus({preventScroll:true});
       resolve(dialog.returnValue === 'confirm');
     }, { once: true });
     dialog.showModal();
@@ -669,7 +670,7 @@ function syncSettingsIndicator(animate = true) {
 }
 
 function setSettingsTab(tab = 'info') {
-  const allowed = new Set(['info', 'game', 'custom', 'debug', 'experiments']);
+  const allowed = new Set(['info', 'game', 'horizon', 'custom', 'debug', 'experiments']);
   const activeTab = allowed.has(tab) ? tab : 'info';
 
   settingsTabs.forEach((button) => {
@@ -941,18 +942,62 @@ const staticTranslations = {
   'Миры': { en: 'Worlds', es: 'Mundos' }
 };
 
+const betaLanguages=['de','fr','nl','kk','uk'];
+const navigationLabels={
+  Back:['Zurück','Retour','Terug','Артқа','Назад'],
+  Instances:['Instanzen','Instances','Instanties','Жинақтар','Збірки'],
+  'Modrinth instances':['Modrinth-Instanzen','Instances Modrinth','Modrinth-instanties','Modrinth жинақтары','Збірки Modrinth'],
+  'Find instances':['Instanzen suchen','Rechercher des instances','Instanties zoeken','Жинақтарды іздеу','Шукати збірки'],
+  Settings:['Einstellungen','Paramètres','Instellingen','Баптаулар','Налаштування'],
+  Select:['Auswählen','Sélectionner','Selecteren','Таңдау','Вибрати'],
+  'Force close':['Beenden erzwingen','Forcer la fermeture','Geforceerd sluiten','Мәжбүрлеп жабу','Завершити примусово'],
+  Mods:['Mods','Mods','Mods','Модтар','Моди'],
+  Textures:['Texturen','Textures','Texturen','Текстуралар','Текстури'],
+  Shaders:['Shader','Shaders','Shaders','Шейдерлер','Шейдери'],
+  Worlds:['Welten','Mondes','Werelden','Әлемдер','Світи']
+};
+for(const [key,row] of Object.entries(window.languageDrafts))Object.assign(window.extraTranslations[key],row);
+for(const pattern of window.translationPatterns)Object.assign(pattern,window.patternDrafts[pattern.en]);
+for(const row of [...window.backendLabels,...window.interfaceLabels])window.extraTranslations[row.ru]=row;
+window.translationPatterns.push(...window.Localizer.backendPatterns(window.backendPatterns));
+const byEnglish=new Map(Object.values(window.extraTranslations).map(row=>[row.en,row]));
+for(const [i,lang] of betaLanguages.entries()){
+  const translate=en=>navigationLabels[en]?.[i]||byEnglish.get(en)?.[lang]||en;
+  for(const row of Object.values(staticTranslations))row[lang]=translate(row.en);
+  languageStrings[lang]=Object.fromEntries(Object.entries(languageStrings.en).map(([key,en])=>[key,translate(en)]));
+}
 const localizer = new window.Localizer({ ...staticTranslations, ...window.extraTranslations }, () => document.documentElement.lang || 'ru');
-function translateStaticLabels(language) { localizer.refresh(); }
+function translateStaticLabels(language) {
+  localizer.refresh();
+  const [radius,platform,other,name] = ["Скругление","Платформа","Своя","Название"].map(key=>window.extraTranslations[key][language] || key);
+  document.getElementById("profile-radius-label").textContent = radius;
+  for (let index = 0; index < 2; index += 1) {
+    const type = document.getElementById("profile-social-type-" + index);
+    type.setAttribute("aria-label", platform + " " + (index + 1));
+    type.querySelector('option[value="custom"]').textContent = other;
+    const caption = document.getElementById("profile-social-name-" + index);
+    caption.placeholder = name;
+    caption.setAttribute("aria-label", name + " " + (index + 1));
+  }
+}
 function applyLanguage(language) {
   const copy = languageStrings[language] || languageStrings.ru;
   document.documentElement.lang = language || 'ru';
   translateStaticLabels(language || 'ru');
-  const streamerHints = {
-    ru: 'Скрывает окно лаунчера от поддерживаемых способов захвата Windows 10 2004+ / Windows 11. Не гарантирует скрытие во всех программах. Проверьте предпросмотр перед трансляцией. Minecraft и внешние окна не скрываются.',
-    en: 'Excludes the launcher from supported Windows 10 2004+ / Windows 11 capture methods. Not guaranteed in every recorder. Check your preview before streaming. Minecraft and external windows are not hidden.',
-    es: 'Oculta el launcher en los métodos de captura compatibles de Windows 10 2004+ / Windows 11. No se garantiza en todos los grabadores. Comprueba la vista previa. Minecraft y las ventanas externas no se ocultan.'
-  };
-  document.getElementById('streamer-hint').textContent = streamerHints[language] || streamerHints.ru;
+  if (sizeLocale && sizeLocale!==document.documentElement.lang) {
+    if (activeDownloads.size) renderDownloadProgress(activeDownloads.values().next().value);
+    else document.getElementById('download-banner').hidden=true;
+  }
+  const emptyOption=fields.activeInstance?.options[0];
+  if(emptyOption&&!emptyOption.value&&!buildInstances.length){
+    emptyOption.textContent=copy.create;
+    syncCustomSelect(fields.activeInstance);
+  }
+  const offer=document.getElementById('season-offer');
+  if(!offer.hidden)renderSeasonOfferLabel(offer,seasonAt().name,language);
+  if(currentSettings)renderSelectedInstanceHeader();
+  const streamerHints = window.interfaceLabels.find(row=>row.ru.startsWith('Скрывает окно лаунчера'));
+  document.getElementById('streamer-hint').textContent = streamerHints[language] || streamerHints.en;
   renderSystemMemory();
   try { localStorage.setItem('unique-language', language); } catch { }
   const libraryButton = document.getElementById('open-build-library');
@@ -964,6 +1009,7 @@ function applyLanguage(language) {
   });
   document.querySelectorAll('.instance-delete').forEach((button) => { button.textContent = copy.remove; });
   document.querySelectorAll('.instance-content').forEach((button) => { button.textContent = copy[button.dataset.content] || button.textContent; });
+  decorateBuildLibrary();
   renderUpdateStatus(launcherUpdateState);
   if (displayedRelease && !document.getElementById('release-panel').hidden) {
     if (displayedRelease.local) void showCurrentRelease();
@@ -1041,7 +1087,7 @@ function renderActiveInstanceSelect() {
   if (!buildInstances.length) {
     const option = document.createElement('option');
     option.value = '';
-    option.textContent = 'Создать сборку';
+    option.textContent = languageStrings[currentSettings?.language]?.create || languageStrings.ru.create;
     fields.activeInstance.appendChild(option);
     fields.activeInstance.value = '';
     syncCustomSelect(fields.activeInstance);
@@ -1069,7 +1115,7 @@ function renderSelectedInstanceHeader() {
   const instanceId = instance?.id || '';
   const changed = instanceName.dataset.instanceId !== undefined && instanceName.dataset.instanceId !== instanceId;
   instanceName.dataset.instanceId = instanceId;
-  if (instanceName) instanceName.textContent = instance?.name || 'Выберите сборку';
+  if (instanceName) instanceName.textContent = instance?.name || localizer.value('Выберите сборку',{},'text');
   const icon = document.getElementById('launch-instance-icon');
   icon.replaceChildren();
   icon.hidden = !instance;
@@ -1085,7 +1131,7 @@ function renderSelectedInstanceHeader() {
         tag.className = 'instance-version-tag'; tag.textContent = label;
         serverInfo.appendChild(tag);
       }
-    } else serverInfo.textContent = 'Создайте или импортируйте сборку';
+    } else serverInfo.textContent = localizer.value('Создать или импортировать сборку',{},'text');
   }
   if (changed) animatePanel(wallpaperPreview, 'x');
 }
@@ -1096,7 +1142,7 @@ function renderInstanceRail() {
 
   const activeId = currentSettings?.activeInstanceId || fields.activeInstance?.value || '';
   if (!buildInstances.length) {
-    instanceRail.innerHTML = '<span class="instance-rail-empty" title="Создайте или импортируйте сборку">?</span>';
+    instanceRail.innerHTML = '<span class="instance-rail-empty" title="Создать или импортировать сборку">?</span>';
     return;
   }
 
@@ -1112,6 +1158,180 @@ function renderInstanceRail() {
     `;
   }).join('');
 }
+const packOffers = new Map();
+const messageForUI=(key,params)=>window.launcherMessages.message(currentSettings?.language,key,params);
+function packLabel(id) {
+  return packOffers.get(id)?.versions?.length
+    ? messageForUI('updatePack')
+    : messageForUI('packVersions');
+}
+function instancePayload(user, instanceId) {
+  return { nickname:user.nickname, sessionToken:user.sessionToken, instanceId };
+}
+async function scanPacks(user) {
+  if (!window.api.packVersions || !user) return;
+  const items = buildInstances.filter(i => i.source === 'modrinth' && i.modrinthProjectId)
+    .sort((a,b) => Number(b.id === currentSettings.activeInstanceId)-Number(a.id === currentSettings.activeInstanceId));
+  for (const item of items.slice(0,6)) {
+    if (user !== activeUser || launchActive || launcherHidden() || document.body.classList.contains('economy')) return;
+    const data = await window.api.packVersions(instancePayload(user,item.id)).catch(()=>null);
+    if (user !== activeUser || data?.error === 'limit') return;
+    if (data?.success) {
+      packOffers.set(item.id,data);
+      for (const button of instanceList.querySelectorAll('.pack-versions')) {
+        if (button.dataset.instanceId === item.id) setButtonIconText(button,'refresh',packLabel(item.id));
+      }
+    }
+  }
+}
+
+function infoRow(text) {
+  const row = document.createElement('li');
+  row.dataset.level = 'info';
+  row.textContent = text;
+  return row;
+}
+async function managePack(button) {
+  const user=activeUser, id=button.dataset.instanceId, instance=buildInstances.find(i=>i.id===id);
+  if (!user || !instance || launchActive || button.disabled) return;
+  const payload=instancePayload(user,id);
+  button.disabled=true;
+  const title=instance.name;
+  const notice=message=>showActionDialog({title,message,notice:true,confirmText:'OK'});
+  const failure=code=>({
+    unknown:messageForUI('unknownPack'),
+    conflict:messageForUI('localConflict'),
+    incompatible:messageForUI('incompatible'),
+    busy:messageForUI('packBusy'),
+    limit:messageForUI('rateLimit'),
+    recovery:messageForUI('rollbackError')
+  })[code] || messageForUI('packError');
+  try {
+    const data=await window.api.packVersions({...payload,manual:true});
+    if (activeUser!==user) return;
+    if (!data.success && data.error==='unknown') {
+      // A legacy project ID identifies a catalog, never the installed archive.
+      const projectId=instance.modrinthProjectId;
+      const warning=messageForUI('packReadOnly');
+      const current=()=>activeUser===user && !launchActive && buildInstances.some(i=>i.id===id && i.modrinthProjectId===projectId);
+      if (!/^[a-zA-Z0-9]{1,64}$/.test(projectId)) return notice(warning);
+      try {
+        const {project}=await window.api.getModrinthProject({projectId});
+        if (!current()) return;
+        if (project?.id!==projectId || project.type!=='modpack') return notice(warning);
+        const {minecraftVersion,loader}=instance;
+        const result=await window.api.getModrinthProjectVersions({projectId,type:'modpack',minecraftVersion,loader});
+        if (!current()) return;
+        const rows=result.versions?.filter(v=>v.projectId===projectId && v.gameVersions.includes(minecraftVersion)
+          && v.loaders.includes(loader) && v.files.some(f=>f.filename.endsWith('.mrpack')))
+          .slice(0,8).map(v=>infoRow([String(v.versionNumber||v.id).slice(0,120),v.versionType].join(' · ')));
+        if (!result.success || !rows?.length) return notice(warning);
+        return showActionDialog({title,message:warning+'\n\n'+messageForUI('packCatalogOnly')+' · '+minecraftVersion+' · '+loader,
+          rows,notice:true,confirmText:'OK'});
+      } catch { if (current()) return notice(warning); return; }
+    }
+    if (!data.success) return notice(failure(data.error));
+    packOffers.set(id,data);
+    setButtonIconText(button,'refresh',packLabel(id));
+    const choices=data.versions.slice();
+    if (data.rollback) choices.push({rollback:true,label:messageForUI('rollback')+' '+data.rollback});
+    const heading=[data.label,data.channel,'Minecraft '+data.game,data.loader].join(' · ');
+    if (!choices.length) return notice(data.error ? failure(data.error) : heading+'\n'+messageForUI('noUpdates'));
+    let selection=choices[0];
+    const notes=infoRow('');
+    const preview=()=>{notes.textContent=selection.notes || (selection.rollback ? messageForUI('restoreFiles') : messageForUI('noChanges'));};
+    preview();
+    const rows=choices.map(item=>{
+      const row=infoRow('');
+      const label=document.createElement('label');
+      const radio=document.createElement('input');
+      radio.type='radio'; radio.name='pack-choice'; radio.checked=item===selection;
+      radio.onchange=()=>{selection=item;preview();};
+      label.append(radio,' '+item.label); row.append(label);return row;
+    });
+    if (data.error) rows.unshift(infoRow(failure(data.error)));
+    const message=heading+'\n'+messageForUI('backupWarning');
+    if (!await showActionDialog({title,message,rows:[...rows,notes],confirmText:messageForUI('apply')})) return;
+    if (activeUser!==user || launchActive || !buildInstances.some(i=>i.id===id)) return;
+    const result=await window.api.packApply({...payload,from:data.version,to:selection.version,rollback:!!selection.rollback});
+    if (activeUser!==user) return;
+    if (!result.success) return notice(failure(result.error));
+    packOffers.delete(id);
+    setButtonIconText(button,'refresh',packLabel(id));
+    return notice(messageForUI('filesChanged')+window.launcherMessages.number(currentSettings.language,result.count));
+  } catch { if (user===activeUser) return notice(failure()); }
+  finally {button.disabled=false;}
+}
+
+const localStates=new Map([
+  ['enabled','enabled включён включен activado aktiviert activé ingeschakeld увімкнено қосулы'],
+  ['disabled','disabled отключён отключен desactivado deaktiviert désactivé uitgeschakeld вимкнено өшірулі'],
+  ['update','update обновление actualizar aktualisierung mise-à-jour оновлення жаңарту']
+].flatMap(([state,list])=>list.split(' ').map(term=>[term,state])));
+function localMatches(words,text,enabled,update){
+  const lower=text.toLowerCase();
+  return words.every(word=>{
+    const state=localStates.get(word);
+    if(state==='update')return update;
+    if(state&&enabled!==null)return enabled===(state==='enabled');
+    return lower.includes(word);
+  });
+}
+const buildIconPaths = {
+  compare: 'M12 3v18M3 5h6v14H3zM15 5h6v14h-6z',
+  select: 'M4 12h15m-6-6 6 6-6 6',
+  selected: 'm4 12 5 5L20 6',
+  edit: 'M4 6h4m4 0h8M4 12h9m4 0h3M4 18h2m4 0h10M8 4h4v4H8zM13 10h4v4h-4zM6 16h4v4H6z',
+  mods: 'M3 4h6a3 3 0 1 1 6 0h5v6a3 3 0 1 0 0 6v5H3v-6a3 3 0 1 0 0-6z',
+  resourcepack: 'M3 4h18v16H3zM3 16l6-6 5 5 3-3 4 4M16 8h1',
+  shader: 'M10 3l2 7 7 2-7 2-2 7-2-7-6-2 6-2zM19 2v6m-3-3h6',
+  favorite: 'm12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
+  server: 'M3 4h18v6H3zM3 14h18v6H3zM6 7h2m-2 10h2'
+};
+
+function addBuildIcon(element, key) {
+  if (!element || element.querySelector('svg')) return;
+  const template = document.createElement('template');
+  template.innerHTML = SVG_ICONS[key] || '<svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="' + buildIconPaths[key] + '"/></svg>';
+  const icon = template.content.firstElementChild;
+  icon.classList.add('build-symbol');
+  element.prepend(icon);
+}
+
+function decorateBuildLibrary() {
+  for (const engine of ['java', 'horizon']) {
+    const tab = engine === 'java' ? 'game' : 'horizon';
+    const selectors = '#engine-picker [data-engine="' + engine + '"], [data-settings-tab="' + tab + '"]';
+    document.querySelectorAll(selectors).forEach(node => addBuildIcon(node, engine));
+  }
+  document.querySelectorAll('[data-settings-group="horizon"] h3').forEach(node => addBuildIcon(node, 'horizon'));
+  const javaSection = document.getElementById('install-java')?.closest('.panel-section');
+  addBuildIcon(javaSection?.querySelector('h3'), 'java');
+  document.querySelectorAll('[data-instance-engine-icon]').forEach(node => addBuildIcon(node, node.dataset.instanceEngineIcon));
+  const icons = {
+    '.view-header h2':'catalog', '[data-engine="all"]':'catalog', '[data-engine="java"]':'java',
+    '[data-engine="horizon"]':'horizon', '#shared-manager':'link', '.tiny-button.instance-edit':'edit',
+    '.instance-compare':'compare', '.instance-share':'link', '.instance-crashes':'report',
+    '.instance-server':'server', '.instance-delete':'trash', '.pack-versions':'refresh'
+  };
+  for (const [selector,key] of Object.entries(icons)) {
+    document.querySelectorAll('.library-panel[data-section-panel="library"] ' + selector).forEach(node => addBuildIcon(node,key));
+  }
+  document.querySelectorAll('.library-panel[data-section-panel="library"] .instance-select').forEach(button => {
+    const active = button.closest('.instance-card').classList.contains('active');
+    button.setAttribute('aria-pressed', String(active));
+    addBuildIcon(button, active ? 'selected' : 'select');
+  });
+  document.querySelectorAll('.library-panel[data-section-panel="library"] .instance-content').forEach(button => {
+    addBuildIcon(button, button.dataset.content === 'worlds' ? 'world' : button.dataset.content);
+  });
+  document.querySelectorAll('.library-panel[data-section-panel="library"] .instance-favorite').forEach(button => {
+    const label = button.getAttribute('aria-pressed') === 'true' ? '★ В избранном' : '☆ В избранное';
+    button.textContent = localizer.value(label, {}, 'text').replace(/^[★☆]\s*/, '');
+    addBuildIcon(button, 'favorite');
+  });
+}
+
 function renderInstanceList() {
   if (!instanceList) return;
 
@@ -1122,10 +1342,11 @@ function renderInstanceList() {
 
   const activeId = currentSettings?.activeInstanceId || fields.activeInstance?.value || '';
   const query = document.getElementById('instance-search').value.trim().toLowerCase();
+  const words=query.split(/\s+/);
   const sort = document.getElementById('instance-sort').value;
   const engine = document.querySelector('#engine-filter [aria-pressed="true"]').dataset.engine;
   const visible = buildInstances.filter(instance => engine === 'all' || (instance.engine || 'java') === engine)
-    .filter(instance => `${instance.name} ${instance.minecraftVersion} ${instance.loader}`.toLowerCase().includes(query));
+    .filter(instance=>localMatches(words,[instance.name,instance.id,instance.minecraftVersion,instance.loader,instance.loaderVersion,instance.engine,instance.modrinthProjectId,instance.modrinthSlug].join(' '),null,Boolean(packOffers.get(instance.id)?.versions?.length)));
   visible.sort((a, b) => sort === 'newest' ? String(b.createdAt).localeCompare(String(a.createdAt)) : (sort === 'favorite' ? Number(b.favorite) - Number(a.favorite) : 0) || a.name.localeCompare(b.name));
   instanceList.innerHTML = visible.map((instance) => {
     const active = instance.id === activeId;
@@ -1135,13 +1356,18 @@ function renderInstanceList() {
         <button class="instance-icon instance-edit" type="button" data-instance-id="${escapeHtml(instance.id)}" title="Изменить аватарку и название" aria-label="Изменить оформление сборки">${instance.icon ? `<img src="${escapeHtml(instance.icon)}" alt="" loading="lazy" />` : escapeHtml(String(instance.name || 'U').slice(0, 2).toUpperCase())}</button>
         <div>
           <strong>${instance.favorite ? '★ ' : ''}${escapeHtml(instance.name)}</strong>
-          <span>${escapeHtml(instance.minecraftVersion)} · ${escapeHtml(instanceEngineLabel(instance))} · <span>${escapeHtml(source)}</span></span>
+          <span>${escapeHtml(instance.minecraftVersion)} · <span data-instance-engine-icon="${instance.engine === 'horizon' ? 'horizon' : 'java'}">${escapeHtml(instanceEngineLabel(instance))}</span> · <span>${escapeHtml(source)}</span></span>
         </div>
         <button class="tiny-button instance-select" type="button" data-instance-id="${escapeHtml(instance.id)}">
           ${active ? 'Выбрано' : 'Выбрать'}
         </button>
         <div class="instance-content-actions" aria-label="Управление содержимым сборки">
           <button class="tiny-button instance-edit" type="button" data-instance-id="${escapeHtml(instance.id)}">Настройки сборки</button>
+          ${instance.source === 'modrinth' && instance.modrinthProjectId ? '<button type="button" class="tiny-button pack-versions" data-instance-id="'+escapeHtml(instance.id)+'">'+packLabel(instance.id)+'</button>' : ''}
+          ${buildInstances.length>1?'<button type="button" class="tiny-button instance-compare" data-instance-id="'+escapeHtml(instance.id)+'">'+messageForUI('compare')+'</button>':''}
+          ${instance.engine!=='horizon'?'<button type="button" class="tiny-button instance-share" data-instance-id="'+escapeHtml(instance.id)+'">'+messageForUI('shared')+'</button>':''}
+          <button type="button" class="tiny-button instance-crashes" data-instance-id="${escapeHtml(instance.id)}">${messageForUI('crashes')}</button>
+          ${instance.engine!=='horizon'?'<button type="button" class="tiny-button instance-server" data-instance-id="'+escapeHtml(instance.id)+'">'+messageForUI('server')+'</button>':''}
           <button class="tiny-button instance-favorite" type="button" data-instance-id="${escapeHtml(instance.id)}" aria-pressed="${Boolean(instance.favorite)}">${instance.favorite ? '★ В избранном' : '☆ В избранное'}</button>
           <button class="tiny-button instance-content" type="button" data-instance-id="${escapeHtml(instance.id)}" data-content="mods">Моды</button>
           <button class="tiny-button instance-content" type="button" data-instance-id="${escapeHtml(instance.id)}" data-content="resourcepack">Текстуры</button>
@@ -1152,6 +1378,7 @@ function renderInstanceList() {
       </article>
     `;
   }).join('') || '<div class="empty-row">По запросу ничего не найдено.</div>';
+  decorateBuildLibrary();
 }
 
 let editingInstanceId = '';
@@ -1356,16 +1583,229 @@ async function createBuildInstance() {
   } finally { createInstanceButton.disabled = false; }
 }
 
-async function importExistingInstance() {
-  if (!window.api.chooseDirectory || !window.api.importExistingBuildInstance) return;
-  const folder = await window.api.chooseDirectory();
-  if (!folder) return;
-  if (buildLibraryStatus) buildLibraryStatus.textContent = `Importing ${folder.name}...`;
-  const result = await window.api.importExistingBuildInstance({
-    nickname: activeUser?.nickname || '',
-    sourcePath: folder.path,
-    name: folder.name
+function choiceRow(label, input) {
+  const row=infoRow(''), wrap=document.createElement('label');
+  wrap.append(input,' '+label);
+  row.append(wrap);
+  return row;
+}
+document.getElementById('shared-manager').addEventListener('click',async()=>{
+  const user=activeUser, items=buildInstances.slice(), title=messageForUI('shared');
+  if(!user||launchActive)return;
+  const java=items.filter(i=>i.engine!=='horizon');
+  const notice=(message,rows=[])=>showActionDialog({title,message,rows,notice:true,confirmText:'OK'});
+  if(java.length<2)return notice(messageForUI('needTwo'));
+  const request=(id,extra={})=>window.api.sharedOptions({...instancePayload(user,id),...extra});
+  const states=new Map();
+  for(const item of java){
+    if(activeUser!==user||launchActive)return;
+    states.set(item.id,await request(item.id));
+  }
+  if(activeUser!==user)return;
+  const source=document.createElement('select');
+  for(const item of java)source.add(new Option(item.name+' · '+item.minecraftVersion+' · '+item.loader,item.id));
+  source.id='sync-source';
+  const rows=[choiceRow(messageForUI('source'),source)],targets=[];
+  for(const item of items){
+    const check=document.createElement('input');
+    check.type='checkbox';check.dataset.syncTarget=item.id;
+    const state=states.get(item.id);
+    const prior=java.find(i=>i.id===state?.source);
+    const row=choiceRow(item.name+' · '+item.minecraftVersion+' · '+item.loader+(prior?' ← '+prior.name:''),check);
+    const status=document.createElement('small');
+    row.append(status);rows.push(row);
+    targets.push({check,item,status,state});
+  }
+  source.onchange=()=>{
+    const src=java.find(i=>i.id===source.value);
+    for(const {check,item,status,state} of targets){
+      check.checked=false;
+      const self=item.id===src.id;
+      check.disabled=self||!state?.success||src.minecraftVersion!==item.minecraftVersion||
+        src.loader!==item.loader||(src.loaderVersion||'')!==(item.loaderVersion||'');
+      status.textContent=self?messageForUI('source'):check.disabled?messageForUI('unavailable'):
+        state.source?messageForUI('enabled'):messageForUI('disabled');
+    }
+  };
+  source.onchange();
+  const groups={};
+  for(const [key,label] of Object.entries(syncLabels())){
+    const box=groups[key]=document.createElement('input');
+    box.type='checkbox';box.dataset.syncGroup=key;rows.push(choiceRow(label,box));
+  }
+  const message=messageForUI('syncPrompt');
+  if(!await showActionDialog({title,rows,message,confirmText:messageForUI('captureTemplate')}))return;
+  const selected=targets.filter(t=>t.check.checked&&!t.check.disabled);
+  const categories=Object.keys(groups).filter(k=>groups[k].checked);
+  if(activeUser!==user)return;
+  if(!selected.length||!categories.length)return notice(messageForUI('chooseTargets'));
+  const results=[];
+  for(const {item} of selected){
+    if(activeUser!==user||launchActive)return;
+    const result=await request(item.id,{action:'save',source:source.value,groups:categories});
+    results.push(infoRow(item.name+' · '+(result.success?messageForUI('saved'):messageForUI('checkOptions'))));
+  }
+  if(activeUser===user)return notice(messageForUI('results'),results);
+});
+function syncLabels(){
+  return {graphics:messageForUI('graphics'),sound:messageForUI('sound'),controls:messageForUI('controls'),language:messageForUI('language'),game:messageForUI('gameplay')};
+}
+async function configureServer(id) {
+  const user=activeUser,target=buildInstances.find(i=>i.id===id);
+  if(!target||!user||launchActive)return;
+  const request=extra=>window.api.favoriteServer({...instancePayload(user,id),...extra});
+  const {success,server}=await request({});
+  if(user!==activeUser)return;
+  const title=target.name+' · '+messageForUI('server');
+  if(!success)return showActionDialog({title,notice:true,confirmText:'OK',message:messageForUI('serverVersions')});
+  const action=document.createElement('select');
+  if(server)action.add(new Option(messageForUI('playServer'),'play'));
+  action.add(new Option(messageForUI('save'),'save'));
+  if(server)action.add(new Option(messageForUI('remove'),'remove'));
+  const rows=[choiceRow(messageForUI('action'),action)],fields={};
+  for(const [key,label] of Object.entries({name:messageForUI('name'),host:messageForUI('address'),port:messageForUI('port')})){
+    const input=fields[key]=document.createElement('input');
+    input.value=server?.[key]??(key==='port'?'25565':'');
+    input.oninput=()=>{action.value='save';};
+    rows.push(choiceRow(label,input));
+  }
+  if(!await showActionDialog({title,rows,confirmText:messageForUI('confirm'),message:messageForUI('serverJoin')})||activeUser!==user||launchActive)return;
+  if(action.value==='play'){
+    if(['name','host','port'].some(k=>String(server[k])!==fields[k].value))return configureServer(id);
+    await selectBuildInstance(id);
+    if(user===activeUser&&!launchActive&&getActiveBuildInstance()?.id===id)await launchMinecraft({id,host:server.host,port:server.port});
+    return;
+  }
+  const result=await request({action:action.value,name:fields.name.value,host:fields.host.value,port:fields.port.value});
+  if(!result.success&&user===activeUser)return showActionDialog({title,notice:true,confirmText:'OK',message:messageForUI('checkServer')});
+}
+async function configureShared(id) {
+  const user=activeUser, target=buildInstances.find(i=>i.id===id);
+  if(!user||!target||launchActive)return;
+  const request=extra=>window.api.sharedOptions({...instancePayload(user,id),...extra});
+  const state=await request({});
+  if(user!==activeUser)return;
+  const title=target.name+' · '+messageForUI('shared');
+  const error=()=>showActionDialog({title,notice:true,confirmText:'OK',message:messageForUI('syncError')});
+  if(!state.success)return error();
+  const sources=buildInstances.filter(i=>i.id!==id&&i.engine!=='horizon'&&i.minecraftVersion===target.minecraftVersion&&i.loader===target.loader&&(i.loaderVersion||'')===(target.loaderVersion||''));
+  const select=document.createElement('select');
+  for(const item of sources)select.add(new Option(item.name,item.id,false,item.id===state.source));
+  const action=document.createElement('select');
+  if(sources.length)action.add(new Option(messageForUI('captureTemplate'),'save'));
+  if(state.source){
+    action.add(new Option(messageForUI('disable'),'disable'));
+    action.add(new Option(messageForUI('restore'),'restore'));
+  }
+  if(!action.length)return showActionDialog({title,notice:true,confirmText:'OK',message:messageForUI('matchingJava')});
+  const rows=[choiceRow(messageForUI('action'),action)];
+  if(sources.length)rows.push(choiceRow(messageForUI('source'),select));
+  const fields={};
+  for(const [key,label] of Object.entries(syncLabels())){
+    const input=fields[key]=document.createElement('input');
+    input.type='checkbox';input.checked=state.groups.includes(key);rows.push(choiceRow(label,input));
+  }
+  const exceptions=infoRow(''),details=document.createElement('details'),summary=document.createElement('summary');
+  summary.textContent=messageForUI('keepLocal');
+  details.append(summary);
+  for(const [group,keys] of Object.entries(state.categories)){
+    const section=document.createElement('fieldset');
+    const legend=document.createElement('legend');
+    legend.textContent=syncLabels()[group];
+    section.append(legend);
+    for(const key of keys){
+      const label=document.createElement('label'),input=document.createElement('input');
+      input.type='checkbox';input.value=key;input.checked=state.exclude.includes(key);
+      label.append(input,' '+key);section.append(label);
+    }
+    section.hidden=!fields[group].checked;
+    fields[group].onchange=()=>{section.hidden=!fields[group].checked;};
+    details.append(section);
+  }
+  details.className='sync-exceptions';
+  exceptions.append(details);rows.push(exceptions);
+  action.onchange=()=>{exceptions.hidden=action.value!=='save';};
+  action.onchange();
+  if(!await showActionDialog({title,rows,confirmText:messageForUI('confirm'),message:messageForUI('restoreWarning')})||user!==activeUser)return;
+  const result=await request({action:action.value,source:select.value,exclude:Array.from(details.querySelectorAll('input:checked'),box=>box.value),groups:Object.keys(fields).filter(k=>fields[k].checked)});
+  if(activeUser===user&&!result.success)return error();
+}
+async function compareInstance(id) {
+  const user=activeUser, current=buildInstances.find(i=>i.id===id);
+  if(!user || !current) return;
+  const others=buildInstances.filter(i=>i.id!==id);
+  if (!others.length) return;
+  let other=others[0];
+  const rows=others.map(item=>{
+    const radio=document.createElement('input');
+    radio.type='radio';radio.name='compare-to';radio.checked=other===item;radio.onchange=()=>{other=item;};
+    const row = choiceRow(item.name+' · '+item.minecraftVersion+' · '+instanceEngineLabel(item),radio);
+    row.className = 'build-comparison';
+    addBuildIcon(row.querySelector('label'), item.engine === 'horizon' ? 'horizon' : 'java');
+    return row;
   });
+  const compare=messageForUI('compare');
+  if(!await showActionDialog({title:current.name,message:messageForUI('otherInstance'),rows,confirmText:compare}) || activeUser!==user) return;
+  const result=await window.api.compareProfiles({...instancePayload(user,id),left:id,right:other.id});
+  if(user!==activeUser) return;
+  const format = new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1});
+  const details = [current,other].map((item,i) => {
+    const row = infoRow('');
+    row.className = 'build-comparison';
+    const title = document.createElement('strong');
+    title.textContent = item.name;
+    addBuildIcon(title, item.engine === 'horizon' ? 'horizon' : 'java');
+    row.append(title, [item.minecraftVersion,instanceEngineLabel(item),item.loaderVersion,
+      result.success ? format.format(result.sizes[i]/1048576)+' MiB' : ''].filter(Boolean).join(' · '));
+    return row;
+  });
+  const changes = (result.changes || []).map(item => {
+    const row = infoRow('');
+    row.className = 'build-comparison build-change';
+    const mark = document.createElement('strong');
+    mark.textContent = item.kind;
+    const detail = document.createElement('span');
+    detail.textContent = [item.name, item.modId,
+      item.modVersion && [item.previousVersion,item.modVersion].filter(Boolean).join(' → '),
+      item.disabled && messageForUI('disabled'),
+      item.hash && [item.previous,item.hash].filter(Boolean).map(hash=>hash.slice(0,12)).join(' → ')
+    ].filter(Boolean).join(' · ');
+    row.append(mark,detail);
+    return row;
+  });
+  await showActionDialog({title:compare,notice:true,confirmText:'OK',message:result.success?
+    messageForUI('compareLegend'):
+    messageForUI('fileRead'),
+    rows:[...details,...changes]});
+}
+
+async function importExistingInstance() {
+  const user=activeUser;
+  if(!user || !window.api.discoverProfiles) return;
+  const folder=await window.api.chooseDirectory();
+  if(!folder?.path || activeUser!==user) return;
+  const payload={...instancePayload(user),sourcePath:folder.path};
+  const answer=await window.api.discoverProfiles(payload);
+  if(activeUser!==user) return;
+  const list=answer.profiles||[];
+  let index=list.findIndex(p=>p.supported);
+  const rows=list.map((p,n)=>{
+    const input=document.createElement('input');
+    input.type='radio';input.disabled=!p.supported;input.name='import-profile';input.checked=n===index;
+    input.onchange=()=>{index=n;};
+    return choiceRow([p.name,p.kind,p.version,p.loader,!p.supported?messageForUI('unsupported'):''].filter(Boolean).join(' · '),input);
+  });
+  const worlds=document.createElement('input'),prefs=document.createElement('input');
+  worlds.type=prefs.type='checkbox';
+  if(index>=0) rows.push(choiceRow(messageForUI('copyWorlds'),worlds),
+    choiceRow(messageForUI('copyOptions'),prefs));
+  const confirmed=await showActionDialog({title:messageForUI('importInstance'),rows,
+    message:index<0?messageForUI('noCompatible'):
+    messageForUI('importWarning'),
+    notice:index<0,confirmText:index<0?'OK':messageForUI('importAction')});
+  if(!confirmed || index<0 || activeUser!==user) return;
+  const result=await window.api.importExistingBuildInstance({...payload,...list[index],index,worlds:worlds.checked,options:prefs.checked});
+  if(activeUser!==user)return;
   if (!result.success) {
     if (buildLibraryStatus) buildLibraryStatus.textContent = result.error || 'Import failed.';
     return;
@@ -1377,7 +1817,7 @@ async function importExistingInstance() {
   renderInstanceList();
   renderInstanceRail();
   await refreshMods();
-  if (buildLibraryStatus) buildLibraryStatus.textContent = `Imported ${result.instance?.name || folder.name}.`;
+  if (buildLibraryStatus) buildLibraryStatus.textContent = messageForUI('imported',{name:result.instance?.name||folder.name});
   openBuildLibrary();
 }
 
@@ -1386,7 +1826,7 @@ async function importMrpack() {
   if (!window.api.chooseFile || !window.api.importModrinthModpack) return;
   const file = await window.api.chooseFile({ filters: [{ name: 'Modrinth modpack', extensions: ['mrpack'] }] });
   if (!file) return;
-  if (buildLibraryStatus) buildLibraryStatus.textContent = `Importing ${file.name}...`;
+  if (buildLibraryStatus) buildLibraryStatus.textContent = messageForUI('importing',{name:file.name});
   const result = await window.api.importModrinthModpack({
     nickname: activeUser?.nickname || '',
     filePath: file.path,
@@ -1414,7 +1854,7 @@ async function importMrpack() {
     quiltLoaderVersion: result.quiltLoaderVersion || currentSettings?.quiltLoaderVersion || 'latest'
   });
   await refreshMods();
-  if (buildLibraryStatus) buildLibraryStatus.textContent = `Imported ${result.packName || file.name}. Files: ${result.installedCount || 0}.`;
+  if (buildLibraryStatus) buildLibraryStatus.textContent = messageForUI('imported',{name:result.packName||file.name})+' '+messageForUI('installedCount',{count:result.installedCount||0});
   openBuildLibrary();
 }
 
@@ -1446,7 +1886,7 @@ async function selectBuildProfile(profileId, fromCatalog = false) {
   await saveSettings({ buildProfile: profileId });
   if (fromCatalog && buildLibraryStatus) {
     const profile = buildProfileOptions.find((entry) => entry.id === profileId);
-    buildLibraryStatus.textContent = `Скачиваю ${getBuildProfileTitle(profile)}...`;
+    buildLibraryStatus.textContent = messageForUI('downloadingItem',{name:getBuildProfileTitle(profile)});
   }
   if (fromCatalog && window.api.installBuildProfile) {
     const result = await window.api.installBuildProfile({
@@ -1465,7 +1905,7 @@ async function selectBuildProfile(profileId, fromCatalog = false) {
 
   if (fromCatalog && buildLibraryStatus) {
     const profile = buildProfileOptions.find((entry) => entry.id === profileId);
-    buildLibraryStatus.textContent = `${getBuildProfileTitle(profile)} подготовлена. Можно запускать игру.`;
+    buildLibraryStatus.textContent = messageForUI('readyInstance',{name:getBuildProfileTitle(profile)});
   }
 }
 
@@ -1524,6 +1964,24 @@ function renderLaunchLog(reset = false) {
   document.getElementById('clear-log').disabled = !launchLogEntries.length;
   if (follow) launchLog.scrollTop = launchLog.scrollHeight;
 }
+// Redact before rendering so selecting only part of a value cannot bypass
+// masking. Preserve exception names, versions, file names and stack frames.
+function privateLogLine(line, user) {
+  const safe=user?.sessionToken?line.split(user.sessionToken).join('[REDACTED]'):line;
+  let output=safe
+    .replace(/(\b(?:set-)?cookie["']?[ \t]*[:=])[^\r\n]*/gi,'$1[REDACTED]')
+    .replace(/(\b(?:Bearer|Basic)[ \t]+)[^\s,"']+/gi,'$1[REDACTED]')
+    .replace(/(\b(?:[\w.-]{0,64}token|signature|password|client[_-]?secret|(?:x-)?api[_-]?key|auth\.hwid|sessionid|xuid|uuid|username)["']?[ \t]*(?:[=:][ \t]*|[ \t]+))(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,"'&]+)/gi,'$1[REDACTED]')
+    .replace(/([\\/](?:users|home)[\\/]+)[^\\/\r\n]+(?=[\\/]|$)/gi,'$1[USER]')
+    .replace(/\b[a-z0-9._%+-]{1,64}@[a-z0-9.-]+\.[a-z]{2,}\b/gi,'[EMAIL]')
+    .replace(/\b(?:[a-f0-9]{32}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})\b/gi,'[ID]')
+    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[IP]');
+  if(/^[a-z0-9_]{3,16}$/i.test(user?.nickname||'')){
+    output=output.replace(new RegExp('\\b'+user.nickname+'\\b','gi'),'[PLAYER]');
+  }
+  return output;
+}
+
 function appendLog(value, fallbackLevel = 'info') {
   const text = String(value?.message ?? value ?? '').trim();
   if (!text || text.startsWith('[lifecycle]')) return;
@@ -1531,7 +1989,7 @@ function appendLog(value, fallbackLevel = 'info') {
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim() || line.trimStart().startsWith('[lifecycle]')) continue;
     const level = explicitLevel || (/\b(error|fatal|severe)\b|ошибк|ошибка|аварийн/i.test(line) ? 'error' : /\bwarn(?:ing)?\b|предупрежден/i.test(line) ? 'warn' : /\bdebug\b/i.test(line) ? 'debug' : fallbackLevel);
-    launchLogEntries.push({ level, message: localizer.value(line.replace(/^\[(?:debug|error|warn|info)\]\s*/i, ''), {}, 'text').slice(0, 8192) });
+    launchLogEntries.push({ level, message: localizer.value(privateLogLine(line,activeUser).replace(/^\[(?:debug|error|warn|info)\]\s*/i, ''), {}, 'text').slice(0, 8192) });
   }
   launchLogEntries.splice(0, Math.max(0, launchLogEntries.length - 400));
   let characters = launchLogEntries.reduce((total, entry) => total + entry.message.length, 0);
@@ -2090,11 +2548,16 @@ function drawPlayerPreview() {
     parts.push(...createPosedCuboid([0, bodyY - (2 * px), (bodyDepth / 2) + (1.5 * px)], [10 * px, 16 * px, 0.5 * px], colors.cape, textures.cape, capePose));
   }
 
-  const centerX = width / 2;
-  const centerY = height - 32;
-  const scale = 74 * playerPreview.zoom;
-  const projectedFaces = parts.map((face) => {
-    const points = face.vertices.map((point) => projectPoint(point, centerX, centerY, scale));
+  const projected = parts.map(face => face.vertices.map(point => projectPoint(point, 0, 0, 1)));
+  const vertices = projected.flat();
+  const xs = vertices.map(point => point.x), ys = vertices.map(point => point.y);
+  const left = Math.min(...xs), right = Math.max(...xs);
+  const top = Math.min(...ys), bottom = Math.max(...ys);
+  const scale = Math.min(width * 0.8 / (right - left), height * 0.82 / (bottom - top)) * playerPreview.zoom;
+  const centerX = (width - (left + right) * scale) / 2;
+  const centerY = (height - (top + bottom) * scale) / 2;
+  const projectedFaces = parts.map((face, index) => {
+    const points = projected[index].map(({x,y,z}) => ({ x:centerX + x * scale, y:centerY + y * scale, z }));
     return {
       color: face.color,
       texture: face.texture,
@@ -2324,16 +2787,17 @@ function seasonAt(date = new Date()) {
   return { name, key: name + '-' + (date.getFullYear() - Number(month === 1)) };
 }
 
+function renderSeasonOfferLabel(offer,name,language){
+  const range=name==='winter'?'❄ 01.12 – 10.01':'🎃 17.10 – 02.11';
+  offer.firstElementChild.textContent=range+' · '+window.launcherMessages.message(language,'offerSeason');
+}
 function offerSeason() {
   const offer = document.getElementById('season-offer');
   const { name, key } = seasonAt();
   const a = currentSettings?.appearance || {};
   offer.hidden = name === 'normal' || Boolean(a.season) || a.newYear || a.seasonOffer === key;
   if (offer.hidden) return;
-  const range = name === 'winter' ? '❄ 01.12 – 10.01' : '🎃 17.10 – 02.11';
-  offer.firstElementChild.textContent = range + ' · ' + ({
-    en: 'Enable automatic seasonal themes?', es: '¿Activar temas automáticos?'
-  }[currentSettings.language] || 'Включить сезонные темы автоматически?');
+  renderSeasonOfferLabel(offer,name,document.documentElement.lang);
   offer.querySelectorAll('button').forEach((button, index) => {
     button.onclick = async () => {
       offer.hidden = true;
@@ -2361,6 +2825,14 @@ function getAppearanceFromFields() {
 
 const appearanceAccents = { violet: '#b9a3e3', cyan: '#8bcfd3', emerald: '#80ce86', rose: '#e5a6b2' };
 
+function applySidebar(collapsed) {
+  document.body.classList.toggle('sidebar-collapsed', collapsed);
+  const sidebarToggle = document.getElementById('sidebar-toggle');
+  sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
+  const sidebarLabel = localizer.value(collapsed ? 'Развернуть меню' : 'Свернуть меню', {}, 'text');
+  sidebarToggle.setAttribute('aria-label', sidebarLabel); sidebarToggle.title = sidebarLabel;
+}
+
 function applyAppearance(appearanceOverride = null) {
   const appearance = appearanceOverride || currentSettings?.appearance || {};
   const theme = ['cosmic', 'light', 'deep', 'contrast', 'oled'].includes(appearance.theme) ? appearance.theme : 'cosmic';
@@ -2387,11 +2859,7 @@ function applyAppearance(appearanceOverride = null) {
   const transparency = Math.max(0, Math.min(70, Number(appearance.transparency) || 0));
   document.body.style.setProperty('--surface-opacity', String(1 - transparency / 100));
   document.getElementById('interface-transparency-value').textContent = `${transparency}%`;
-  document.body.classList.toggle('sidebar-collapsed', appearance.sidebarCollapsed === true);
-  const sidebarToggle = document.getElementById('sidebar-toggle');
-  sidebarToggle.setAttribute('aria-expanded', String(appearance.sidebarCollapsed !== true));
-  const sidebarLabel = localizer.value(appearance.sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню', {}, 'text');
-  sidebarToggle.setAttribute('aria-label', sidebarLabel); sidebarToggle.title = sidebarLabel;
+  applySidebar(appearance.sidebarCollapsed === true);
   for (const property of ['--accent', '--accent-2', '--primary', '--primary-2']) {
     document.body.style.setProperty(property, `#${hex}`);
   }
@@ -3022,6 +3490,46 @@ function setStatusText(element, text, type = '') {
   element.dataset.type = type;
 }
 
+const localModSearch=document.getElementById('local-mod-search');
+const localModCount=document.getElementById('local-mod-count');
+function filterLocalMods() {
+  if(!localModSearch || !modrinthInstalledMods) return;
+  const active=getActiveBuildInstance();
+  const label=messageForUI('findMods');
+  localModSearch.placeholder=label+' · Ctrl+F';
+  localModSearch.setAttribute('aria-label',label);
+  localModSearch.hidden=activeContentType!=='mods';
+  if (localModSearch.dataset.instance!==active?.id) {
+    localModSearch.value='';
+    localModSearch.dataset.instance=active?.id||'';
+  }
+  const words=localModSearch.value.toLowerCase().trim().split(/\s+/);
+  let count=0,total=0;
+  for(const row of modrinthInstalledMods.children) {
+    if(!row.dataset.indexText)continue;
+    total++;
+    const visible=localMatches(words,[row.dataset.indexText,active?.minecraftVersion,active?.loader].join(' '),
+      !row.classList.contains('disabled-mod'),Boolean(row.querySelector('.mod-update:not([hidden])'))) || row.classList.contains('pending-delete');
+    row.hidden=!visible;
+    if(visible) count++;
+  }
+  localModCount.hidden=localModSearch.hidden || !localModSearch.value;
+  localModCount.textContent=count?count+' / '+total:messageForUI('noMatches');
+  updateAllMods.disabled=modBatchBusy || launchActive || Boolean(localModSearch.value.trim());
+}
+localModSearch.addEventListener('input',filterLocalMods);
+document.addEventListener('keydown',event=>{
+  if(event.defaultPrevented || document.querySelector('dialog[open]'))return;
+  const input=launcherScreen.dataset.activeSection==='library'?document.getElementById('instance-search'):
+    launcherScreen.dataset.activeSection==='mods'?localModSearch:null;
+  if(!input || !input.getClientRects().length)return;
+  if((event.ctrlKey||event.metaKey) && event.code==='KeyF'){
+    event.preventDefault();input.focus();input.select();
+  }else if(event.key==='Escape' && document.activeElement===input){
+    event.preventDefault();input.value='';input.dispatchEvent(new Event('input'));
+  }
+});
+
 function renderInstalledModsList(target, mods = []) {
   if (!target) return;
   target.innerHTML = '';
@@ -3033,7 +3541,9 @@ function renderInstalledModsList(target, mods = []) {
   for (const mod of mods) {
     const item = document.createElement('li');
     item.className = mod.enabled === false ? 'disabled-mod' : '';
-    const name = mod.displayName || (mod.baseName || mod.name).replace(/\.jar$/i, '');
+    item.dataset.indexText=[mod.name,mod.baseName,mod.displayName,mod.modId,mod.modVersion,mod.projectId,mod.id].filter(Boolean).join(' ');
+    const label = mod.displayName || (mod.baseName || mod.name).replace(/\.jar$/i, '');
+    const name = mod.modVersion ? label+' · '+mod.modVersion : label;
     item.innerHTML = `
       <div class="mod-row-main">
         ${mod.iconUrl ? `<img class="mod-artwork" src="${escapeHtml(mod.iconUrl)}" alt="" loading="lazy" />` : '<span class="mod-artwork mod-artwork-fallback">◇</span>'}
@@ -3232,13 +3742,14 @@ function showModOffers() {
     button.onclick = () => applyModOffers([offer]);
     toggle.before(button);
   }
+  filterLocalMods();
 }
 
 async function applyModOffers(offers) {
   const user = activeUser, instanceId = currentSettings?.activeInstanceId;
   if (!offers?.length || modBatchBusy || launchActive || !user) return;
   const message = offers.map(o => o.fileName + ' · ' + o.previous + ' → ' + o.version).join('\n');
-  const title = ({ en:'Updates available', es:'Actualizaciones disponibles' }[currentSettings.language] || 'Доступно обновлений') + ' · ' + offers.length;
+  const title = messageForUI('updates',{count:offers.length});
   if (!await showActionDialog({ title, message, confirmText: 'Обновить' })) return;
   if (activeUser !== user || instanceId !== currentSettings?.activeInstanceId || launchActive || modBatchBusy) return;
   modBatchBusy = true;
@@ -3268,7 +3779,7 @@ async function checkModrinthUpdates(manual = false) {
       modOffers.set(instanceId, offers);
       if (instanceId !== active) continue;
       showModOffers();
-      const title = ({ en:'Updates available', es:'Actualizaciones disponibles' }[currentSettings.language] || 'Доступно обновлений') + ' · ' + offers.length;
+      const title = messageForUI('updates',{count:offers.length});
       modUpdateStatus.textContent = result.skipped ? 'Modrinth · —' : title + (result.unknown?.length ? ' · ? ' + result.unknown.join(', ') : '');
       const fingerprint = instanceId + JSON.stringify(offers.map(o => [o.fileName,o.version]));
       if (!manual && offers.length && !promptedMods.has(fingerprint) && !document.querySelector('dialog[open]') && !launchActive && !launcherHidden()) {
@@ -3372,14 +3883,14 @@ async function searchModrinthPacks(page = 0) {
 
   renderModrinthProjects(modrinthPackResults, result.projects || [], 'modpack');
   renderCatalogPagination(modrinthPackResults, result.totalHits || 0, page, 12, searchModrinthPacks);
-  setStatusText(modrinthPackStatus, `Найдено сборок: ${result.totalHits || result.projects?.length || 0}.`, 'success');
+  setStatusText(modrinthPackStatus, messageForUI('searchCount',{count:result.totalHits??result.projects?.length??0}), 'success');
 }
 
 async function searchModrinthContent(page = 0) {
   page = Number.isInteger(page) && page >= 0 ? page : 0;
   const revision = ++modrinthContentRevision;
   const type = getSelectedContentType();
-  setStatusText(modrinthContentStatus, `Searching Modrinth ${formatModrinthProjectType(type)}...`);
+  setStatusText(modrinthContentStatus,messageForUI('searchingModrinth'));
   let result;
   try { result = await window.api.searchModrinth({
     type,
@@ -3398,7 +3909,7 @@ async function searchModrinthContent(page = 0) {
 
   renderModrinthProjects(modrinthContentResults, result.projects || [], type);
   renderCatalogPagination(modrinthContentResults, result.totalHits || 0, page, 16, searchModrinthContent);
-  setStatusText(modrinthContentStatus, `Found: ${result.totalHits || result.projects?.length || 0}.`, 'success');
+  setStatusText(modrinthContentStatus, messageForUI('searchCount',{count:result.totalHits??result.projects?.length??0}), 'success');
 }
 
 async function importModrinthByRef(inputRef = '') {
@@ -3446,7 +3957,7 @@ async function importModrinthByRef(inputRef = '') {
     `Imported ${result.project?.title || result.packName || ref}: ${result.installedCount || 0} files.`,
     'success'
   );
-  buildLibraryStatus.textContent = `Импортирована сборка ${result.packName || result.project?.title || ref}.`;
+  buildLibraryStatus.textContent = messageForUI('imported',{name:result.packName||result.project?.title||ref});
   if (result.instance) openBuildLibrary();
 }
 
@@ -3457,7 +3968,7 @@ async function installModrinthProject(button) {
   const type = normalizeModrinthProjectType(button.dataset.projectType || getSelectedContentType());
   button.disabled = true;
   button.textContent = 'Installing...';
-  setStatusText(status, `Installing ${formatModrinthProjectType(type)}...`);
+  setStatusText(status,localizer.value('Установка...',{},'text'));
   let result;
   try { result = await window.api.installModrinthProject({
     nickname: activeUser?.nickname || '',
@@ -3510,7 +4021,7 @@ async function installModrinthMod(button) {
     return;
   }
 
-  setStatusText(modrinthModStatus, `Установлено файлов: ${result.installedCount || 0}.`, 'success');
+  setStatusText(modrinthModStatus,messageForUI('installedCount',{count:result.installedCount||0}),'success');
   await refreshMods();
 }
 
@@ -3612,6 +4123,7 @@ async function toggleInstalledMod(button) {
   button.classList.toggle('active', enabled);
   row.classList.toggle('disabled-mod', !enabled);
   row.querySelector('small span').textContent = enabled ? '' : 'disabled';
+  filterLocalMods();
 }
 
 async function deleteInstalledMod(button) {
@@ -3727,8 +4239,7 @@ function setSpotifyPlayback(nowPlaying = null) {
 }
 
 function applyProfileToUi() {
-  if (!linkDraft) fields.profileYoutube.value = currentProfile?.youtubeUrl || '';
-  if (!linkDraft) fields.profileTwitch.value = currentProfile?.twitchUrl || '';
+  if (!linkDraft) renderProfileSocialRows();
   if (skinLookupNick && !skinLookupNick.value) {
     skinLookupNick.value = activeUser?.nickname || '';
   }
@@ -3770,6 +4281,40 @@ async function loadProfile() {
   }
 }
 
+const profileSocialRows = [fields.profileYoutube, fields.profileTwitch].map((url, index) => ({
+  url, type: document.getElementById("profile-social-type-" + index),
+  name: document.getElementById("profile-social-name-" + index)
+}));
+const profileSocialHosts = { youtube:["youtube.com","youtu.be"], twitch:["twitch.tv"],
+  tiktok:["tiktok.com","vm.tiktok.com"], instagram:["instagram.com"] };
+const profileSocialStorageKey = user => "unique.profile-social.v1:" + JSON.stringify([user.mode || "",user.nickname]);
+function renderProfileSocialRows() {
+  if (!activeUser) return;
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(profileSocialStorageKey(activeUser))); } catch { /* Use legacy links. */ }
+  const legacy = [{type:"youtube",url:currentProfile?.youtubeUrl || ""}, {type:"twitch",url:currentProfile?.twitchUrl || ""}];
+  profileSocialRows.forEach((row, index) => {
+    const data = saved?.[index] || legacy[index];
+    const type = data.type === "custom" || Object.hasOwn(profileSocialHosts, data.type) ? data.type : legacy[index].type;
+    row.type.value = type;
+    syncCustomSelect(row.type);
+    row.url.value = typeof data.url === "string" ? data.url : "";
+    row.name.value = typeof data.name === "string" ? data.name : "";
+    row.name.hidden = type !== "custom";
+  });
+}
+function normalizedProfileSocial(row) {
+  if (!row.url) return {...row, name:""};
+  if (/[\s\\]/.test(row.url) || /^\w+:(?!\/\/)/.test(row.url)) throw Error("Invalid URL");
+  const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(row.url) ? row.url : "https://" + row.url);
+  if (url.protocol !== "https:" || url.username || url.password || url.port || !url.hostname.includes(".")) throw Error("Invalid URL");
+  if (row.type === "custom") {
+    if (!row.name || /[\u0000-\u001f\u007f]/.test(row.name)) throw Error("Invalid name");
+  } else if (!profileSocialHosts[row.type]?.includes(url.hostname.replace(/^www\./,"")) || url.pathname.length <= 1) {
+    throw Error("Invalid platform URL");
+  }
+  return {...row, url:url.href, name:row.type === "custom" ? row.name : ""};
+}
 let linkDraft, linkTimer;
 let linkQueue = Promise.resolve();
 const retryLinks = document.getElementById('retry-profile-links');
@@ -3777,36 +4322,36 @@ function saveProfileLinks() {
   clearTimeout(linkTimer);
   const draft = linkDraft;
   if (!draft || draft.pending || draft.user !== activeUser) return linkQueue;
-  const local = (ru, en, es) => ({ru, en, es})[currentSettings?.language] || ru;
-  const valid = (value, hosts) => {
-    if (!value) return true;
-    try {
-      const url = new URL(/^https?:\/\//i.test(value) ? value : 'https://' + value);
-      return !url.username && !url.password && !url.port && url.pathname.length > 1 &&
-        !/[\s\\]/.test(value) && hosts.includes(url.hostname.replace(/^www\./, ''));
-    } catch { return false; }
-  };
-  if (!valid(draft.youtubeUrl, ['youtube.com','youtu.be']) || !valid(draft.twitchUrl, ['twitch.tv'])) {
-    setMessage(profileMessage, local('Укажите ссылку на канал YouTube или Twitch.', 'Enter a YouTube or Twitch channel URL.', 'Introduce la URL del canal de YouTube o Twitch.'));
+  let rows;
+  try {
+    rows = draft.rows.map(normalizedProfileSocial);
+    for (const type of ["youtube","twitch"]) {
+      if (rows.filter(row => row.url && row.type === type).length > 1) throw Error("Duplicate platform");
+    }
+  } catch {
+    setMessage(profileMessage, messageForUI('channelUrl'));
     return linkQueue;
   }
   draft.pending = true;
   retryLinks.hidden = true;
-  setMessage(profileMessage, local('Сохранение…','Saving…','Guardando…'));
+  setMessage(profileMessage, messageForUI('saving'));
   linkQueue = linkQueue.then(async () => {
     try {
-      const {youtubeUrl,twitchUrl,user} = draft;
+      const {user} = draft;
+      const youtubeUrl = rows.find(row => row.type === "youtube" && row.url)?.url || "";
+      const twitchUrl = rows.find(row => row.type === "twitch" && row.url)?.url || "";
       const result = await window.api.saveProfileLinks({ youtubeUrl, twitchUrl, nickname:user.nickname, sessionToken:user.sessionToken });
-      if (draft !== linkDraft || user !== activeUser) return;
       if (!result.success) throw new Error(result.error);
+      localStorage.setItem(profileSocialStorageKey(user), JSON.stringify(rows));
+      if (draft !== linkDraft || user !== activeUser) return;
       Object.assign(currentProfile || {}, { youtubeUrl:result.profile.youtubeUrl, twitchUrl:result.profile.twitchUrl });
       linkDraft = null;
-      setMessage(profileMessage, local('Сохранено','Saved','Guardado'), 'success');
+      setMessage(profileMessage, messageForUI('saved'), 'success');
     } catch {
       draft.pending = false;
       if (draft !== linkDraft || draft.user !== activeUser) return;
       retryLinks.hidden = false;
-      setMessage(profileMessage, local('Ошибка сохранения','Save failed','Error al guardar'));
+      setMessage(profileMessage, messageForUI('saveError'));
     }
   });
   return linkQueue;
@@ -4042,7 +4587,7 @@ function applyMemoryLimit() {
 function renderSystemMemory() {
   if (!systemMemory || !systemInfo) return;
   const lang = document.documentElement.lang || 'ru';
-  const words = ({ ru: ['Установлено', 'доступно Windows', 'свободно', 'ГБ', 'Гц'], en: ['Installed', 'usable by Windows', 'free', 'GB', 'Hz'], es: ['Instalada', 'utilizable por Windows', 'libre', 'GB', 'Hz'] })[lang] || ['Installed', 'usable', 'free', 'GB', 'Hz'];
+  const words = ({ de:['Installiert','Für Windows nutzbar','Frei','GB','Hz'],fr:['Installée','Utilisable par Windows','Libre','Go','Hz'],nl:['Geïnstalleerd','Bruikbaar door Windows','Vrij','GB','Hz'],kk:['Орнатылған','Windows үшін қолжетімді','Бос','ГБ','Гц'],uk:['Установлено','Доступно Windows','Вільно','ГБ','Гц'],ru: ['Установлено', 'доступно Windows', 'свободно', 'ГБ', 'Гц'], en: ['Installed', 'usable by Windows', 'free', 'GB', 'Hz'], es: ['Instalada', 'utilizable por Windows', 'libre', 'GB', 'Hz'] })[lang] || ['Installed', 'usable', 'free', 'GB', 'Hz'];
   const format = value => Number.isFinite(Number(value)) && value != null ? new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(value / 1024) : '—';
   systemMemory.textContent = `${words[0]}: ${format(systemInfo.installedMemoryMb ?? systemInfo.totalMemoryMb)} ${words[3]} · ${systemInfo.refreshRate || '—'} ${words[4]}`;
   systemMemory.title = `${words[1]}: ${format(systemInfo.totalMemoryMb)} ${words[3]}; ${words[2]}: ${format(systemInfo.availableMemoryMb)} ${words[3]}; ${systemInfo.monitorName || ''}`;
@@ -4110,6 +4655,8 @@ async function enterLauncher(user) {
   promptedMods.clear();
   modUpdateStatus.textContent = '';
   await loadAppState();
+  packOffers.clear();
+  setTimeout(() => { if (user === activeUser) void scanPacks(user); }, 6000);
   setTimeout(() => { if (user === activeUser) void checkModrinthUpdates(); }, 3500);
   offerSeason();
   startUpdateChecks();
@@ -4291,7 +4838,7 @@ async function downloadSkinByNickname() {
   }
   await refreshPlayerPreviewAssets();
   await refreshUserHeadAvatar();
-  if (skinLookupStatus) skinLookupStatus.textContent = `Скин ${nickname} установлен.`;
+  if (skinLookupStatus) skinLookupStatus.textContent = messageForUI('skinApplied',{name:nickname});
 }
 
 async function selectCape() {
@@ -4347,7 +4894,10 @@ function refreshCreatorAdvice() {
 }
 fields.instanceVersion.addEventListener('change', refreshCreatorAdvice);
 
-async function launchMinecraft() {
+async function launchMinecraft(input=null) {
+  const quick=input?.host&&input.id?input:null;
+  const launchUser=activeUser;
+  if(quick&&(launchActive||getActiveBuildInstance()?.id!==quick.id))return;
   if (!activeUser) return;
 
   if (launchActive) {
@@ -4398,7 +4948,8 @@ async function launchMinecraft() {
   let result;
   launchRequestPending = true;
   try {
-    result = await window.api.launchMinecraft({ user: activeUser, memory: currentSettings.memory, settings: currentSettings });
+    if(quick&&(launchUser!==activeUser||getActiveBuildInstance()?.id!==quick.id)){setLaunchActive(false);return;}
+    result = await window.api.launchMinecraft({ quick, user: activeUser, memory: currentSettings.memory, settings: currentSettings });
   } catch (error) {
     launchStatus.textContent = error.message;
     appendLog(error.message);
@@ -4414,14 +4965,15 @@ async function launchMinecraft() {
       launchStatus.textContent = 'Запуск отменён.';
       return;
     }
-    launchStatus.textContent = result.error;
-    appendLog(`Ошибка: ${result.error}`);
+    const failureText = localizer.value(String(result.error || messageForUI('lifecycle-error')),{},'text');
+    launchStatus.textContent = failureText;
+    appendLog(failureText, 'error');
     if (result.code === 'BUILD_INSTANCE_REQUIRED') {
       setLauncherSection('library');
     }
     if (result.code === 'JAVA_REQUIRED') {
       const major = [17, 21, 25].find(version => version >= result.minimumJava);
-      const install = await showActionDialog({ title: 'Java ' + (major || result.minimumJava), message: result.error, confirmText: 'Установить' });
+      const install = await showActionDialog({ title: 'Java ' + (major || result.minimumJava), message: failureText, confirmText: 'Установить' });
       if (install && major) await installJava(major, launchStatus);
       else if (install) await window.api.openExternal(result.javaInstallUrl);
     }
@@ -4429,17 +4981,7 @@ async function launchMinecraft() {
     return;
   }
 
-  const modsText = result.syncedMods.length > 0
-    ? `Синхронизировано модов: ${result.syncedMods.length}.`
-    : 'Моды уже актуальны.';
-  const wallpaperText = result.wallpaperPack ? ` Обои: ${result.wallpaperPack}.` : '';
-  const skinText = result.playerAssetsPack ? ` Скин: ${result.playerAssetsPack}.` : '';
-  const loaderText = result.loader?.name
-    ? ` ${result.loader.name}${result.loader.loaderVersion && result.loader.loaderVersion !== 'vanilla' ? `: ${result.loader.loaderVersion}` : ''}.`
-    : '';
-  const javaText = result.java ? ` Java ${result.java.major}.` : '';
-  const fpsText = result.maxFps ? ` FPS limit: ${result.maxFps}.` : '';
-  launchStatus.textContent = `${modsText}${wallpaperText}${skinText}${loaderText}${javaText}${fpsText}`;
+  launchStatus.textContent = window.launcherMessages.launchSummary(currentSettings?.language, result);
 }
 
 function updateMemoryLabels() {
@@ -4520,7 +5062,7 @@ async function checkSelectedBuild() {
   });
   if (open && canFix) {
     setLauncherSection('settings');
-    setSettingsTab(rust ? 'experiments' : 'game');
+    setSettingsTab(rust ? 'horizon' : 'game');
     const target = document.getElementById(rust ? 'choose-horizon-client' : 'install-java');
     target.scrollIntoView({ block: 'center' });
     target.focus({ preventScroll: true });
@@ -4579,7 +5121,20 @@ function zoomPlayerPreview(delta) {
 }
 
 if (playerPreviewCanvas) {
+  playerPreviewCanvas.addEventListener("keydown", event => {
+    switch (event.key) {
+      case "ArrowLeft": rotatePlayerPreview(-0.18); break;
+      case "ArrowRight": rotatePlayerPreview(0.18); break;
+      case "+": case "=": zoomPlayerPreview(0.12); break;
+      case "-": zoomPlayerPreview(-0.12); break;
+      case "Home": resetPlayerPreviewView(); break;
+      default: return;
+    }
+    event.preventDefault();
+  });
+  playerPreviewCanvas.addEventListener("lostpointercapture", () => { playerPreview.dragging = false; });
   playerPreviewCanvas.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
     playerPreview.dragging = true;
     playerPreview.lastX = event.clientX;
     playerPreview.lastY = event.clientY;
@@ -4846,6 +5401,40 @@ document.getElementById('pack-import-url-button').addEventListener('click', asyn
   finally { button.disabled = false; }
 });
 instanceList?.addEventListener('click', async (event) => {
+  const compareButton=event.target.closest('.instance-compare');
+  const serverButton=event.target.closest('.instance-server');
+  if(serverButton)return configureServer(serverButton.dataset.instanceId);
+  const historyButton=event.target.closest('.instance-crashes');
+  if(historyButton){
+    const user=activeUser,id=historyButton.dataset.instanceId;
+    if(!user)return;
+    const result=await window.api.crashHistory(instancePayload(user,id)).catch(()=>null);
+    if(user!==activeUser)return;
+    const format=new Intl.DateTimeFormat(document.documentElement.lang,{dateStyle:'medium',timeStyle:'short'});
+    const rows=(result?.entries||[]).map(entry=>infoRow(format.format(entry.date)+' · '+entry.signature));
+    const picker=document.createElement('select');
+    picker.id='test-mod';
+    for(const name of result?.mods||[])picker.add(new Option(name,name));
+    const hasHistory=rows.length>0;
+    if(picker.length)rows.push(choiceRow(messageForUI('disableTest'),picker));
+    const confirmed=await showActionDialog({title:messageForUI('crashes'),notice:!picker.length,confirmText:picker.length?messageForUI('createCopy'):'OK',rows,
+      message:result?.success?messageForUI(hasHistory?'recent':'noCrashes'):messageForUI('missingInstance')});
+    if(!confirmed||!picker.length||launchActive||activeUser!==user)return;
+    if(!await showActionDialog({title:picker.value,confirmText:messageForUI('continueAction'),
+      message:messageForUI('cloneWarning')}))return;
+    if(launchActive||activeUser!==user)return;
+    const copy=await window.api.importExistingBuildInstance({...instancePayload(user,id),diagnostic:true,disabledMod:picker.value,options:true});
+    if(activeUser!==user)return;
+    if(!copy.success){buildLibraryStatus.textContent=copy.error;return;}
+    currentSettings=copy.settings;buildInstances=copy.instances;
+    applySettingsToUi();renderActiveInstanceSelect();renderInstanceList();renderInstanceRail();
+    return;
+  }
+  const shareButton=event.target.closest('.instance-share');
+  if(shareButton)return configureShared(shareButton.dataset.instanceId);
+  if(compareButton)return compareInstance(compareButton.dataset.instanceId);
+  const packButton=event.target.closest('.pack-versions');
+  if (packButton) return managePack(packButton);
   const edit = event.target.closest('.instance-edit');
   if (edit) { openInstanceEditor(edit.dataset.instanceId); return; }
   const favorite = event.target.closest('.instance-favorite');
@@ -5002,6 +5591,7 @@ modrinthContentResults?.addEventListener('click', async (event) => {
 });
 [modsList, modrinthInstalledMods].filter(Boolean).forEach((list) => {
   list.addEventListener('click', async (event) => {
+    if (event.target.closest('li[hidden]')) return;
     const toggle = event.target.closest('.mod-toggle');
     if (toggle) {
       await changeMod(toggle, toggleInstalledMod);
@@ -5082,17 +5672,32 @@ javaInstallButton.addEventListener('click', () => installJava(
 ));
 document.getElementById('select-java').addEventListener('click', selectJava);
 retryLinks.addEventListener('click', saveProfileLinks);
-for (const input of [fields.profileYoutube, fields.profileTwitch]) {
-  input.addEventListener('input', () => {
+for (const row of profileSocialRows) {
+  const editLinks = () => {
     if (!activeUser) return;
+    row.name.hidden = row.type.value !== "custom";
     clearTimeout(linkTimer);
     retryLinks.hidden = true;
     setMessage(profileMessage, '');
-    linkDraft = { user: activeUser, youtubeUrl: fields.profileYoutube.value.trim(), twitchUrl: fields.profileTwitch.value.trim() };
+    linkDraft = { user:activeUser, rows:profileSocialRows.map(({type,url,name}) => ({
+      type:type.value, url:url.value.trim(), name:name.value.trim()
+    })) };
     linkTimer = setTimeout(saveProfileLinks, 650);
-  });
-  input.addEventListener('blur', saveProfileLinks);
+  };
+  row.type.addEventListener("change", editLinks);
+  for (const input of [row.url,row.name]) {
+    input.addEventListener("input", editLinks);
+    input.addEventListener("blur", saveProfileLinks);
+  }
 }
+const profileRadius = document.getElementById("profile-corner-radius");
+try { profileRadius.value = localStorage.getItem("unique.profile-corner-radius") ?? "12"; } catch { profileRadius.value = "12"; }
+const setProfileRadius = () => document.body.style.setProperty("--profile-corner-radius", profileRadius.value + "px");
+setProfileRadius();
+profileRadius.addEventListener("input", () => {
+  setProfileRadius();
+  try { localStorage.setItem("unique.profile-corner-radius",profileRadius.value); } catch { /* Keep the session preference. */ }
+});
 document.getElementById('connect-spotify').addEventListener('click', connectSpotify);
 document.getElementById('cancel-spotify').addEventListener('click', cancelSpotifyConnection);
 document.getElementById('disconnect-spotify').addEventListener('click', disconnectSpotify);
@@ -5222,9 +5827,8 @@ fields.starBackground?.addEventListener('change', () => saveSettings());
 fields.interfaceTransparency.addEventListener('input', () => applyAppearance(getAppearanceFromFields()));
 fields.interfaceTransparency.addEventListener('change', () => saveSettings());
 document.getElementById('sidebar-toggle').addEventListener('click', async () => {
-  document.body.classList.toggle('sidebar-collapsed');
-  applyAppearance(getAppearanceFromFields());
-  await saveSettings();
+  applySidebar(!document.body.classList.contains('sidebar-collapsed'));
+  await saveSettings({}, false);
 });
 fields.language?.addEventListener('change', async () => {
   applyLanguage(fields.language.value);
@@ -5286,7 +5890,7 @@ fields.minecraftVersion.addEventListener('input', () => {
 });
 
 const activeDownloads = new Map();
-let downloadHideTimer;
+let downloadHideTimer, sizeFormat, sizeLocale;
 function renderDownloadProgress(data) {
   if (!data) return;
   const id = data.id || 'minecraft';
@@ -5302,7 +5906,12 @@ function renderDownloadProgress(data) {
   const percent = known ? Math.min(100, Math.floor(received / total * 100)) : items.length === 1 && Number.isFinite(items[0].percent) ? items[0].percent : null;
   banner.hidden = false;
   document.getElementById('download-name').textContent = items.length > 1 ? `${localizer.value('Загрузки', {}, 'text')}: ${items.length}` : items[0].name || localizer.value('Загрузка', {}, 'text');
-  document.getElementById('download-amount').textContent = known ? `${(received / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} ${localizer.value('МБ', {}, 'text')} · ${percent}%` : percent == null ? localizer.value('Размер уточняется', {}, 'text') : `${percent}%`;
+  const locale=document.documentElement.lang || 'ru';
+  if(sizeLocale!==locale){
+    sizeFormat=new Intl.NumberFormat(locale,{minimumFractionDigits:1,maximumFractionDigits:1});
+    sizeLocale=locale;
+  }
+  document.getElementById('download-amount').textContent = known ? `${sizeFormat.format(received / 1048576)} / ${sizeFormat.format(total / 1048576)} ${localizer.value('МБ', {}, 'text')} · ${percent}%` : percent == null ? localizer.value('Размер уточняется', {}, 'text') : `${percent}%`;
   const meter = document.getElementById('download-meter');
   if (percent == null) meter.removeAttribute('value'); else meter.value = percent;
   if (percent >= 100) { activeDownloads.delete(id); if (!activeDownloads.size) downloadHideTimer = setTimeout(() => { banner.hidden = true; }, 1200); }
@@ -5312,17 +5921,14 @@ window.api.onLaunchProgress(async (data) => {
   if (data.stage === 'logging-risk') {
     const { risk, nonce } = data;
     const sessionToken = activeUser?.sessionToken;
-    const local = (ru, en, es) => ({ ru, en, es })[currentSettings?.language] || ru;
     const message = risk.level === 'affected'
-      ? local('В метаданных указана уязвимая версия', 'Metadata lists an affected version', 'Los metadatos indican una versión vulnerable') +
+      ? messageForUI('affectedVersion') +
         ' Log4j Core ' + risk.version + ' (' + risk.cve + '). '
-      : local('Не удалось однозначно определить версию Log4j Core. ', 'Log4j Core version is uncertain. ', 'No se pudo determinar la versión de Log4j Core. ');
+      : messageForUI('unknownVersion');
     const accept = await showActionDialog({
       title: risk.cve === 'CVE-2021-44228' ? 'Log4Shell' : 'Log4j Core',
-      message: message + local('Риск зависит от конфигурации. Отмените запуск и обновите игру, загрузчик и моды из официальных источников.',
-        'Risk depends on configuration. Cancel and update the game, loader and mods from official sources.',
-        'El riesgo depende de la configuración. Cancela y actualiza el juego, el cargador y los mods desde fuentes oficiales.'),
-      confirmText: local('Всё равно запустить', 'Launch anyway', 'Iniciar de todos modos'), danger: true
+      message: message + messageForUI('riskAdvice'),
+      confirmText: messageForUI('launchAnyway'), danger: true
     });
     return window.api.answerLoggingRisk({ sessionToken, nonce, accept: accept && sessionToken === activeUser?.sessionToken });
   }
@@ -5357,7 +5963,7 @@ window.api.onSetupExit?.(async () => {
   if (!(await window.api.getLaunchState()).active && !launchActive) await controlWindow('close');
 });
 window.api.onUpdateProgress?.(percent => {
-  const label = currentSettings?.language === 'en' ? 'Updating' : currentSettings?.language === 'es' ? 'Actualizando' : 'Обновление';
+  const label = messageForUI('updating');
   updateMessage.textContent = label + ' · ' + percent + '%';
   document.getElementById('release-error').textContent = updateMessage.textContent;
 });
@@ -5367,6 +5973,29 @@ window.api.onUpdateStatus(renderUpdateStatus);
 window.api.onGameCrashed?.(data => {
   document.getElementById('game-crash-code').textContent = String(data.code);
   const dialog = document.getElementById('game-crash-screen');
+  const d=data.diagnosis;
+  const advice={
+    memory:messageForUI('memoryError'),
+    java:messageForUI('javaError'),
+    dependency:messageForUI('dependencyError'),
+    mixin:messageForUI('mixinError'),
+    archive:messageForUI('archiveError'),
+    graphics:messageForUI('graphicsError'),
+    native:messageForUI('nativeError')
+  };
+  const label=d?.confidence==='confirmed'?messageForUI('observed'):messageForUI('possible');
+  document.getElementById('crash-details').textContent=[
+    advice[d?.kind]?label+' · '+advice[d.kind]:messageForUI('unknownError'),
+    d?.source,d?.signature,d?.module,data.repeated?messageForUI('repeated'):null
+  ].filter(Boolean).join('\n');
+  const check=document.getElementById('crash-check');
+  check.hidden=!data.instanceId || data.instanceId!==currentSettings?.activeInstanceId;
+  check.textContent=messageForUI('checkInstance');
+  check.onclick=()=>{
+    if(data.instanceId!==currentSettings?.activeInstanceId)return;
+    dialog.close();
+    document.getElementById('check-build').click();
+  };
   if (!dialog.open) dialog.showModal();
 });
 document.getElementById('close-game-crash').addEventListener('click', () => document.getElementById('game-crash-screen').close());
@@ -5442,7 +6071,7 @@ function applyStreamerMode(enabled) {
       return true;
     } catch (error) {
       document.getElementById('streamer-mode').checked = streamerApplied === true;
-      status.textContent = `Streamer mode: ${error.message}`;
+      status.textContent = localizer.value('Streamer mode',{},'text') + ': ' + localizer.value(String(error.message || error),{},'text');
       return false;
     }
   });
@@ -5456,7 +6085,7 @@ document.getElementById('streamer-mode').addEventListener('change', async event 
 });
 for (const id of ['spotify-theme', 'music-visualizer', 'rust-minecraft']) {
   document.getElementById(id).addEventListener('change', () => {
-    saveSettings().catch(error => { document.getElementById('experiments-status').textContent = error.message; });
+    saveSettings().catch(error => reportFileDrop(error.message));
   });
 }
 

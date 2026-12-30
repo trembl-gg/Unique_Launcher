@@ -8,7 +8,37 @@ const { Client, Authenticator } = require('minecraft-launcher-core');
 const { createClient, loggingOptions, prepareAssetIndex, verifyAssets } = require('../lib/minecraft-runtime');
 const advice = require('../renderer/version-advice');
 
-async function argumentsFor(root, id, custom) {
+// Optional JDK 17+ smoke test. Only our own test class receives the game
+// arguments. No Minecraft binaries, account files or external server are used.
+async function runJavaProbe(root, command, port) {
+  const entry = command.indexOf('Modded');
+  assert(entry >= 0);
+  const source = path.join(root,'QuickProbe.java');
+  fs.writeFileSync(source,`import java.net.*;
+import java.util.*;
+class QuickProbe {
+  public static void main(String[] args) throws Exception {
+    var flags = Arrays.asList(args);
+    int modern = flags.indexOf("--quickPlayMultiplayer");
+    String target = modern >= 0 ? args[modern + 1]
+      : args[flags.indexOf("--server")+1] + ":" + args[flags.indexOf("--port")+1];
+    int port = Integer.parseInt(System.getProperty("fixture.port"));
+    if (!target.equals("127.0.0.1:" + port)) throw new IllegalArgumentException();
+    try (var socket = new Socket()) {
+      socket.connect(new InetSocketAddress("127.0.0.1",port),2000);
+      socket.setSoTimeout(2000);
+      if (!new String(socket.getInputStream().readAllBytes()).equals("fixture")) throw new AssertionError();
+    }
+    System.out.println("OK");
+  }
+}`);
+  const run = require('node:util').promisify(require('node:child_process').execFile);
+  const response = await run('java',['-Xmx96m','-Dfixture.port='+port,source,...command.slice(entry+1)],
+    {cwd:root,windowsHide:true,timeout:15000});
+  assert.equal(response.stdout.trim(),'OK');
+}
+
+async function argumentsFor(root, id, custom, quickPlay) {
   const metadata = { id, mainClass: 'Vanilla', libraries: [], arguments: {
     game: ['--username', '${auth_player_name}', '--assetIndex', '${assets_index_name}', '--userType', '${user_type}',
       '--version', '${version_name}', '--gameDir', '${game_directory}', '--uuid', '${auth_uuid}']
@@ -30,7 +60,7 @@ async function argumentsFor(root, id, custom) {
   client.startMinecraft = args => args;
   const auth = await Authenticator.getAuth('Guest');
   const args = await client.launch({
-    root, version: { number: id, type: 'release', custom },
+    quickPlay, root, version: { number: id, type: 'release', custom },
     memory: { min: 1024, max: 10240 }, authorization: auth,
     overrides: { versionJson, classes: [], assetIndex: '34', ...loggingOptions(metadata, []) },
     customLaunchArgs: ['--width', '900']
@@ -40,6 +70,9 @@ async function argumentsFor(root, id, custom) {
   assert(args.includes('-Xmx10240M') && args.includes('-Xms1024M'));
   assert.equal(args[args.indexOf('--assetIndex') + 1], '34');
   assert.equal(args[args.indexOf('--username') + 1], 'Guest');
+  assert.equal(args[args.indexOf('--width')+1],'900');
+  if(quickPlay)return args;
+  assert(!args.includes('--quickPlayMultiplayer')&&!args.includes('--server'));
   assert.deepEqual(args.slice(-2), ['--width', '900']);
   return args.filter(arg => arg.startsWith('-Dlog4j'));
 }
@@ -47,6 +80,41 @@ async function argumentsFor(root, id, custom) {
 (async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'unique runtime '));
   try {
+    const favorite=require('../lib/favorite-server');
+    const net=require('node:net');
+    const server=net.createServer(socket=>socket.end('fixture'));
+    await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
+    const address=server.address();
+    async function dial(host,port){
+      assert.equal(host,'127.0.0.1');
+      assert.equal(Number(port),address.port);
+      return new Promise((resolve,reject)=>{
+        const socket=net.connect({host,port},()=>{socket.end();resolve();});
+        socket.setTimeout(2000,()=>socket.destroy(Error('timeout')));
+        socket.once('error',reject);
+      });
+    }
+    try{
+      for(const minecraftVersion of ['1.19.4','1.20.1']){
+        const instance={id:'local',minecraftVersion};
+        const saved=favorite.normalize(instance,{name:'QA',host:address.address,port:address.port});
+        const quick=favorite.quick(instance,saved,{...saved,id:instance.id},[]);
+        const command=await argumentsFor(root,minecraftVersion,'fabric-local-'+minecraftVersion,quick);
+        if(process.argv.includes('--java-probe')){
+          await runJavaProbe(root,command,address.port);
+          console.log('PASS local Java argument probe',minecraftVersion);
+        }
+        if(quick.type==='legacy'){
+          assert(command.includes('--server')&&command.includes('--port'));
+          await dial(command[command.indexOf('--server')+1],command[command.indexOf('--port')+1]);
+        }else{
+          assert(command.includes('--quickPlayMultiplayer'));
+          await dial(...command[command.indexOf('--quickPlayMultiplayer')+1].split(':'));
+        }
+      }
+    }finally{await new Promise(resolve=>server.close(resolve));}
+    await assert.rejects(dial(address.address,address.port),{code:'ECONNREFUSED'});
+    console.log('PASS loopback fixture receives legacy and Quick Play destinations from MCLC, offline refusal');
     const { loggingRisk } = require('../lib/minecraft-runtime');
     const source = version => ({ libraries: [{ name: 'org.apache.logging.log4j:log4j-core:' + version }] });
     for (const version of ['2.0-beta9','2.3','2.8.1','2.12.1','2.14.1']) assert.equal(loggingRisk(source(version)).cve, 'CVE-2021-44228');
@@ -100,6 +168,31 @@ async function argumentsFor(root, id, custom) {
     fs.writeFileSync(path.join(root, 'assets', 'objects', hash.slice(0, 2), hash), 'wrong');
     await assets();
     assert.equal(transfers, 3);
+    const large=Buffer.alloc(1024*1024+17,7);
+    const asset={hash:sha1(large),size:large.length};
+    const file=path.join(root,'assets','objects',asset.hash.slice(0,2),asset.hash);
+    const idx=path.join(root,'assets','indexes','large.json');
+    fs.mkdirSync(path.dirname(file),{recursive:true});
+    fs.writeFileSync(file,large);
+    fs.writeFileSync(idx,JSON.stringify({objects:{one:asset,two:asset}}));
+    let repairs=0;
+    const verify=(stop=()=>{})=>verifyAssets(root,'large',async()=>{
+      repairs++;
+      fs.writeFileSync(file,large);
+    },stop,()=>{});
+    await verify();
+    assert.equal(repairs,0);
+    let checks=0;
+    await assert.rejects(verify(()=>{if(++checks===3)throw Error('cancel');}),/cancel/);
+    assert.equal(repairs,0);
+    fs.appendFileSync(file,'extra');
+    await verify();
+    assert.equal(repairs,1);
+    fs.writeFileSync(file,Buffer.alloc(large.length));
+    await verify();
+    assert.equal(repairs,2);
+    fs.writeFileSync(idx,JSON.stringify({objects:{one:asset,two:{...asset,size:1}}}));
+    await assert.rejects(verify(),/asset size/);
     await assert.rejects(verifyAssets(root, '34', download, () => { throw Error('cancel'); }, () => {}), /cancel/);
 
     for (const id of ['1.16', '1.16.5', '1.17.1', '1.18']) assert.equal(advice(id, 'ru').level, 'security');

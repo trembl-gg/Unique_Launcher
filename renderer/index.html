@@ -7,6 +7,8 @@
   <title>UNIQUE LAUNCHER</title>
   <style>html, body { background: #141615; }</style>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="build-library.css" />
+  <link rel="stylesheet" href="profile-ui.css" />
 </head>
 <body>
   <canvas class="space-canvas" id="space-canvas" width="0" height="0" aria-hidden="true"></canvas>
@@ -259,7 +261,7 @@
               </select>
             </label>
             <div class="player-preview" id="player-preview">
-              <canvas id="player-preview-canvas" width="320" height="360" aria-label="3D player preview"></canvas>
+              <canvas tabindex="0" id="player-preview-canvas" width="320" height="360" aria-label="3D player preview"></canvas>
               <div class="player-preview-meta">
                 <strong>3D модель</strong>
                 <div class="player-preview-tools">
@@ -296,6 +298,7 @@
                 <button type="button" class="tiny-button" data-engine="horizon" aria-pressed="false">Rust · Horizon</button>
               </div>
               <div class="instance-library-tools">
+              <button id="shared-manager" type="button" class="tiny-button">Общие настройки Minecraft</button>
               <input id="instance-search" type="search" placeholder="Поиск сборок" aria-label="Поиск сборок по названию, версии или загрузчику" />
               <select id="instance-sort" aria-label="Порядок сборок"><option value="favorite">Сначала избранные</option><option value="name">По названию</option><option value="newest">Сначала новые</option></select>
             </div>
@@ -444,6 +447,8 @@
   <button class="tiny-button" data-content-tab="shader" type="button">Шейдеры</button>
   <button class="tiny-button" data-content-tab="worlds" type="button">Миры</button>
 </div>
+<input type="search" id="local-mod-search" aria-controls="modrinth-installed-mods" aria-keyshortcuts="Control+F" />
+<span class="hint" role="status" id="local-mod-count" hidden></span>
 <ul class="mods-list" id="modrinth-installed-mods"></ul>
 <ul class="mods-list hidden" id="content-manager-list"></ul>
 
@@ -466,6 +471,7 @@
             <span class="settings-indicator" aria-hidden="true"></span>
             <button class="settings-tab active" type="button" data-settings-tab="info">Информация</button>
             <button class="settings-tab" type="button" data-settings-tab="game">Java и запуск</button>
+            <button class="settings-tab" type="button" data-settings-tab="horizon">Horizon</button>
             <button class="settings-tab" type="button" data-settings-tab="custom">Кастомизация</button>
             <button class="settings-tab" type="button" data-settings-tab="debug">Хранилище и диагностика</button>
             <button class="settings-tab" type="button" data-settings-tab="experiments">Экспериментальные</button>
@@ -487,10 +493,18 @@
                 </div>
               </div>
             </section>
-
-            <section class="panel-section wide hidden" data-settings-group="experiments">
+            <section class="panel-section wide" data-settings-group="info">
+              <h3>Профиль</h3>
+              <label class="check-row setting-check"><input type="checkbox" id="streamer-mode" /><span>Streamer mode · BETA</span></label>
+              <p class="hint" id="streamer-hint">Скрывает окно лаунчера от поддерживаемых способов захвата Windows 10 2004+ / Windows 11. Не гарантирует скрытие во всех программах. Проверьте предпросмотр перед трансляцией. Minecraft и внешние окна не скрываются.</p>
+              <p class="hint" id="streamer-status" aria-live="polite"></p>
+            </section>
+            <section class="panel-section wide hidden" data-settings-group="horizon">
               <h3>Horizon · Minecraft на Rust</h3>
-              <p class="hint">Клиент Horizon и основные ресурсы Minecraft 26.3 включены в установщик. Звуки и музыка (~377 МБ) скачиваются при первом запуске Rust; затем доступны без повторной загрузки.</p>
+              <p class="hint">Настройки сохраняются на устройстве. Запуск Minecraft на Rust включён по умолчанию.</p>
+              <label class="check-row setting-check"><input type="checkbox" id="rust-minecraft" /><span>RUST-версия Minecraft · Horizon</span></label>
+              <p class="hint">Разрешает создание и запуск сборок Horizon. Только для них кнопка запуска называется «Играть (RUST)».</p>
+              <p class="hint">Для Horizon выберите локальный клиент и подготовленные ресурсы соответствующей версии Minecraft. Они не входят в установщик лаунчера.</p>
               <p class="hint">Для Rust нужен Microsoft-аккаунт с Java Edition. Список версий зависит от установленных клиентов Horizon и подготовленных ресурсов. Для запуска создайте отдельную Rust-сборку. Моды Java не поддерживаются.</p>
               <label>Horizon · Minecraft
                 <select id="horizon-slot"><option value="">Авто</option><option>26.3</option><option>26.4.1</option></select>
@@ -598,6 +612,8 @@
                 <button type="button" data-theme="cosmic" data-color="#ff98ad">Сакура</button>
                 <button type="button" data-theme="light" data-color="#2559bb">Фарфор</button>
               </div>
+              <label class="check-row setting-check"><input type="checkbox" id="spotify-theme" /><span>Цвет лаунчера по обложке трека Spotify</span></label>
+              <p class="hint">Подключите Spotify в профиле. Ваш основной цвет останется сохранён.</p>
               <div class="appearance-grid">
                 <label>
                   Сезонная тема
@@ -624,6 +640,13 @@
                     <option value="ru">Русский</option>
                     <option value="en">English</option>
                     <option value="es">Español</option>
+                    <optgroup label="Beta">
+                      <option value="de">Deutsch</option>
+                      <option value="fr">Français</option>
+                      <option value="nl">Nederlands</option>
+                      <option value="kk">Қазақша</option>
+                      <option value="uk">Українська</option>
+                    </optgroup>
                   </select>
                 </label>
                 <label>
@@ -725,17 +748,9 @@
             </section>
             <section class="panel-section hidden" data-settings-group="experiments">
               <div class="section-head compact"><h3>Экспериментальные функции</h3><span>UNIQUE LABS</span></div>
-              <p class="hint">Настройки сохраняются на устройстве. Запуск Minecraft на Rust включён по умолчанию.</p>
-              <label class="check-row setting-check"><input type="checkbox" id="rust-minecraft" /><span>RUST-версия Minecraft · Horizon</span></label>
-              <p class="hint">Разрешает создание и запуск сборок Horizon. Только для них кнопка запуска называется «Играть (RUST)».</p>
-              <label class="check-row setting-check"><input type="checkbox" id="spotify-theme" /><span>Цвет лаунчера по обложке трека Spotify</span></label>
-              <p class="hint">Подключите Spotify в профиле. Ваш основной цвет останется сохранён.</p>
               <label class="check-row setting-check"><input type="checkbox" id="music-visualizer" /><span>Визуализатор музыки</span></label>
               <p class="hint">Показывает историю громкости системного звука, включая Spotify. Не записывает звук и не использует микрофон. Останавливается при сворачивании.</p>
               <p class="hint" id="experiments-status" aria-live="polite"></p>
-              <label class="check-row setting-check"><input type="checkbox" id="streamer-mode" /><span>Streamer mode · BETA</span></label>
-              <p class="hint" id="streamer-hint">Скрывает окно лаунчера от поддерживаемых способов захвата Windows 10 2004+ / Windows 11. Не гарантирует скрытие во всех программах. Проверьте предпросмотр перед трансляцией. Minecraft и внешние окна не скрываются.</p>
-              <p class="hint" id="streamer-status" aria-live="polite"></p>
             </section>
             <section class="panel-section" data-settings-group="debug">
               <div class="section-head compact">
@@ -780,6 +795,7 @@
               <span id="profile-mode-label">UNIQUE account</span>
               <strong id="profile-main-name">offline</strong>
               <p>Скин, плащ, соцсети и музыка текущего профиля.</p>
+              <label class="profile-radius-control"><span id="profile-radius-label">Скругление</span> <input id="profile-corner-radius" type="range" min="0" max="30" aria-labelledby="profile-radius-label" /></label>
             </div>
           </section>
           <div class="profile-grid">
@@ -788,14 +804,20 @@
                 <h3>Соцсети</h3>
                 <span>Discord Activity</span>
               </div>
-              <label>
-                YouTube
-                <input id="profile-youtube" placeholder="https://youtube.com/@unique" />
-              </label>
-              <label>
-                Twitch
-                <input id="profile-twitch" placeholder="https://twitch.tv/unique" />
-              </label>
+              <div class="profile-social-row">
+  <input id="profile-youtube" type="url" inputmode="url" aria-label="URL 1" placeholder="https://…" maxlength="512" />
+  <select id="profile-social-type-0" aria-label="Platform 1">
+    <option value="youtube">YouTube</option><option value="twitch">Twitch</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="custom">Своя</option>
+  </select>
+  <input id="profile-social-name-0" class="profile-social-name" aria-label="Platform name" placeholder="Название" maxlength="40" hidden />
+</div>
+<div class="profile-social-row">
+  <input id="profile-twitch" type="url" inputmode="url" aria-label="URL 2" placeholder="https://…" maxlength="512" />
+  <select id="profile-social-type-1" aria-label="Platform 2">
+    <option value="youtube">YouTube</option><option value="twitch">Twitch</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="custom">Своя</option>
+  </select>
+  <input id="profile-social-name-1" class="profile-social-name" aria-label="Platform name" placeholder="Название" maxlength="40" hidden />
+</div>
               <div class="skin-lookup">
                 <label>
                   Скачать скин по нику
@@ -812,7 +834,7 @@
 
             <section class="panel-section spotify-section">
               <div class="section-head compact">
-                <h3>Spotify</h3>
+                <h3 class="profile-spotify-title"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="11" fill="#1ed760"/><path d="M6 9c4-1 8-.5 12 1.5M7 12.5c3-.7 6-.4 10 1.2M8 15.5c3-.5 5-.2 7 1" fill="none" stroke="#101410" stroke-width="1.6" stroke-linecap="round"/></svg>Spotify</h3>
                 <span id="spotify-status">не привязан</span>
               </div>
               <div class="spotify-card">
@@ -880,7 +902,7 @@
     <p id="release-error" class="hint" role="status"></p>
     <button id="release-download" class="primary-button" type="button">Обновить лаунчер</button>
   </section>
-  <dialog id="game-crash-screen" class="game-crash-screen"><h1>Игра завершилась с ошибкой</h1><p>Код завершения</p><strong id="game-crash-code" data-i18n-ignore></strong><p>Подробности доступны в журнале запуска.</p><button id="close-game-crash" type="button" class="primary-button">Закрыть</button></dialog>
+  <dialog id="game-crash-screen" class="game-crash-screen"><h1>Игра завершилась с ошибкой</h1><p>Код завершения</p><strong id="game-crash-code" data-i18n-ignore></strong><p id="crash-details" data-i18n-ignore></p><button id="crash-check" class="tiny-button" type="button" data-i18n-ignore></button><button id="close-game-crash" type="button" class="primary-button">Закрыть</button></dialog>
   <dialog id="action-dialog" class="action-dialog" aria-labelledby="action-dialog-title" aria-describedby="action-dialog-message">
     <form method="dialog">
       <h2 id="action-dialog-title" data-i18n-ignore></h2>
@@ -919,8 +941,10 @@
   <script src="wallpaper-engine.js"></script>
   <canvas id="winter-snow" width="0" height="0" aria-hidden="true"></canvas>
   <script src="winter-snow.js"></script>
+  <script src="messages.js"></script>
   <script src="localizer.js"></script>
   <script src="translations.js"></script>
+  <script src="language-drafts.js"></script>
   <script src="file-drop.js"></script>
   <script src="version-advice.js"></script>
   <script src="renderer.js"></script>

@@ -8,9 +8,37 @@ const http = require('node:http');
 async function checkMicrosoft(browser) {
   const source = fs.readFileSync('main.js', 'utf8');
   const redirect = 'http://localhost:53682/callback';
-  let pending, challenge;
+  let pending, challenge, listener;
+  // Windows runners may reserve 53682. Keep the registered URI and Host
+  // unchanged, routing only the Node test transport to ephemeral sockets.
+  const transport = browser ? http : {
+    createServer(handler) {
+      const server = http.createServer(handler);
+      server.listen = (port, host, ready) => {
+        assert.equal(port, 53682);
+        assert(['127.0.0.1', '::1'].includes(host));
+        if (host === '127.0.0.1') listener = server;
+        return http.Server.prototype.listen.call(server, 0, host, ready);
+      };
+      return server;
+    }
+  };
+  const request = browser ? fetch : address => new Promise((resolve, reject) => {
+    const url = new URL(address);
+    assert.equal(url.origin, new URL(redirect).origin);
+    http.get({
+      hostname: '127.0.0.1', port: listener.address().port,
+      path: url.pathname + url.search, headers: { Host: url.host }
+    }, response => {
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', chunk => { body += chunk; });
+      response.on('error', reject);
+      response.on('end', () => resolve({ status: response.statusCode, text: async () => body }));
+    }).on('error', reject);
+  });
   const context = vm.createContext({
-    http, crypto, URL, URLSearchParams, setTimeout, clearTimeout, process: { env: { UNIQUE_BACKEND_TRANSPORT: 'stdio' } },
+    http: transport, crypto, URL, URLSearchParams, setTimeout, clearTimeout, process: { env: { UNIQUE_BACKEND_TRANSPORT: 'stdio' } },
     ...require('../lib/auth-callback'), getSettings: () => ({ language: 'ru' }),
     microsoftAuthFlows: new Map(), microsoftAuthServers: new Set(),
     MICROSOFT_CLIENT_ID: 'test', MICROSOFT_REDIRECT_URI: redirect, MICROSOFT_OAUTH_SCOPE: 'XboxLive.signin offline_access',
@@ -27,8 +55,8 @@ async function checkMicrosoft(browser) {
   vm.runInContext(source.slice(source.indexOf('function formEncode('), source.indexOf('async function refreshMicrosoftToken(')), context);
   try {
     const flow = await context.startMicrosoftDeviceFlow();
-    assert.equal((await fetch(redirect + '?state=invalid')).status, 400);
-    const html = await (await fetch(flow.authorizationUrl)).text();
+    assert.equal((await request(redirect + '?state=invalid')).status, 400);
+    const html = await (await request(flow.authorizationUrl)).text();
     const url = new URL(JSON.parse(html.match(/const target = (".*?");/)[1]));
     challenge = url.searchParams.get('code_challenge');
     const callback = redirect + '?code=fixture&state=' + url.searchParams.get('state');
@@ -42,10 +70,10 @@ async function checkMicrosoft(browser) {
       await start.click('#close-tab');
       tab = await created;
     }
-    const result = browser ? null : fetch(callback);
+    const result = browser ? null : request(callback);
     for (let i = 0; !pending && i < 100; i++) await new Promise(resolve => setTimeout(resolve, 30));
     assert(pending, 'expected Xbox exchange');
-    assert.equal((await fetch(callback)).status, 409);
+    assert.equal((await request(callback)).status, 409);
     pending({ profile: { name: 'Test' } });
     assert.equal((await context.pollMicrosoftDeviceToken(flow.flowId)).minecraft.profile.name, 'Test');
     if (tab) {
