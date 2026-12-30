@@ -33,8 +33,16 @@
   overflow-wrap: anywhere;
 }
 #build-check-results li.build-comparison::before { display: none; }
-#build-check-results .build-comparison label { display: flex; align-items: center; cursor: pointer; gap: 8px; }
-#build-check-results .build-comparison input { flex: none; margin: 0; }
+#build-check-results .build-comparison label {
+  display: grid; grid-template-columns: 18px 18px minmax(0, 1fr);
+  align-items: center; cursor: pointer; gap: 10px;
+  white-space: normal; word-break: normal; overflow-wrap: anywhere; line-height: 1.4;
+}
+#build-check-results .build-comparison input[type="radio"] {
+  order: -1; appearance: auto; width: 18px; height: 18px; min-width: 0; min-height: 0;
+  margin: 0; padding: 0; border: 0; background: transparent;
+  accent-color: var(--accent); cursor: pointer;
+}
 #build-check-results .build-comparison:has(:checked) { border-color: var(--accent-border); }
 #build-check-results .build-comparison strong { display: block; margin-bottom: 4px; color: var(--text); }
 #build-check-results li.build-change {

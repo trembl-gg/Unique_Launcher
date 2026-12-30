@@ -263,7 +263,8 @@ const SVG_ICONS = {
   search: '<svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>',
   plus: '<svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   world: '<svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18z"/></svg>',
-  java: '<svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 18h8"/><path d="M10 22h4"/><path d="M7 14h10a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3z"/><path d="M12 2c2 2-2 3 0 5s-2 3 0 5"/></svg>',
+  java: '<svg class="button-icon engine-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h12v2a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM17 12h2a2 2 0 0 1 0 4h-2M3 21h17M9 9c-3-2 3-3 0-6m5 6c-3-2 3-3 0-6"/></svg>',
+  horizon: '<svg class="button-icon engine-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.05 12.00L22.76 13.42L22.48 14.81L20.36 15.46L19.84 16.52L20.61 18.61L19.67 19.67L17.51 19.18L16.53 19.84L16.15 22.02L14.81 22.48L13.18 20.97L12.00 21.05L10.58 22.76L9.19 22.48L8.54 20.36L7.48 19.84L5.39 20.61L4.33 19.67L4.82 17.51L4.16 16.52L1.98 16.15L1.52 14.81L3.03 13.18L2.95 12.00L1.24 10.58L1.52 9.19L3.64 8.54L4.16 7.47L3.39 5.39L4.33 4.33L6.49 4.82L7.47 4.16L7.85 1.98L9.19 1.52L10.82 3.03L12.00 2.95L13.42 1.24L14.81 1.52L15.46 3.64L16.53 4.16L18.61 3.39L19.67 4.33L19.18 6.49L19.84 7.47L22.02 7.85L22.48 9.19L20.97 10.82Z"/><path class="engine-symbol-r" d="M7 6.4h5.7c2.7 0 4.2 1.4 4.2 3.5 0 1.5-.8 2.6-2.1 3l2.9 4.7h-3l-2.6-4.3H9.7v4.3H7zM9.7 8.7V11h2.7c1.1 0 1.7-.4 1.7-1.2s-.6-1.1-1.7-1.1z"/></svg>',
   save: '<svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l2 2v16H5z"/><path d="M8 3v6h8V3"/><path d="M8 21v-7h8v7"/></svg>',
   download: '<svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>',
   report: '<svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6"/><path d="M10 17h4"/></svg>',
@@ -1277,7 +1278,6 @@ function localMatches(words,text,enabled,update){
   });
 }
 const buildIconPaths = {
-  horizon: 'M2 17h20M4 21h16M6 14a6 6 0 0 1 12 0M12 2v3M3 6l2 2M21 6l-2 2',
   compare: 'M12 3v18M3 5h6v14H3zM15 5h6v14h-6z',
   select: 'M4 12h15m-6-6 6 6-6 6',
   selected: 'm4 12 5 5L20 6',
@@ -1299,6 +1299,15 @@ function addBuildIcon(element, key) {
 }
 
 function decorateBuildLibrary() {
+  for (const engine of ['java', 'horizon']) {
+    const tab = engine === 'java' ? 'game' : 'horizon';
+    const selectors = '#engine-picker [data-engine="' + engine + '"], [data-settings-tab="' + tab + '"]';
+    document.querySelectorAll(selectors).forEach(node => addBuildIcon(node, engine));
+  }
+  document.querySelectorAll('[data-settings-group="horizon"] h3').forEach(node => addBuildIcon(node, 'horizon'));
+  const javaSection = document.getElementById('install-java')?.closest('.panel-section');
+  addBuildIcon(javaSection?.querySelector('h3'), 'java');
+  document.querySelectorAll('[data-instance-engine-icon]').forEach(node => addBuildIcon(node, node.dataset.instanceEngineIcon));
   const icons = {
     '.view-header h2':'catalog', '[data-engine="all"]':'catalog', '[data-engine="java"]':'java',
     '[data-engine="horizon"]':'horizon', '#shared-manager':'link', '.tiny-button.instance-edit':'edit',
@@ -1347,7 +1356,7 @@ function renderInstanceList() {
         <button class="instance-icon instance-edit" type="button" data-instance-id="${escapeHtml(instance.id)}" title="Изменить аватарку и название" aria-label="Изменить оформление сборки">${instance.icon ? `<img src="${escapeHtml(instance.icon)}" alt="" loading="lazy" />` : escapeHtml(String(instance.name || 'U').slice(0, 2).toUpperCase())}</button>
         <div>
           <strong>${instance.favorite ? '★ ' : ''}${escapeHtml(instance.name)}</strong>
-          <span>${escapeHtml(instance.minecraftVersion)} · ${escapeHtml(instanceEngineLabel(instance))} · <span>${escapeHtml(source)}</span></span>
+          <span>${escapeHtml(instance.minecraftVersion)} · <span data-instance-engine-icon="${instance.engine === 'horizon' ? 'horizon' : 'java'}">${escapeHtml(instanceEngineLabel(instance))}</span> · <span>${escapeHtml(source)}</span></span>
         </div>
         <button class="tiny-button instance-select" type="button" data-instance-id="${escapeHtml(instance.id)}">
           ${active ? 'Выбрано' : 'Выбрать'}
@@ -1732,6 +1741,7 @@ async function compareInstance(id) {
     radio.type='radio';radio.name='compare-to';radio.checked=other===item;radio.onchange=()=>{other=item;};
     const row = choiceRow(item.name+' · '+item.minecraftVersion+' · '+instanceEngineLabel(item),radio);
     row.className = 'build-comparison';
+    addBuildIcon(row.querySelector('label'), item.engine === 'horizon' ? 'horizon' : 'java');
     return row;
   });
   const compare=messageForUI('compare');
