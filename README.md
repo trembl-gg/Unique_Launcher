@@ -1,14 +1,21 @@
 # UNIQUE LAUNCHER
 
+<<<<<<< HEAD
 **Русский · [English](docs/README.en.md) · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md)**
 
+=======
+>>>>>>> 100628f (1.3 version)
 [![GitHub Stars](https://img.shields.io/github/stars/trembl-gg/Unique_Launcher?style=for-the-badge&logo=github&color=740091)](https://github.com/trembl-gg/Unique_Launcher/stargazers) [![Release Downloads](https://img.shields.io/github/downloads/trembl-gg/Unique_Launcher/total?style=for-the-badge&logo=github&label=Release%20downloads&color=740091)](https://github.com/trembl-gg/Unique_Launcher/releases)
 
 **Minecraft для Windows · Java и Horizon · Rust + WebView2**
 
 [Скачать / Download](https://github.com/trembl-gg/Unique_Launcher/releases/latest) · [Установка](#установка) · [Изменения](CHANGELOG.md) · [Локальные проверки](docs/local-1.1.0-qa.md)
 
+<<<<<<< HEAD
 > **1.2.0** · [Что изменилось](CHANGELOG.md) · [Обновление и восстановление](docs/installer.md)
+=======
+> Снимки и описание ниже относятся к рабочей версии. Часть изменений ещё не опубликована. Состав релиза **1.1.0** указан в [журнале изменений](CHANGELOG.md).
+>>>>>>> 100628f (1.3 version)
 
 ![Главный экран с зимним оформлением поверх OLED](docs/screenshots/winter-oled.webp)
 
@@ -31,7 +38,11 @@
 2. Установите лаунчер, войдите в Microsoft или выберите гостевой режим.
 3. Откройте **Мои сборки**, создайте профиль и нажмите **Проверить сборку** на главной.
 
+<<<<<<< HEAD
 **English** · Download the Windows installer from Releases. Sign in or use guest mode, create an instance and run the pre-launch check. Screenshots show the 1.2.0 interface. Available features vary by release.
+=======
+**English** · Download the Windows installer from Releases. Sign in or use guest mode, create an instance and run the pre-launch check. Screenshots show a development build. Available features vary by release.
+>>>>>>> 100628f (1.3 version)
 
 ## Архитектура
 
