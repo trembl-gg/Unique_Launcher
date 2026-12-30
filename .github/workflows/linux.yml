@@ -1,0 +1,55 @@
+name: Linux
+on:
+  push:
+    branches: [feature/linux-x64]
+  pull_request:
+    paths: ['rust/**', 'core/**', 'lib/**', 'renderer/**', 'unique.png', 'webview2/*.js', 'scripts/*linux*', 'main.js', 'package.json', 'package-lock.json', 'scripts/check-minecraft-runtime.js', 'Cargo.*', '.github/workflows/linux.yml']
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      CARGO_PROFILE_RELEASE_LTO: 'false'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.0'
+      - name: Desktop dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libssl-dev libxdo-dev xvfb xauth dbus-x11 libsecret-tools gnome-keyring xclip
+          rustup default stable
+          npm ci --ignore-scripts --omit=dev --no-audit --no-fund
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+            core/target
+          key: linux-webkit-24-${{ hashFiles('Cargo.lock', 'core/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: linux-webkit-24-${{ hashFiles('Cargo.lock', 'core/Cargo.lock') }}-
+      - name: Load Linux core addon
+        run: bash scripts/build-linux-core.sh
+      - name: Check launch arguments with the isolated loopback Java fixture
+        run: node scripts/check-minecraft-runtime.js --java-probe
+      - name: Host tests
+        run: cargo test --locked
+      - name: Build desktop
+        run: cargo build --release --locked
+      - name: Package and install in disposable runner
+        run: |
+          bash scripts/package-linux.sh
+          sha256sum -c unique-launcher-amd64.deb.sha256
+          sudo apt-get install --no-install-recommends -y ./unique-launcher-amd64.deb
+      - name: WebKitGTK IPC
+        run: bash scripts/smoke-linux.sh /usr/bin/unique-launcher /usr/lib/unique-launcher
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-amd64-preview
+          path: unique-launcher-amd64.deb*
+          if-no-files-found: error

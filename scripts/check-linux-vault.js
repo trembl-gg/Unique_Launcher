@@ -1,0 +1,22 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { createVault } = require('../lib/linux-vault');
+const keys = new Map();
+const service = process.argv.includes('--desktop') ? undefined : (action,id,key) => {
+  if (action === 'store') keys.set(id,key);
+  return keys.get(id);
+};
+const seal = createVault(service);
+const open = createVault(service);
+const text = 'synthetic-oauth-marker';
+const encrypted = seal(text,true);
+assert(!encrypted.includes(text));
+assert.notEqual(encrypted,seal(text,true));
+assert.equal(open(encrypted,false),text);
+assert.throws(()=>open(encrypted,false,'savedAccounts'));
+const parts = encrypted.split(':');
+parts[3] = (parts[3][0]==='A'?'B':'A') + parts[3].slice(1);
+assert.throws(()=>open(parts.join(':'),false));
+assert.throws(()=>createVault(()=>null)(encrypted,false));
+assert.throws(()=>createVault(()=>null)(text,true));
+console.log('PASS vault restart, tampering, context and locked service');

@@ -13,6 +13,27 @@ function emitEvent(channel, data) {
   else events.emit(channel, data);
 }
 
+if (process.platform === 'linux' && stdioTransport) {
+  process.umask(0o077);
+  // Compatibility with the current backend until the shared platform paths land.
+  // Keep a fresh installation out of the read-only package directory.
+  const fs = require('node:fs');
+  const base = process.env.APPDATA;
+  if (!base || !path.isAbsolute(base)) throw Error('Missing desktop data directory');
+  const profile = path.join(base,'minecraft-launcher','launcher-data.json');
+  const { LauncherStore } = require(path.join(root,'lib/launcher-store'));
+  const storage = new LauncherStore(profile);
+  if (!storage.get('gameStorageRoot','')) {
+    // Keep pre-XDG installations in place. Only the existing migration handler
+    // may act on an explicitly requested gameStoragePending destination.
+    const legacy = path.join(path.dirname(profile),'minecraft');
+    const stat = fs.lstatSync(legacy,{throwIfNoEntry:false});
+    if (stat && !stat.isDirectory()) throw Error('Invalid legacy Minecraft directory');
+    const populated = stat && fs.readdirSync(legacy).length > 0;
+    storage.set('gameStorageRoot',populated ? legacy : path.join(path.dirname(profile),'game-data'));
+  }
+}
+
 const { createElectronShim } = require('./electron-shim');
 const electronShim = createElectronShim({ handlers, emitEvent, root });
 const originalLoad = Module._load;

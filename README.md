@@ -106,3 +106,33 @@ npm test
 ```powershell
 npm run dist
 ```
+
+## Linux x86_64 · тестовая сборка
+
+Ветка `feature/linux-x64` основана на PR #8. Целевая среда — Ubuntu 24.04 amd64, X11 или XWayland, WebKitGTK 4.1 и разблокированная служба Secret Service. Это отдельный предварительный пакет. Для проверки используйте временный профиль Linux.
+
+1. Скачайте артефакт `linux-amd64-preview` из успешной проверки Linux для нужного коммита и распакуйте его.
+2. В каталоге артефакта выполните `sha256sum -c unique-launcher-amd64.deb.sha256`, затем `sudo apt install ./unique-launcher-amd64.deb`.
+3. Откройте UNIQUE Launcher из меню приложений или командой `unique-launcher` от обычного пользователя. Если вход недоступен, проверьте разблокировку связки ключей. Не запускайте лаунчер через sudo.
+4. Установите подходящую для своей версии игры Java из пакетного менеджера. В настройках укажите путь к исполняемому файлу Java, например `/usr/bin/java`.
+
+Данные новой установки находятся в `$XDG_DATA_HOME/minecraft-launcher` (по умолчанию `~/.local/share/minecraft-launcher`). Для ключей шифрования нужен Secret Service. Восстановление одного JSON без связки ключей не восстановит сессию. Пакет не содержит Minecraft, игровых ресурсов или Horizon. Обновления лаунчера устанавливаются через APT из нового локального пакета.
+
+| Компонент | Статус Linux |
+| --- | --- |
+| Интерфейс | Общий HTML/CSS/JS, Rust/Wry с WebKitGTK, Node по stdio и Rust N-API |
+| Проверка CI | Загрузка модуля, проверка выбора Linux-библиотеки и разделителя classpath, тестовая сессия, IPC из окна установленного пакета |
+| Minecraft и OAuth | Полноценный игровой вход, Microsoft и Spotify с реальными аккаунтами требуют отдельной проверки |
+| Интеграции Windows | Horizon, захват Wallpaper Engine, защита окна от записи, системный аудиометр и установщик Windows недоступны |
+
+Для сборки на чистой Ubuntu используйте зависимости и версии из [Linux CI](.github/workflows/linux.yml), стабильный Rust и официальный Node.js x64. В корне чистого checkout выполните:
+
+```bash
+npm ci --ignore-scripts --omit=dev --no-audit --no-fund
+bash scripts/build-linux-core.sh
+cargo test --locked
+cargo build --locked --release
+bash scripts/package-linux.sh
+```
+
+После установки в одноразовой тестовой системе запустите `bash scripts/smoke-linux.sh /usr/bin/unique-launcher /usr/lib/unique-launcher`. Скрипт использует временный HOME, Xvfb, отдельную D-Bus сессию и тестовую связку ключей.

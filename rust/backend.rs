@@ -17,6 +17,19 @@ use std::{
 use tao::event_loop::EventLoopProxy;
 
 pub fn project_root() -> Result<PathBuf, String> {
+    #[cfg(target_os = "linux")]
+    {
+        let exe = env::current_exe().map_err(|e| e.to_string())?;
+        let installed = Path::new("/usr/lib/unique-launcher");
+        if exe.parent() == Some(installed) {
+            for name in ["main.js", "node/node", "renderer/index.html", "lib/launcher-core.node"] {
+                if !installed.join(name).is_file() {
+                    return Err(format!("Incomplete Linux package: missing {name}"));
+                }
+            }
+            return Ok(installed.to_path_buf());
+        }
+    }
     let mut candidates = Vec::new();
     if let Some(root) = env::var_os("UNIQUE_WEBVIEW2_ROOT") {
         candidates.push(PathBuf::from(root));
@@ -35,6 +48,7 @@ pub fn project_root() -> Result<PathBuf, String> {
         .ok_or_else(|| "Launcher resources (main.js, renderer/index.html) were not found.".into())
 }
 
+#[cfg(windows)]
 fn node(root: &Path) -> Result<PathBuf, String> {
     let mut candidates = Vec::new();
     if let Some(path) = env::var_os("UNIQUE_NODE_PATH") {
@@ -50,6 +64,13 @@ fn node(root: &Path) -> Result<PathBuf, String> {
         .ok_or_else(|| "node.exe was not found. Install Node.js or set UNIQUE_NODE_PATH.".into())
 }
 
+#[cfg(target_os = "linux")]
+fn node(root: &Path) -> Result<PathBuf, String> {
+    let bundled = root.join("node/node");
+    if bundled.is_file() { return Ok(bundled); }
+    Ok(PathBuf::from("node"))
+}
+
 pub struct Backend {
     child: Child,
     input: SyncSender<Vec<u8>>,
@@ -62,6 +83,9 @@ pub struct Backend {
 impl Backend {
     pub fn start(root: &Path, proxy: EventLoopProxy<HostEvent>) -> Result<Self, String> {
         // Diagnostics must not prevent startup on a read-only installation.
+        #[cfg(target_os = "linux")]
+        let log: Option<fs::File> = None;
+        #[cfg(windows)]
         let log = [root.join("logs"), crate::native::data_dir().join("logs")]
             .into_iter()
             .find_map(|dir| {
@@ -69,6 +93,17 @@ impl Backend {
                 fs::File::create(dir.join("rust-backend.log")).ok()
             });
         let mut command = Command::new(node(root)?);
+        #[cfg(target_os = "linux")]
+        {
+            let data = env::var_os("XDG_DATA_HOME").map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .or_else(|| env::var_os("HOME").map(PathBuf::from)
+                    .filter(|p| p.is_absolute()).map(|p| p.join(".local/share")))
+                .ok_or("Missing home directory")?;
+            command.env("APPDATA", data)
+                .env_remove("NODE_OPTIONS")
+                .env_remove("NODE_PATH");
+        }
         command
             .arg("--optimize-for-size")
             .arg(root.join("webview2/node-backend.js"))
@@ -116,6 +151,8 @@ impl Backend {
         thread::spawn(move || {
             let mut log = log;
             for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                #[cfg(target_os = "linux")]
+                if line.starts_with("UNIQUE_LINUX:") { eprintln!("{line}"); }
                 if let Some(file) = &mut log {
                     let _ = writeln!(file, "{line}");
                 }

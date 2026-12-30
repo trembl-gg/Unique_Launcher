@@ -10,13 +10,13 @@ const advice = require('../renderer/version-advice');
 
 // Optional JDK 17+ smoke test. Only our own test class receives the game
 // arguments. No Minecraft binaries, account files or external server are used.
-async function runJavaProbe(root, command, port) {
+async function runJavaProbe(root, command, port, stop) {
   const entry = command.indexOf('Modded');
   assert(entry >= 0);
-  const source = path.join(root,'QuickProbe.java');
+  const source = path.join(root,'Modded.java');
   fs.writeFileSync(source,`import java.net.*;
 import java.util.*;
-class QuickProbe {
+class Modded {
   public static void main(String[] args) throws Exception {
     var flags = Arrays.asList(args);
     int modern = flags.indexOf("--quickPlayMultiplayer");
@@ -29,13 +29,54 @@ class QuickProbe {
       socket.setSoTimeout(2000);
       if (!new String(socket.getInputStream().readAllBytes()).equals("fixture")) throw new AssertionError();
     }
-    System.out.println("OK");
+    var jar = java.nio.file.Path.of(Modded.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+    if (!java.nio.file.Files.isSameFile(jar, java.nio.file.Path.of(System.getProperty("fixture.jar")))) {
+      throw new AssertionError(jar);
+    }
+    if (!java.nio.file.Files.isSameFile(java.nio.file.Path.of(System.getProperty("java.library.path")),
+        java.nio.file.Path.of(System.getProperty("fixture.natives")))) throw new AssertionError("Native search path");
+    System.out.println("READY " + ProcessHandle.current().pid());
+    if (Boolean.getBoolean("fixture.wait")) Thread.sleep(30_000);
   }
 }`);
   const run = require('node:util').promisify(require('node:child_process').execFile);
-  const response = await run('java',['-Xmx96m','-Dfixture.port='+port,source,...command.slice(entry+1)],
-    {cwd:root,windowsHide:true,timeout:15000});
-  assert.equal(response.stdout.trim(),'OK');
+  const jar = command[command.indexOf('-cp') + 1].split(path.delimiter).at(-1);
+  assert(path.isAbsolute(jar) && jar.startsWith(root + path.sep));
+  const classes = fs.mkdtempSync(path.join(root, 'probe classes '));
+  await run('javac', ['-d', classes, source], { cwd: root, windowsHide: true, timeout: 15000 });
+  await run('jar', ['--create', '--file', jar, '-C', classes, '.'], { cwd: root, windowsHide: true, timeout: 15000 });
+  const client = new Client();
+  client.options = { root, overrides: { detached: false } };
+  const output = [];
+  client.on('data', chunk => output.push(chunk));
+  const args = command.map(arg => /^-Xm[sx]/.test(arg) ? arg.slice(0, 4) + '96m' : arg);
+  args.splice(entry, 0, '-Dfixture.port=' + port, '-Dfixture.jar=' + jar,
+    '-Dfixture.natives=' + root, '-Dfixture.wait=' + stop);
+  const child = client.startMinecraft(args);
+  const { once } = require('node:events');
+  const closed = once(child, 'close');
+  let stoppedOnReady = false;
+  const timer = setTimeout(() => child.kill(), 15000);
+  try {
+    const expected = 'READY ' + child.pid;
+    if (stop) {
+      child.stdout.on('data', () => {
+        if (!stoppedOnReady && output.join('').includes(expected)) stoppedOnReady = child.kill();
+      });
+    }
+    const [code, signal] = await closed;
+    assert(output.join('').includes(expected), output.join(''));
+    if (stop) {
+      assert(stoppedOnReady, 'The stop must be triggered by the running fixture');
+      // HotSpot on POSIX handles SIGTERM and exits with 128 + SIGTERM.
+      if (process.platform !== 'win32' && signal === null) assert.equal(code, 143);
+      else assert.deepEqual([code, signal], [null, 'SIGTERM']);
+    }
+    else assert.deepEqual([code, signal], [0, null]);
+  } finally {
+    clearTimeout(timer);
+    if (child.exitCode === null && child.signalCode === null) child.kill();
+  }
 }
 
 async function argumentsFor(root, id, custom, quickPlay) {
@@ -101,8 +142,8 @@ async function argumentsFor(root, id, custom, quickPlay) {
         const quick=favorite.quick(instance,saved,{...saved,id:instance.id},[]);
         const command=await argumentsFor(root,minecraftVersion,'fabric-local-'+minecraftVersion,quick);
         if(process.argv.includes('--java-probe')){
-          await runJavaProbe(root,command,address.port);
-          console.log('PASS local Java argument probe',minecraftVersion);
+          await runJavaProbe(root,command,address.port,quick.type !== 'legacy');
+          console.log('PASS local JVM startup, classpath, native search path and exit',minecraftVersion);
         }
         if(quick.type==='legacy'){
           assert(command.includes('--server')&&command.includes('--port'));

@@ -255,7 +255,7 @@
     onDownloadProgress: (callback) => on('download-progress', callback),
     minecraftClick: () => invoke('minecraft-click'),
     getWallpaperMedia: (payload) => invoke('wallpaper-media', payload),
-    wallpaperEngine: rustHost ? {
+    wallpaperEngine: rustHost && !window.__UNIQUE_LINUX__ ? {
       list: () => invoke('wallpaper-engine-scenes'),
       properties: id => invoke('wallpaper-engine-definitions', id),
       update: settings => invoke('wallpaper-engine-update', settings),
@@ -274,3 +274,33 @@
     onUpdateStatus: (callback) => on('update-status', callback)
   };
 })();
+// Desktop capabilities are provided by the native host, never by a URL parameter.
+if (window.__UNIQUE_LINUX__) {
+  addEventListener('DOMContentLoaded', () => {
+    const byId = id => document.getElementById(id);
+    const disabled = [byId('streamer-mode').closest('label'),byId('install-java').parentElement,
+      byId('horizon-slot').closest('section'),byId('check-updates'),byId('install-update'),
+      ...document.querySelectorAll('[data-engine="horizon"]')];
+    for (const item of disabled) {
+      item.inert = true;
+      item.style.setProperty('display','none','important');
+    }
+    const note = document.createElement('p');
+    note.className='hint';
+    note.dataset.i18nIgnore='';
+    byId('java-install-status').after(note);
+    const messages = {
+      ru:'Linux · Установите Java и обновления лаунчера через пакетный менеджер. Horizon, Wallpaper Engine и защита окна от захвата недоступны.',
+      en:'Linux · Install Java and launcher updates with your package manager. Horizon, Wallpaper Engine and capture protection are unavailable.',
+      es:'Linux · Instala Java y actualiza el lanzador con el gestor de paquetes. Horizon, Wallpaper Engine y la protección de captura no están disponibles.',
+      de:'Linux · Java und Launcher-Updates über die Paketverwaltung installieren. Horizon, Wallpaper Engine und Aufnahmeschutz sind nicht verfügbar.',
+      fr:'Linux · Installez Java et les mises à jour du lanceur via le gestionnaire de paquets. Horizon, Wallpaper Engine et la protection contre la capture sont indisponibles.',
+      nl:'Linux · Installeer Java en launcherupdates via je pakketbeheerder. Horizon, Wallpaper Engine en opnamebeveiliging zijn niet beschikbaar.',
+      kk:'Linux · Java мен лаунчер жаңартуларын пакет менеджері арқылы орнатыңыз. Horizon, Wallpaper Engine және экранды жазудан қорғау қолжетімсіз.',
+      uk:'Linux · Установіть Java й оновлення лаунчера через менеджер пакунків. Horizon, Wallpaper Engine та захист від захоплення екрана недоступні.'
+    };
+    const update = () => { note.textContent = messages[document.documentElement.lang] || messages.en; };
+    new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+    update();
+  },{once:true});
+}
