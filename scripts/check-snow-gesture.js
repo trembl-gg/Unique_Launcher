@@ -7,6 +7,7 @@ module.exports=async function checkSnowGesture(page,hero) {
         if(document.elementFromPoint(x,y)?.style.cursor==='grab') return {x,y};
       }
     },hero);
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('svg path[style*="grab"]')).stroke),'none');
     assert(start,'at least one interactive snow patch');
     await page.mouse.move(start.x,start.y);
     await page.mouse.down();

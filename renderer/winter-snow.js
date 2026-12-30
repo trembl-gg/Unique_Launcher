@@ -9,6 +9,8 @@
   let section = '';
   const step = 3;
   const flakes = [], loose = [];
+  const frameInterval = 1000 / 60;
+  let nextDraw = 0;
   let banks = new WeakMap(), ledges = [], protectedAreas = [];
   let frame = 0, last = 0, dirty = true, hitDirty = true, reduced = false, collapsed = false;
 
@@ -60,10 +62,14 @@
     for (const el of document.querySelectorAll('#download-banner, .game-launch-buttons, .window-controls, #launch-instance-name, .app input, .app textarea, .custom-select-button, .app-rail, .app button, .app a, .app select, .app [role=button], [role=dialog], dialog')) {
       if (el.offsetWidth) protectedAreas.push(el.getBoundingClientRect());
     }
+    for (const bank of ledges) {
+      bank.blockers = protectedAreas.filter(r => r.right > bank.x && r.left < bank.x + bank.count * step &&
+        r.bottom > bank.y - 46 && r.top < bank.y);
+    }
   }
 
   function dislodge(bank, from, to, lateral = 0) {
-    hitDirty = true;
+    markSnow(bank);
     for (let i = Math.max(0, from); i < Math.min(to, bank.count); i++) {
       const depth = bank.snow[i];
       if (depth && !reduced && loose.length < 160) {
@@ -72,6 +78,34 @@
       }
       bank.snow[i] = 0;
     }
+  }
+
+  function markSnow(bank) {
+    bank.contour = null;
+    bank.hitSnow = null;
+    hitDirty = true;
+  }
+
+  function drawBank(bank) {
+    const {x, y, count, snow} = bank;
+    if (!bank.contour) {
+      const outline = new Path2D();
+      for (let i = 0; i < count;) {
+        if (!snow[i]) { i++; continue; }
+        const start = i;
+        outline.moveTo(x + start * step, y);
+        outline.lineTo(x + (start + .5) * step, y - snow[i++]);
+        while (i < count && snow[i]) {
+          const edge = x + i * step;
+          outline.quadraticCurveTo(edge, y - (snow[i - 1] + snow[i]) / 2, edge + step / 2, y - snow[i]);
+          i++;
+        }
+        outline.lineTo(x + i * step, y);
+        outline.closePath();
+      }
+      bank.contour = outline;
+    }
+    ctx.fill(bank.contour);
   }
 
   // Drag along a ledge to roll loose snow into three stacked balls.
@@ -137,6 +171,7 @@
     position: 'fixed', inset: '0', width: '100%', height: '100%', zIndex: '170', pointerEvents: 'none'
   });
   hitPath.setAttribute('fill', 'transparent');
+  hitPath.style.stroke = 'none'; // Global SVG outlines must not expose the hit grid.
   hitPath.style.pointerEvents = 'fill';
   hitPath.style.cursor = 'grab';
   surface.append(hitPath);
@@ -146,17 +181,24 @@
     hitDirty = false;
     const regions = [];
     const paths = [];
-    const available = (x, y, width, height) => !protectedAreas.some(rect =>
-      x < rect.right && y < rect.bottom && x + width > rect.left && y + height > rect.top);
+
     if (!reduced) {
       for (const bank of ledges) {
-        for (let i = 0; i < bank.count; i++) {
-          const depth = bank.snow[i];
-          const x = bank.x + i * step;
-          if (depth < 1 || !available(x, bank.y - depth, step, depth)) continue;
-          regions.push({ bank, i, x, y: bank.y - depth, depth });
-          paths.push(`M${x},${bank.y - depth}h${step}v${depth}h-${step}z`);
+        const available = (x, y, width, height) => !bank.blockers.some(rect =>
+          x < rect.right && y < rect.bottom && x + width > rect.left && y + height > rect.top);
+        if (!bank.hitSnow) {
+          const bankRegions = [], pieces = [];
+          for (let i = 0; i < bank.count; i++) {
+            const depth = bank.snow[i];
+            const x = bank.x + i * step;
+            if (depth < 1 || !available(x, bank.y - depth, step, depth)) continue;
+            bankRegions.push({ bank, i, x, y: bank.y - depth, depth });
+            pieces.push(`M${x},${bank.y - depth}h${step}v${depth}h-${step}z`);
+          }
+          bank.hitSnow = { regions: bankRegions, path: pieces.join('') };
         }
+        for (const region of bank.hitSnow.regions) regions.push(region);
+        paths.push(bank.hitSnow.path);
         if (!bank.figure.mass) continue;
         for (const { cx, cy, r } of figureShape(bank)) {
           if (r < 1 || !available(cx - r, cy - r, 2 * r, 2 * r)) continue;
@@ -207,7 +249,7 @@
         if (next>=0 && next<bank.count && bank.snow[i]>1 && bank.snow[next]<bank.limit[next]) {
           bank.snow[i]--;
           bank.snow[next]++;
-          hitDirty=true;
+          markSnow(bank);
         }
       }
       return;
@@ -232,7 +274,7 @@
     }
     sculpt(bank, i, Math.abs(i - drag.i) > 32 ? i : drag.i);
     drag.i = i;
-    hitDirty = true;
+    markSnow(bank);
   });
 
   function endDrag(event) {
@@ -245,7 +287,8 @@
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) surface.addEventListener(name, endDrag);
 
   function settle(flake, previousY) {
-    for (const { x, y, snow, count, limit } of ledges) {
+    for (const bank of ledges) {
+      const { x, y, snow, count, limit } = bank;
       const i = Math.floor((flake.x - x) / step);
       if (i < 0 || i >= count || previousY >= y - snow[i] || flake.y < y - snow[i]) continue;
       // Let some snow blow past the upper cards and reach lower sections.
@@ -253,7 +296,7 @@
       for (let j = Math.max(0, i - 2); j <= Math.min(count - 1, i + 2); j++) {
         snow[j] = Math.min(limit[j], snow[j] + (i === j ? 2 : 1));
       }
-      hitDirty = true;
+      markSnow(bank);
       return true;
     }
     return false;
@@ -262,7 +305,8 @@
   function draw(now) {
     frame = 0;
     if (!reduced) frame = requestAnimationFrame(draw);
-    if (!reduced && now - last < 15) return;
+    if (!reduced && now + .75 < nextDraw) return;
+    nextDraw = !nextDraw || now - nextDraw > frameInterval ? now + frameInterval : nextDraw + frameInterval;
     const dt = reduced || !last ? 0 : Math.min(.05, (now - last) / 1000);
     last = now;
     if (dirty) measure();
@@ -277,15 +321,19 @@
         f.y = -3;
         f.x = Math.random() * innerWidth;
       }
-      ctx.globalAlpha = f.alpha;
-      ctx.fillRect(f.x, f.y, f.size, f.size);
+    }
+    for (let layer = 0; layer < 4; layer++) {
+      ctx.globalAlpha = .28 + layer * .12;
+      ctx.beginPath();
+      for (const f of flakes) {
+        if (f.layer !== layer) continue;
+        ctx.moveTo(f.x + f.size, f.y);
+        ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2);
+      }
+      ctx.fill();
     }
     ctx.globalAlpha = .85;
-    for (const { x, y, count, snow } of ledges) {
-      for (let i = 0; i < count; i++) {
-        if (snow[i]) ctx.fillRect(x + i * step, y - snow[i], step, snow[i] + 1);
-      }
-    }
+    for (const bank of ledges) drawBank(bank);
     for (let i = loose.length - 1; i >= 0; i--) {
       const f = loose[i];
       f.age += dt;
@@ -294,7 +342,9 @@
       f.x += f.vx * dt;
       f.y += f.vy * dt;
       ctx.globalAlpha = .9 * (1 - f.age / 1.2);
-      ctx.fillRect(f.x, f.y, f.size, f.size);
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.size / 2, 0, Math.PI * 2);
+      ctx.fill();
     }
     for (const bank of ledges) drawFigure(bank, dt);
     if (hitDirty) syncHits();
@@ -307,7 +357,7 @@
   }
 
   function resize() {
-    const scale = Math.min(devicePixelRatio, 1.5, Math.sqrt(2400000 / (innerWidth * innerHeight)));
+    const scale = Math.min(devicePixelRatio, 2, Math.sqrt(4000000 / (innerWidth * innerHeight)));
     canvas.width = Math.round(innerWidth * scale);
     canvas.height = Math.round(innerHeight * scale);
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -316,8 +366,8 @@
     for (let i = 0; i < count; i++) {
       const depth = Math.random();
       flakes.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight,
-        speed: 28 + depth * 58, phase: Math.random() * 6.28, size: depth > .92 ? 3 : depth > .4 ? 2 : 1,
-        alpha: .25 + depth * .45 });
+        speed: 28 + depth * 58, phase: Math.random() * 6.28, size: .45 + depth * 1.1,
+        layer: Math.floor(depth * 4) });
     }
     invalidate();
   }
@@ -330,7 +380,7 @@
       !body.classList.contains('economy') && body.dataset.gameRunning !== 'true' && !document.hidden && body.dataset.windowHidden !== 'true';
     if (!enabled) {
       if (!canvas.width && !frame) return;
-      last = 0;
+      last = nextDraw = 0;
       cancelAnimationFrame(frame);
       frame = canvas.width = canvas.height = 0;
       endDrag();

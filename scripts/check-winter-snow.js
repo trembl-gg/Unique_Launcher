@@ -49,12 +49,15 @@ class Observer {
   disconnect() {}
 }
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../renderer/winter-snow.js'), 'utf8'), {
+  Path2D: class { moveTo() {} lineTo() {} quadraticCurveTo() {} closePath() {} },
   document, window: element(), matchMedia: element, Math: deterministicMath,
-  MutationObserver: Observer, ResizeObserver: Observer, innerWidth: 500, innerHeight: 300, devicePixelRatio: 1,
+  MutationObserver: Observer, ResizeObserver: Observer, innerWidth: 500, innerHeight: 300, devicePixelRatio: 1.75,
   requestAnimationFrame(callback) { draw = callback; return ++id; },
   cancelAnimationFrame() {}
 });
 draw(40);
+assert.equal(canvas.width, 875);
+assert.equal(canvas.height, 525);
 const surface = canvas.surface;
 const pointer = (type, x, y, button = 0) => {
   const event = { clientX: x, clientY: y, button, buttons: 1, isPrimary: true, pointerId: 1,
