@@ -9,7 +9,6 @@
 
 [Скачать / Download](https://github.com/trembl-gg/Unique_Launcher/releases/latest) · [Установка](#установка) · [Изменения](CHANGELOG.md) · [Локальные проверки](docs/local-1.1.0-qa.md)
 
-**1.2.0** · [Что изменилось](CHANGELOG.md) · [Обновление и восстановление](docs/installer.md)
 
 
 ![Главный экран с зимним оформлением поверх OLED](docs/screenshots/winter-oled.webp)
