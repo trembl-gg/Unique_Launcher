@@ -4,6 +4,7 @@ const path = require('node:path');
 const os = require('node:os');
 const {spawnSync} = require('node:child_process');
 const {PackCatalog,swap,manifest,target,recover} = require('../lib/pack-updates');
+const {prepareRecovery,recoverPack} = require('../lib/pack-recovery');
 (async()=>{
   const state={project:'Test',version:'A',published:1,channel:'release',loader:'fabric',game:'1.20.1'};
   const candidate={project_id:'Test',id:'B',version_type:'release',date_published:'2025-01-02',
@@ -169,6 +170,57 @@ const {PackCatalog,swap,manifest,target,recover} = require('../lib/pack-updates'
       if(committedToken) assert.equal(hash(path.join(tmp,'.backup-'+committedToken,'mods','m.jar')),'before');
       else assert.equal(hash(path.join(stage,'mods','m.jar')),'after');
     }
+    // Exercise the production recovery adapter across a real process restart.
+    // This synchronous JSON store mirrors the main-process store API on disk.
+    const recoveryChild = [
+      "const fs=require('node:fs');",
+      "const [updatesPath,adapterPath,root,stage,stop,dbPath,key]=process.argv.slice(1);",
+      "const {swap,manifest}=require(updatesPath);const {prepareRecovery}=require(adapterPath);",
+      "const read=()=>JSON.parse(fs.readFileSync(dbPath,'utf8'));",
+      "const store={get(k,f){const d=read();return Object.hasOwn(d,k)?d[k]:f;},set(k,v){const d=read();d[k]=v;fs.writeFileSync(dbPath,JSON.stringify(d));},delete(k){const d=read();delete d[k];fs.writeFileSync(dbPath,JSON.stringify(d));}};",
+      "const hash=p=>fs.readFileSync(p,'utf8');const rename=fs.renameSync;let moves=0;",
+      "fs.renameSync=(...args)=>{rename(...args);if(++moves===Number(stop)&&Number(stop)<5)process.exit(93);};",
+      "swap({root,stage,hash,before:{'mods/m.jar':'before','mods/removed.jar':'removed'},after:manifest(stage,hash),guard(){},prepare:d=>prepareRecovery(store,key,d),save:t=>{store.set(key,{backup:t});if(Number(stop)===5)process.exit(93);}});"
+    ].join('\n');
+    for(let stop=1;stop<=5;stop++){
+      const launchRoot=path.join(tmp,'restart-'+stop), launchStage=path.join(tmp,'restart-stage-'+stop);
+      fs.mkdirSync(path.join(launchRoot,'mods'),{recursive:true});
+      fs.mkdirSync(path.join(launchStage,'mods'),{recursive:true});
+      fs.mkdirSync(path.join(launchRoot,'saves'));
+      fs.writeFileSync(path.join(launchRoot,'mods/m.jar'),'before');
+      fs.writeFileSync(path.join(launchRoot,'mods/removed.jar'),'removed');
+      fs.writeFileSync(path.join(launchStage,'mods/m.jar'),'after');
+      fs.writeFileSync(path.join(launchStage,'mods/added.jar'),'added');
+      const worldFile=path.join(launchRoot,'saves/world.dat');
+      fs.writeFileSync(worldFile,'fixture-world-intact');
+      const dbPath=path.join(tmp,'restart-state-'+stop+'.json'),key='pack-fixture-'+stop;
+      fs.writeFileSync(dbPath,JSON.stringify({[key]:{backup:'previous-committed-token'}}));
+      const crashed=spawnSync(process.execPath,['-e',recoveryChild,require.resolve('../lib/pack-updates'),
+        require.resolve('../lib/pack-recovery'),launchRoot,launchStage,String(stop),dbPath,key],{encoding:'utf8'});
+      assert.equal(crashed.status,93,crashed.stderr);
+      const read=()=>JSON.parse(fs.readFileSync(dbPath,'utf8'));
+      const store={get(k,f){const d=read();return Object.hasOwn(d,k)?d[k]:f;},
+        set(k,v){const d=read();d[k]=v;fs.writeFileSync(dbPath,JSON.stringify(d));},
+        delete(k){const d=read();delete d[k];fs.writeFileSync(dbPath,JSON.stringify(d));}};
+      assert.equal(recoverPack(store,key,launchRoot,hash),true);
+      assert.equal(fs.existsSync(path.join(launchRoot,'.unique-pack-swap.json')),false);
+      assert.equal(store.get(key+'-recovery',null),null);
+      assert.equal(hash(worldFile),'fixture-world-intact');
+      if(stop<5){
+        assert.equal(hash(path.join(launchRoot,'mods/m.jar')),'before');
+        assert.equal(hash(path.join(launchRoot,'mods/removed.jar')),'removed');
+        assert.equal(fs.existsSync(path.join(launchRoot,'mods/added.jar')),false);
+      }else{
+        assert.equal(hash(path.join(launchRoot,'mods/m.jar')),'after');
+        assert.equal(hash(path.join(launchRoot,'mods/added.jar')),'added');
+        assert.equal(fs.existsSync(path.join(launchRoot,'mods/removed.jar')),false);
+      }
+      assert.equal(recoverPack(store,key,launchRoot,hash),false);
+    }
+    let deletedCorruptMarker=false;
+    const corruptStore={get(_key,fallback){return {digest:'not-a-sha256'};},delete(){deletedCorruptMarker=true;}};
+    assert.throws(()=>recoverPack(corruptStore,'pack-corrupt',path.join(tmp,'restart-1'),hash),/recovery/);
+    assert.equal(deletedCorruptMarker,false);
     const fixed={...args.before,'mods/fixed.jar':'expected'};
     assert.throws(()=>swap({...args,before:fixed,after:fixed}),/conflict/);
     fs.writeFileSync(path.join(root,'config/x'),'personal');
