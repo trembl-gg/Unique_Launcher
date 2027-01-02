@@ -7,6 +7,8 @@ mod horizon;
 mod minecraft;
 mod net;
 mod storage;
+#[cfg(test)]
+mod fixture_storage_tests;
 fn main() {
     let args = std::env::args().collect::<Vec<_>>();
     if let Some(index) = args.iter().position(|v| v == "--launch-probe") {
