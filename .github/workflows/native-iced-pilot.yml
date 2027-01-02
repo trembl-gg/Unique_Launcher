@@ -33,9 +33,9 @@ jobs:
             cargo +stable generate-lockfile --manifest-path native-ui/Cargo.toml
           }
       - name: Test the pilot
-        run: cargo +stable test --manifest-path native-ui/Cargo.toml
+        run: cargo +stable test --locked --manifest-path native-ui/Cargo.toml
       - name: Build the standalone executable
-        run: cargo +stable build --release --manifest-path native-ui/Cargo.toml
+        run: cargo +stable build --locked --release --manifest-path native-ui/Cargo.toml
       - name: Generate SHA-256 sidecar
         shell: pwsh
         run: |
