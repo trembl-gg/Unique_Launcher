@@ -3976,13 +3976,14 @@ ipcMain.handle('modrinth-version', async (event, payload = {}) => {
 });
 
 const packs = require('./lib/pack-updates');
+const { prepareRecovery, journalLinked, abortRecovery, commitRecovery, finishRecovery, recoverPack } = require('./lib/pack-recovery');
 const packCatalog = new packs.PackCatalog(state => getModrinthProjectVersions(state.project, {
   minecraftVersion: state.game, loaders: [state.loader], includeChangelog: true
 }));
 function packKey(owner, id) {
   return 'pack-' + crypto.createHash('sha256').update(JSON.stringify([owner,id])).digest('hex');
 }
-function packContext(payload) {
+function packContext(payload, recover = true) {
   const { instance, dir } = updateContext(payload);
   const root = path.dirname(dir);
   const key = packKey(payload.nickname,instance.id);
@@ -3990,10 +3991,14 @@ function packContext(payload) {
   if (!state || instance.engine === 'horizon' || instance.source !== 'modrinth' ||
       state.game !== instance.minecraftVersion || state.loader !== instance.loader ||
       state.project !== instance.modrinthProjectId || root === gameStorage.root) throw Error('unknown');
+  if (recover) recoverPack(store, key, root, sha256File, {
+    managed: true, project: instance.modrinthProjectId, game: instance.minecraftVersion, loader: instance.loader
+  });
   return { instance, root, key, state };
 }
 
 registerHandler('pack-versions', async (_,payload = {}) => {
+  if (updatingMods) return { success:false, error:'busy' };
   try {
     const { state } = packContext(payload);
     const { label, version, game, loader, channel } = state;
@@ -4011,7 +4016,9 @@ registerHandler('pack-apply', async (_,payload = {}) => {
   try {
     const { root, state, key, instance } = packContext(payload);
     const guard = () => {
-      if (activeLaunches.size || packContext(payload).state.version !== payload.from) throw Error('busy');
+      const { instance: current } = updateContext(payload);
+      const currentState = store.get(packKey(payload.nickname,current.id),null);
+      if (activeLaunches.size || currentState?.version !== payload.from) throw Error('busy');
     };
     guard();
     let stage, next;
@@ -4038,6 +4045,12 @@ registerHandler('pack-apply', async (_,payload = {}) => {
     }
     const { previous, backup, ...current } = state;
     const count = packs.swap({ root, stage, before:state.files, after:next.files, hash:sha256File, guard,
+      prepare: digest => prepareRecovery(store, key, digest),
+      journaled: digest => journalLinked(store, key, digest),
+      abort: digest => abortRecovery(store, key, digest),
+      commit: (digest, token) => commitRecovery(store, key, digest, token),
+      complete: (digest, token) => finishRecovery(store, key, digest, token),
+      rollbackComplete: digest => finishRecovery(store, key, digest, state.backup ?? null),
       save: token => store.set(key,{ ...next, previous:current, backup:token }) });
     return { success:true, count };
   } catch (error) {
@@ -5038,6 +5051,18 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
       code: 'BUILD_INSTANCE_REQUIRED',
       error: 'Create a build instance or install a Modrinth modpack before first launch.'
     };
+  }
+
+  try {
+    // A process may have stopped between pack file renames. Recover the selected
+    // instance before preparing or starting Java, using only its authenticated journal.
+    const markerKey = packKey(nickname, selectedInstance.id);
+    recoverPack(store, markerKey, instancePaths.root(nickname, selectedInstance.id), sha256File, {
+      managed: selectedInstance.source === 'modrinth' && selectedInstance.engine !== 'horizon',
+      project: selectedInstance.modrinthProjectId, game: selectedInstance.minecraftVersion, loader: selectedInstance.loader
+    });
+  } catch {
+    return { success: false, code: 'PACK_RECOVERY_REQUIRED', error: 'The modpack update journal could not be verified. Launch is blocked to protect the build and its files.' };
   }
 
   const requestedUniqueServices = false; // Removed UNIQUE API must not participate in local launches.
