@@ -3976,7 +3976,7 @@ ipcMain.handle('modrinth-version', async (event, payload = {}) => {
 });
 
 const packs = require('./lib/pack-updates');
-const { prepareRecovery, journalLinked, abortRecovery, recoverPack } = require('./lib/pack-recovery');
+const { prepareRecovery, journalLinked, abortRecovery, commitRecovery, finishRecovery, recoverPack } = require('./lib/pack-recovery');
 const packCatalog = new packs.PackCatalog(state => getModrinthProjectVersions(state.project, {
   minecraftVersion: state.game, loaders: [state.loader], includeChangelog: true
 }));
@@ -4048,6 +4048,9 @@ registerHandler('pack-apply', async (_,payload = {}) => {
       prepare: digest => prepareRecovery(store, key, digest),
       journaled: digest => journalLinked(store, key, digest),
       abort: digest => abortRecovery(store, key, digest),
+      commit: (digest, token) => commitRecovery(store, key, digest, token),
+      complete: (digest, token) => finishRecovery(store, key, digest, token),
+      rollbackComplete: digest => finishRecovery(store, key, digest, state.backup ?? null),
       save: token => store.set(key,{ ...next, previous:current, backup:token }) });
     return { success:true, count };
   } catch (error) {
