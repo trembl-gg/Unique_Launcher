@@ -1,0 +1,17 @@
+[package]
+name = "unique-launcher-native-ui-pilot"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "unique-launcher-native-ui-pilot"
+path = "src/main.rs"
+
+[dependencies]
+iced = { version = "=0.14.0", default-features = false, features = ["tiny-skia", "fira-sans"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

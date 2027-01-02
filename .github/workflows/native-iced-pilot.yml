@@ -1,0 +1,57 @@
+name: Windows native UI pilot
+
+on:
+  push:
+    branches:
+      - experiment/iced-native-ui
+    paths:
+      - native-ui/**
+      - .github/workflows/native-iced-pilot.yml
+  pull_request:
+    paths:
+      - native-ui/**
+      - .github/workflows/native-iced-pilot.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pilot:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up stable Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Generate the pilot lockfile when absent
+        shell: pwsh
+        run: |
+          if (-not (Test-Path -LiteralPath 'native-ui/Cargo.lock')) {
+            cargo +stable generate-lockfile --manifest-path native-ui/Cargo.toml
+          }
+      - name: Test the pilot
+        run: cargo +stable test --manifest-path native-ui/Cargo.toml
+      - name: Build the standalone executable
+        run: cargo +stable build --release --manifest-path native-ui/Cargo.toml
+      - name: Generate SHA-256 sidecar
+        shell: pwsh
+        run: |
+          $exe = 'native-ui/target/release/unique-launcher-native-ui-pilot.exe'
+          $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $name = Split-Path -Leaf $exe
+          "$hash  $name" | Set-Content -LiteralPath "$exe.sha256" -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-iced-pilot-windows-x64
+          path: |
+            native-ui/target/release/unique-launcher-native-ui-pilot.exe
+            native-ui/target/release/unique-launcher-native-ui-pilot.exe.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-iced-pilot-cargo-lock
+          path: native-ui/Cargo.lock
+          if-no-files-found: error
