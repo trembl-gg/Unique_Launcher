@@ -4,7 +4,7 @@ const path = require('node:path');
 const os = require('node:os');
 const {spawnSync} = require('node:child_process');
 const {PackCatalog,swap,manifest,target,recover} = require('../lib/pack-updates');
-const {prepareRecovery,recoverPack} = require('../lib/pack-recovery');
+const {prepareRecovery,journalLinked,abortRecovery,recoverPack} = require('../lib/pack-recovery');
 (async()=>{
   const state={project:'Test',version:'A',published:1,channel:'release',loader:'fabric',game:'1.20.1'};
   const candidate={project_id:'Test',id:'B',version_type:'release',date_published:'2025-01-02',
@@ -175,12 +175,13 @@ const {prepareRecovery,recoverPack} = require('../lib/pack-recovery');
     const recoveryChild = [
       "const fs=require('node:fs');",
       "const [updatesPath,adapterPath,root,stage,stop,dbPath,key]=process.argv.slice(1);",
-      "const {swap,manifest}=require(updatesPath);const {prepareRecovery}=require(adapterPath);",
+      "const {swap,manifest}=require(updatesPath);const {prepareRecovery,journalLinked}=require(adapterPath);",
       "const read=()=>JSON.parse(fs.readFileSync(dbPath,'utf8'));",
       "const store={get(k,f){const d=read();return Object.hasOwn(d,k)?d[k]:f;},set(k,v){const d=read();d[k]=v;fs.writeFileSync(dbPath,JSON.stringify(d));},delete(k){const d=read();delete d[k];fs.writeFileSync(dbPath,JSON.stringify(d));}};",
       "const hash=p=>fs.readFileSync(p,'utf8');const rename=fs.renameSync;let moves=0;",
+      "const link=fs.linkSync;fs.linkSync=(...args)=>{const result=link(...args);if(Number(stop)===6)process.exit(94);return result;};",
       "fs.renameSync=(...args)=>{rename(...args);if(++moves===Number(stop)&&Number(stop)<5)process.exit(93);};",
-      "swap({root,stage,hash,before:{'mods/m.jar':'before','mods/removed.jar':'removed'},after:manifest(stage,hash),guard(){},prepare:d=>prepareRecovery(store,key,d),save:t=>{store.set(key,{backup:t});if(Number(stop)===5)process.exit(93);}});"
+      "swap({root,stage,hash,before:{'mods/m.jar':'before','mods/removed.jar':'removed'},after:manifest(stage,hash),guard(){},prepare:d=>prepareRecovery(store,key,d),journaled:d=>journalLinked(store,key,d),save:t=>{store.set(key,{backup:t});if(Number(stop)===5)process.exit(93);}});"
     ].join('\n');
     for(let stop=1;stop<=5;stop++){
       const launchRoot=path.join(tmp,'restart-'+stop), launchStage=path.join(tmp,'restart-stage-'+stop);
@@ -217,10 +218,98 @@ const {prepareRecovery,recoverPack} = require('../lib/pack-recovery');
       }
       assert.equal(recoverPack(store,key,launchRoot,hash),false);
     }
+    // Crash after journal linking but before persisting the journaled phase.
+    const linkedRoot=path.join(tmp,'linked-root'),linkedStage=path.join(tmp,'linked-stage');
+    fs.mkdirSync(path.join(linkedRoot,'mods'),{recursive:true});
+    fs.mkdirSync(path.join(linkedStage,'mods'),{recursive:true});
+    fs.mkdirSync(path.join(linkedRoot,'saves'));
+    fs.writeFileSync(path.join(linkedRoot,'mods/m.jar'),'before');
+    fs.writeFileSync(path.join(linkedRoot,'mods/removed.jar'),'removed');
+    fs.writeFileSync(path.join(linkedStage,'mods/m.jar'),'after');
+    fs.writeFileSync(path.join(linkedStage,'mods/added.jar'),'added');
+    const linkedWorld=path.join(linkedRoot,'saves/world.dat');
+    fs.writeFileSync(linkedWorld,'fixture-world-intact');
+    const linkedDb=path.join(tmp,'linked-state.json'),linkedKey='pack-linked';
+    fs.writeFileSync(linkedDb,JSON.stringify({[linkedKey]:{backup:'previous-token'}}));
+    const linkedCrash=spawnSync(process.execPath,['-e',recoveryChild,require.resolve('../lib/pack-updates'),
+      require.resolve('../lib/pack-recovery'),linkedRoot,linkedStage,'6',linkedDb,linkedKey],{encoding:'utf8'});
+    assert.equal(linkedCrash.status,94,linkedCrash.stderr);
+    const linkedData=JSON.parse(fs.readFileSync(linkedDb,'utf8'));
+    assert.equal(linkedData[linkedKey+'-recovery'].phase,'prepared');
+    const linkedStore={get(k,f){return Object.hasOwn(linkedData,k)?linkedData[k]:f;},delete(k){delete linkedData[k];}};
+    assert.equal(recoverPack(linkedStore,linkedKey,linkedRoot,hash),true);
+    assert.equal(linkedStore.get(linkedKey+'-recovery',null),null);
+    assert.equal(hash(path.join(linkedRoot,'mods/m.jar')),'before');
+    assert.equal(hash(linkedWorld),'fixture-world-intact');
+    // Normal in-process rollback clears only this transaction's marker after all undo moves succeed.
+    const rollbackRoot=path.join(tmp,'rollback-root'),rollbackStage=path.join(tmp,'rollback-stage');
+    fs.mkdirSync(path.join(rollbackRoot,'mods'),{recursive:true});
+    fs.mkdirSync(path.join(rollbackStage,'mods'),{recursive:true});
+    fs.mkdirSync(path.join(rollbackRoot,'saves'));
+    fs.writeFileSync(path.join(rollbackRoot,'mods/m.jar'),'before');
+    fs.writeFileSync(path.join(rollbackRoot,'mods/removed.jar'),'removed');
+    fs.writeFileSync(path.join(rollbackStage,'mods/m.jar'),'after');
+    fs.writeFileSync(path.join(rollbackStage,'mods/added.jar'),'added');
+    const rollbackWorld=path.join(rollbackRoot,'saves/world.dat');
+    fs.writeFileSync(rollbackWorld,'fixture-world-intact');
+    const rollbackKey='pack-rollback',rollbackData={[rollbackKey]:{backup:'previous-token'}};
+    const rollbackStore={get(k,f){return Object.hasOwn(rollbackData,k)?rollbackData[k]:f;},
+      set(k,v){rollbackData[k]=v;},delete(k){delete rollbackData[k];}};
+    const renameBeforeFailure=fs.renameSync;let rollbackMoves=0;
+    try{
+      fs.renameSync=(...args)=>{if(++rollbackMoves===2)throw Error('locked');return renameBeforeFailure(...args);};
+      assert.throws(()=>swap({root:rollbackRoot,stage:rollbackStage,hash,
+        before:{'mods/m.jar':'before','mods/removed.jar':'removed'},after:manifest(rollbackStage,hash),guard(){},
+        prepare:d=>prepareRecovery(rollbackStore,rollbackKey,d),journaled:d=>journalLinked(rollbackStore,rollbackKey,d),
+        abort:d=>abortRecovery(rollbackStore,rollbackKey,d),save(){}}),/locked/);
+    }finally{fs.renameSync=renameBeforeFailure;}
+    assert.equal(hash(path.join(rollbackRoot,'mods/m.jar')),'before');
+    assert.equal(hash(path.join(rollbackRoot,'mods/removed.jar')),'removed');
+    assert.equal(fs.existsSync(path.join(rollbackRoot,'mods/added.jar')),false);
+    assert.equal(rollbackStore.get(rollbackKey+'-recovery',null),null);
+    assert.equal(fs.existsSync(path.join(rollbackRoot,'.unique-pack-swap.json')),false);
+    assert.equal(recoverPack(rollbackStore,rollbackKey,rollbackRoot,hash),false);
+    assert.equal(hash(rollbackWorld),'fixture-world-intact');
+    // A crash before linking and a lost journal are indistinguishable, so fail closed.
+    const preJournalStore={data:{'pack-prepared-recovery':{digest:'a'.repeat(64),phase:'prepared'},
+      'pack-prepared':{backup:'old-token'}},get(k,f){return Object.hasOwn(this.data,k)?this.data[k]:f;},
+      delete(k){delete this.data[k];}};
+    assert.throws(()=>recoverPack(preJournalStore,'pack-prepared',path.join(tmp,'restart-1'),hash),/recovery/);
+    assert.ok(preJournalStore.get('pack-prepared-recovery',null));
+    // A linked journal that disappears after a partial rename is ambiguous and must fail closed.
+    const partialRoot=path.join(tmp,'lost-journal-root'),partialStage=path.join(tmp,'lost-journal-stage');
+    fs.mkdirSync(path.join(partialRoot,'mods'),{recursive:true});
+    fs.mkdirSync(path.join(partialStage,'mods'),{recursive:true});
+    fs.mkdirSync(path.join(partialRoot,'saves'));
+    fs.writeFileSync(path.join(partialRoot,'mods/m.jar'),'before');
+    fs.writeFileSync(path.join(partialRoot,'mods/removed.jar'),'removed');
+    fs.writeFileSync(path.join(partialStage,'mods/m.jar'),'after');
+    fs.writeFileSync(path.join(partialStage,'mods/added.jar'),'added');
+    const partialWorld=path.join(partialRoot,'saves/world.dat');
+    fs.writeFileSync(partialWorld,'fixture-world-intact');
+    const partialDb=path.join(tmp,'lost-journal-state.json'),partialKey='pack-lost-journal';
+    fs.writeFileSync(partialDb,JSON.stringify({[partialKey]:{backup:'previous-token'}}));
+    const partialCrash=spawnSync(process.execPath,['-e',recoveryChild,require.resolve('../lib/pack-updates'),
+      require.resolve('../lib/pack-recovery'),partialRoot,partialStage,'1',partialDb,partialKey],{encoding:'utf8'});
+    assert.equal(partialCrash.status,93,partialCrash.stderr);
+    fs.unlinkSync(path.join(partialRoot,'.unique-pack-swap.json'));
+    const partialState=JSON.parse(fs.readFileSync(partialDb,'utf8'));
+    assert.equal(partialState[partialKey+'-recovery'].phase,'journaled');
+    const partialStore={get(k,f){return Object.hasOwn(partialState,k)?partialState[k]:f;},delete(k){delete partialState[k];}};
+    assert.throws(()=>recoverPack(partialStore,partialKey,partialRoot,hash),/recovery/);
+    assert.ok(partialState[partialKey+'-recovery']);
+    assert.equal(fs.existsSync(path.join(partialRoot,'mods/m.jar')),false);
+    assert.equal(hash(partialWorld),'fixture-world-intact');
     let deletedCorruptMarker=false;
     const corruptStore={get(_key,fallback){return {digest:'not-a-sha256'};},delete(){deletedCorruptMarker=true;}};
     assert.throws(()=>recoverPack(corruptStore,'pack-corrupt',path.join(tmp,'restart-1'),hash),/recovery/);
     assert.equal(deletedCorruptMarker,false);
+    const wrongIdentity={data:{'pack-wrong-recovery':{digest:'b'.repeat(64),phase:'journaled'},
+      'pack-wrong':{project:'other',game:'1.20.1',loader:'fabric',backup:'old-token'}},
+      get(k,f){return Object.hasOwn(this.data,k)?this.data[k]:f;},delete(k){delete this.data[k];}};
+    assert.throws(()=>recoverPack(wrongIdentity,'pack-wrong',path.join(tmp,'restart-1'),hash,
+      {managed:true,project:'expected',game:'1.20.1',loader:'fabric'}),/recovery/);
+    assert.ok(wrongIdentity.get('pack-wrong-recovery',null));
     const fixed={...args.before,'mods/fixed.jar':'expected'};
     assert.throws(()=>swap({...args,before:fixed,after:fixed}),/conflict/);
     fs.writeFileSync(path.join(root,'config/x'),'personal');

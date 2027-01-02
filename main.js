@@ -3976,7 +3976,7 @@ ipcMain.handle('modrinth-version', async (event, payload = {}) => {
 });
 
 const packs = require('./lib/pack-updates');
-const { prepareRecovery, recoverPack } = require('./lib/pack-recovery');
+const { prepareRecovery, journalLinked, abortRecovery, recoverPack } = require('./lib/pack-recovery');
 const packCatalog = new packs.PackCatalog(state => getModrinthProjectVersions(state.project, {
   minecraftVersion: state.game, loaders: [state.loader], includeChangelog: true
 }));
@@ -3988,10 +3988,12 @@ function packContext(payload, recover = true) {
   const root = path.dirname(dir);
   const key = packKey(payload.nickname,instance.id);
   const state = store.get(key,null);
-  if (recover) recoverPack(store, key, root, sha256File);
   if (!state || instance.engine === 'horizon' || instance.source !== 'modrinth' ||
       state.game !== instance.minecraftVersion || state.loader !== instance.loader ||
       state.project !== instance.modrinthProjectId || root === gameStorage.root) throw Error('unknown');
+  if (recover) recoverPack(store, key, root, sha256File, {
+    managed: true, project: instance.modrinthProjectId, game: instance.minecraftVersion, loader: instance.loader
+  });
   return { instance, root, key, state };
 }
 
@@ -4044,6 +4046,8 @@ registerHandler('pack-apply', async (_,payload = {}) => {
     const { previous, backup, ...current } = state;
     const count = packs.swap({ root, stage, before:state.files, after:next.files, hash:sha256File, guard,
       prepare: digest => prepareRecovery(store, key, digest),
+      journaled: digest => journalLinked(store, key, digest),
+      abort: digest => abortRecovery(store, key, digest),
       save: token => store.set(key,{ ...next, previous:current, backup:token }) });
     return { success:true, count };
   } catch (error) {
@@ -5050,9 +5054,12 @@ ipcMain.handle('launch-minecraft', async (event, payload = {}) => {
     // A process may have stopped between pack file renames. Recover the selected
     // instance before preparing or starting Java, using only its authenticated journal.
     const markerKey = packKey(nickname, selectedInstance.id);
-    recoverPack(store, markerKey, instancePaths.root(nickname, selectedInstance.id), sha256File);
+    recoverPack(store, markerKey, instancePaths.root(nickname, selectedInstance.id), sha256File, {
+      managed: selectedInstance.source === 'modrinth' && selectedInstance.engine !== 'horizon',
+      project: selectedInstance.modrinthProjectId, game: selectedInstance.minecraftVersion, loader: selectedInstance.loader
+    });
   } catch {
-    return { success: false, code: 'PACK_RECOVERY_REQUIRED', error: 'Modpack update recovery needs attention. Open the modpack version screen before launching.' };
+    return { success: false, code: 'PACK_RECOVERY_REQUIRED', error: 'The modpack update journal could not be verified. Launch is blocked to protect the build and its files.' };
   }
 
   const requestedUniqueServices = false; // Removed UNIQUE API must not participate in local launches.
