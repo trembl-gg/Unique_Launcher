@@ -2,10 +2,11 @@ use iced::widget::{button, column, container, responsive, row, scrollable, text,
 use iced::{alignment, Color, Element, Length, Theme};
 
 fn main() -> iced::Result {
-    iced::application("UNIQUE Launcher - native UI pilot", update, view)
+    iced::application(App::default, update, view)
+        .title("UNIQUE Launcher - native UI pilot")
         .theme(|_| Theme::Dracula)
         .window_size((1180.0, 760.0))
-        .run_with(|| (App::default(), iced::Task::none()))
+        .run()
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ClientKind {
@@ -80,11 +81,11 @@ fn view_at_width(app: &App, width: f32) -> Element<'_, Message> {
     let nav = column![
         text(if compact { "UL" } else { "UNIQUE" }).size(25),
         if compact { text("") } else { text("LAUNCHER").size(12) },
-        Space::with_height(Length::Fixed(32.0)),
+        Space::new().height(Length::Fixed(32.0)),
         nav_button(if compact { "Builds" } else { "My builds" }, Section::Library, app.section),
         nav_button(if compact { "Client" } else { "Java / Rust" }, Section::Java, app.section),
         nav_button(if compact { "Settings" } else { "Settings" }, Section::Settings, app.section),
-        Space::with_height(Length::Fill),
+        Space::new().height(Length::Fill),
         if compact { text("") } else { text("Experimental native UI").size(11) },
     ].spacing(12).padding(if compact { 12 } else { 22 }).width(Length::Fixed(nav_width));
 
@@ -126,7 +127,7 @@ fn library_view(app: &App) -> Element<'_, Message> {
             text("\u{41c}\u{43e}\u{438} \u{441}\u{431}\u{43e}\u{440}\u{43a}\u{438}").size(30),
             text("\u{41d}\u{430}\u{442}\u{438}\u{432}\u{43d}\u{44b}\u{439} UI-\u{43f}\u{438}\u{43b}\u{43e}\u{442} \u{b7} \u{442}\u{43e}\u{43b}\u{44c}\u{43a}\u{43e} \u{43b}\u{43e}\u{43a}\u{430}\u{43b}\u{44c}\u{43d}\u{44b}\u{435} fixture-\u{434}\u{430}\u{43d}\u{43d}\u{44b}\u{435}").size(14)
         ].spacing(5),
-        Space::with_width(Length::Fill),
+        Space::new().width(Length::Fill),
         client_chip(app.client),
     ].align_y(alignment::Vertical::Center);
 
@@ -137,7 +138,7 @@ fn library_view(app: &App) -> Element<'_, Message> {
                 text(build.name).size(18),
                 text(format!("Minecraft {} \u{b7} {}", build.version, build.loader)).size(13)
             ].spacing(6),
-            Space::with_width(Length::Fill),
+            Space::new().width(Length::Fill),
             text(if is_selected { "\u{412}\u{44b}\u{431}\u{440}\u{430}\u{43d}\u{43e}" } else { "\u{41e}\u{442}\u{43a}\u{440}\u{44b}\u{442}\u{44c}" }).size(13),
         ].align_y(alignment::Vertical::Center);
         list.push(button(card).on_press(Message::SelectBuild(build.id)).padding([17, 20]).width(Length::Fill)
@@ -150,7 +151,7 @@ fn library_view(app: &App) -> Element<'_, Message> {
                 text(selected.name).size(17),
                 text(format!("{} \u{b7} {}", selected.version, selected.loader)).size(13)
             ].spacing(5),
-            Space::with_width(Length::Fill),
+            Space::new().width(Length::Fill),
             button(text("\u{417}\u{430}\u{43f}\u{443}\u{441}\u{43a} \u{b7} \u{434}\u{435}\u{43c}\u{43e}\u{43d}\u{441}\u{442}\u{440}\u{430}\u{446}\u{438}\u{44f}").size(15))
                 .on_press(Message::LaunchPreview).padding([13, 20])
         ].align_y(alignment::Vertical::Center),
