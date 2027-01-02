@@ -50,6 +50,22 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/feature/instance-tools-5-7'
         shell: pwsh
         run: ./scripts/check-windows-rc.ps1
+      - name: Build isolated portable QA payload
+        if: github.event_name == 'push' && github.ref == 'refs/heads/experiment/portable-qa-e6'
+        shell: pwsh
+        run: |
+          ./scripts/build-rust.ps1 -OutputDirectory (Join-Path $PWD 'dist/win-unpacked')
+          $root = (Resolve-Path dist/win-unpacked).Path
+          if (!(Test-Path (Join-Path $root 'UNIQUE LAUNCHER.exe')) -or !(Test-Path (Join-Path $root 'renderer/index.html'))) { throw 'Portable payload is incomplete.' }
+          $forbidden = Get-ChildItem -LiteralPath $root -Force -Recurse -File | Where-Object { $_.Name -match '^\.env($|\.)|\.(pfx|p12|key|pem)$' }
+          if ($forbidden) { throw 'Unexpected private data in portable QA payload.' }
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/experiment/portable-qa-e6'
+        with:
+          name: windows-portable-qa
+          path: dist/win-unpacked/**
+          if-no-files-found: error
+          retention-days: 3
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
