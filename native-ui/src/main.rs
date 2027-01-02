@@ -4,7 +4,7 @@ use iced::{alignment, Color, Element, Length, Theme};
 fn main() -> iced::Result {
     iced::application(App::default, update, view)
         .title("UNIQUE Launcher - native UI pilot")
-        .theme(|_| Theme::Dracula)
+        .theme(|_: &App| Theme::Dracula)
         .window_size((1180.0, 760.0))
         .run()
 }
