@@ -43,6 +43,7 @@ jobs:
           $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
           $name = Split-Path -Leaf $exe
           "$hash  $name" | Set-Content -LiteralPath "$exe.sha256" -Encoding ascii
+          Write-Host "$hash  $name"
       - uses: actions/upload-artifact@v4
         with:
           name: native-iced-pilot-windows-x64
