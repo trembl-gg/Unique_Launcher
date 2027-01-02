@@ -9,7 +9,7 @@ name = "unique-launcher-native-ui-pilot"
 path = "src/main.rs"
 
 [dependencies]
-iced = { version = "=0.14.0", default-features = false, features = ["tiny-skia", "fira-sans"] }
+iced = { version = "=0.14.0", default-features = false, features = ["tiny-skia", "fira-sans", "thread-pool"] }
 
 [profile.release]
 lto = "thin"
